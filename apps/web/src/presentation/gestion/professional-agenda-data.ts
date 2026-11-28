@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import {
   APPOINTMENT_TRANSITIONS,
+  findAppointmentTransition,
   toSpaceLabel,
   type AppointmentStatus,
 } from "../../../../../convex/domain/index.ts";
 import type {
+  AgendaAppointment,
   AgendaAppointmentResult,
   ListAppointmentsResult,
+  OnlineAccessResult,
+  SlotSearchContext,
+  SlotSearchResult,
 } from "../../application/agenda/agenda-port.ts";
+import { isAppointmentUpcoming } from "../estudiante/student-appointment-changes.ts";
 import { appointmentChangeLabel } from "./gestion-labels.ts";
 import { getAgendaPort, setAgendaPortForTests } from "./professional-availability-data.ts";
 
@@ -143,28 +149,184 @@ export type StatusChangeOption = {
 };
 
 /**
- * Cambios de estado disponibles desde un estado vigente (TI2-115/TI2-125).
+ * Cambios de estado disponibles para una atención (TI2-115/TI2-125, TI2-164).
  *
- * Derivan de `APPOINTMENT_TRANSITIONS` del dominio, sin política local.
- * El reagendamiento no se ofrece porque exige elegir un cupo y la API de
- * reagendamiento (TI2-121) todavía no tiene pantalla de selección; cancelar
- * por el estudiante pertenece a la vista del Estudiante, no a la coordinación
- * del Profesional. La justificación de inasistencia (`no_show_justified` y
- * `no_show_unjustified`) queda fuera porque su caso de uso es TI2-119 y aún no
- * está publicado. La autorización efectiva de cada cambio la decide el
+ * Derivan de `APPOINTMENT_TRANSITIONS` del dominio, sin política local. El
+ * reagendamiento tiene su propia sección porque exige elegir un cupo; cancelar
+ * por el estudiante pertenece a la vista del Estudiante, y la justificación se
+ * resuelve en la revisión de la justificación (TI2-164), no como cambio
+ * directo. El instante solo decide qué se muestra, con las mismas condiciones
+ * del dominio: la asistencia se registra desde el inicio de la atención y la
+ * cancelación solo antes. La autorización y el reloj efectivos son del
  * Backend.
  */
-export function statusChangeOptions(from: AppointmentStatus): ReadonlyArray<StatusChangeOption> {
+export function statusChangeOptions(
+  appointment: Pick<AgendaAppointment, "status" | "startAt">,
+  nowMs: number,
+): ReadonlyArray<StatusChangeOption> {
+  const started = nowMs >= appointment.startAt;
   return APPOINTMENT_TRANSITIONS.filter(
     (transition) =>
-      transition.from === from &&
+      transition.from === appointment.status &&
       !transition.requiresReschedule &&
       transition.to !== "cancelled_by_student" &&
       transition.to !== "no_show_justified" &&
-      transition.to !== "no_show_unjustified",
+      transition.to !== "no_show_unjustified" &&
+      (transition.to === "cancelled_by_cereti" ? !started : started),
   ).map((transition) => ({
     to: transition.to,
     label: appointmentChangeLabel(transition.to),
     requiresReason: transition.requiresReason,
   }));
+}
+
+/** Verdadero si el dominio no admite ningún cambio desde el estado. */
+export function isFinalAppointmentStatus(status: AppointmentStatus): boolean {
+  return !APPOINTMENT_TRANSITIONS.some((transition) => transition.from === status);
+}
+
+/**
+ * Verdadero si el Profesional puede reagendar la atención: el dominio admite
+ * el cambio desde su estado y todavía no empezó (TI2-155). Necesita el
+ * acompañamiento y el profesional responsable para buscar los cupos.
+ */
+export function canProfessionalReschedule(
+  appointment: AgendaAppointment,
+  nowMs: number,
+): appointment is AgendaAppointment & { accompanimentId: string; professionalId: string } {
+  return (
+    nowMs < appointment.startAt &&
+    appointment.accompanimentId !== undefined &&
+    appointment.professionalId !== undefined &&
+    findAppointmentTransition(appointment.status, "rescheduled") !== undefined
+  );
+}
+
+/**
+ * Atenciones en línea vigentes y futuras: son las que necesitan enlace de
+ * Google Meet antes de empezar (TI2-142).
+ */
+export function needsOnlineLinkCheck(appointment: AgendaAppointment, nowMs: number): boolean {
+  return (
+    appointment.modality === "online" &&
+    isAppointmentUpcoming(appointment.status) &&
+    appointment.endAt > nowMs
+  );
+}
+
+/**
+ * Acceso en línea de una atención, con el adaptador de la agenda del
+ * Profesional (TI2-164). `undefined` mientras carga.
+ */
+export function useOnlineAccess(
+  appointmentId: string,
+  attempt: number,
+): OnlineAccessResult | undefined {
+  const [entry, setEntry] = useState<{ key: string; result: OnlineAccessResult } | null>(null);
+  const key = `${appointmentId}:${attempt}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    const apply = (result: OnlineAccessResult) => {
+      if (!cancelled) {
+        setEntry({ key, result });
+      }
+    };
+    getAgendaPort()
+      .getOnlineAccess(appointmentId)
+      .then(apply, () =>
+        apply({
+          status: "error",
+          message: "No pudimos cargar el acceso en línea. Inténtalo de nuevo.",
+        }),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentId, key]);
+
+  return entry?.key === key ? entry.result : undefined;
+}
+
+/**
+ * Atenciones en línea de la agenda que todavía no tienen enlace (TI2-164).
+ *
+ * Los listados nunca traen el enlace (TI2-142): se consulta el acceso de cada
+ * atención en línea vigente. Mientras carga, o si una lectura falla, esa
+ * atención no se marca: la agenda no afirma algo que no pudo comprobar.
+ */
+export function usePendingOnlineLinks(
+  appointments: ReadonlyArray<AgendaAppointment>,
+  nowMs: number,
+): ReadonlySet<string> {
+  const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
+  const ids = appointments
+    .filter((appointment) => needsOnlineLinkCheck(appointment, nowMs))
+    .map((appointment) => appointment.id)
+    .join(",");
+
+  useEffect(() => {
+    let cancelled = false;
+    const targets = ids === "" ? [] : ids.split(",");
+    const port = getAgendaPort();
+    void Promise.all(
+      targets.map((id) =>
+        port.getOnlineAccess(id).then(
+          (result) => (result.status === "pending" ? id : null),
+          () => null,
+        ),
+      ),
+    ).then((found) => {
+      if (!cancelled) {
+        setPending(new Set(found.filter((id): id is string => id !== null)));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ids]);
+
+  return pending;
+}
+
+/**
+ * Cupos del profesional para coordinar o reagendar una atención (TI2-164).
+ *
+ * Usa la misma búsqueda de la reserva (`searchSlots`), que el Backend autoriza
+ * para el Profesional asignado. `undefined` mientras carga; cambiar el intento
+ * vuelve a buscar.
+ */
+export function useProfessionalSlots(
+  context: SlotSearchContext | undefined,
+  attempt: number,
+): SlotSearchResult | undefined {
+  const [entry, setEntry] = useState<{ key: string; result: SlotSearchResult } | null>(null);
+  const accompanimentId = context?.accompanimentId;
+  const professionalIds = context?.professionalIds.join(",");
+  const key = `${accompanimentId ?? ""}:${professionalIds ?? ""}:${attempt}`;
+
+  useEffect(() => {
+    if (accompanimentId === undefined || professionalIds === undefined) {
+      return;
+    }
+    let cancelled = false;
+    const apply = (result: SlotSearchResult) => {
+      if (!cancelled) {
+        setEntry({ key, result });
+      }
+    };
+    getAgendaPort()
+      .searchSlots({
+        modality: "all",
+        context: { accompanimentId, professionalIds: professionalIds.split(",") },
+      })
+      .then(apply, () =>
+        apply({ status: "error", message: "No pudimos cargar los horarios. Inténtalo de nuevo." }),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [accompanimentId, professionalIds, key]);
+
+  return entry?.key === key ? entry.result : undefined;
 }

@@ -36,6 +36,8 @@ import type {
   RescheduleAppointmentResult,
   ReserveSlotInput,
   ReserveSlotResult,
+  ReviewAppointmentJustificationInput,
+  ReviewAppointmentJustificationResult,
   SaveBlockInput,
   SaveBlockResult,
   SaveExceptionInput,
@@ -44,6 +46,8 @@ import type {
   SaveSpaceResult,
   SetSpaceActiveInput,
   SetSpaceActiveResult,
+  SetOnlineAccessLinkInput,
+  SetOnlineAccessLinkResult,
   SlotSearchFilter,
   SlotSearchResult,
   SubmitAppointmentJustificationInput,
@@ -120,6 +124,8 @@ const RESERVE_SLOT_FALLBACK = "No pudimos confirmar la reserva. Inténtalo de nu
 const CANCEL_RESERVATION_FALLBACK = "No pudimos cancelar la reserva. Inténtalo de nuevo.";
 const RESCHEDULE_FALLBACK = "No pudimos cambiar el horario. Inténtalo de nuevo.";
 const SUBMIT_JUSTIFICATION_FALLBACK = "No pudimos enviar la justificación. Inténtalo de nuevo.";
+const REVIEW_JUSTIFICATION_FALLBACK = "No pudimos registrar la revisión. Inténtalo de nuevo.";
+const SET_ONLINE_ACCESS_FALLBACK = "No pudimos guardar el enlace. Inténtalo de nuevo.";
 const LOAD_ONLINE_ACCESS_FALLBACK = "No pudimos cargar el acceso en línea. Inténtalo de nuevo.";
 const BOOKING_PROFESSIONAL_FALLBACK = "No pudimos cargar tu acompañamiento. Inténtalo de nuevo.";
 
@@ -233,6 +239,8 @@ function toAgendaAppointment(projection: AppointmentProjection): AgendaAppointme
   return {
     ...base,
     accompanimentId: projection.accompanimentId,
+    professionalId: projection.professionalId,
+    needsCoordination: projection.needsCoordination,
     ...(projection.spaceId === undefined ? {} : { spaceId: projection.spaceId }),
     ...(projection.originalStartAt === undefined
       ? {}
@@ -508,7 +516,7 @@ export function createConvexAgendaAdapter(
         error: { code: CONFLICT_ERROR_CODE, message: MISSING_CONTEXT_MESSAGE },
       };
     }
-    const { accompanimentId, slot } = input.booking;
+    const { accompanimentId, slot, additionalProfessionalIds } = input.booking;
     try {
       const { appointmentId } = await client.mutation(
         api.presentation.appointments.bookAppointment,
@@ -519,6 +527,9 @@ export function createConvexAgendaAdapter(
           ...(slot.spaceId === undefined ? {} : { spaceId: slot.spaceId }),
           startAt: slot.startAt,
           endAt: slot.endAt,
+          ...(additionalProfessionalIds === undefined || additionalProfessionalIds.length === 0
+            ? {}
+            : { additionalProfessionalIds: [...additionalProfessionalIds] }),
           version: APPOINTMENT_CONTRACT_VERSION,
         },
       );
@@ -597,6 +608,45 @@ export function createConvexAgendaAdapter(
       return { status: "submitted" };
     } catch (error) {
       const classified = classifyError(error, SUBMIT_JUSTIFICATION_FALLBACK);
+      return "denied" in classified
+        ? { status: "denied" }
+        : { status: "error", error: classified.error };
+    }
+  }
+
+  /** Revisión de la justificación por el Profesional asignado (TI2-119, TI2-164). */
+  async function reviewAppointmentJustification(
+    input: ReviewAppointmentJustificationInput,
+  ): Promise<ReviewAppointmentJustificationResult> {
+    try {
+      await client.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+        appointmentId: input.appointmentId,
+        review: input.review,
+        ...(input.explanation === undefined ? {} : { explanation: input.explanation }),
+        version: APPOINTMENT_CONTRACT_VERSION,
+      });
+      return { status: "reviewed" };
+    } catch (error) {
+      const classified = classifyError(error, REVIEW_JUSTIFICATION_FALLBACK);
+      return "denied" in classified
+        ? { status: "denied" }
+        : { status: "error", error: classified.error };
+    }
+  }
+
+  /** Agrega o reemplaza el enlace de Google Meet de una atención en línea (TI2-142, TI2-164). */
+  async function setOnlineAccessLink(
+    input: SetOnlineAccessLinkInput,
+  ): Promise<SetOnlineAccessLinkResult> {
+    try {
+      await client.mutation(api.presentation.appointments.setOnlineAccessLink, {
+        appointmentId: input.appointmentId,
+        link: input.link,
+        version: APPOINTMENT_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      const classified = classifyError(error, SET_ONLINE_ACCESS_FALLBACK);
       return "denied" in classified
         ? { status: "denied" }
         : { status: "error", error: classified.error };
@@ -1050,7 +1100,9 @@ export function createConvexAgendaAdapter(
     cancelReservation,
     rescheduleAppointment,
     submitAppointmentJustification,
+    reviewAppointmentJustification,
     getOnlineAccess,
+    setOnlineAccessLink,
     findBookingProfessionals,
     listSpaces: readSpaces,
     saveSpace,
