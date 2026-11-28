@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { StudentCancellation } from "./student-appointment-changes.ts";
 import { getAgendaPort } from "./schedule-search-data.ts";
 import {
+  CARD_CLASS,
   FOCUS_CLASS,
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
@@ -140,9 +141,7 @@ export function CancelAppointmentForm({
       onSubmit={handleSubmit}
       noValidate
       className={
-        framed
-          ? "flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-5 text-left"
-          : "flex w-full flex-col gap-4 border-t border-border-low pt-4 text-left"
+        framed ? CARD_CLASS : "flex w-full flex-col gap-4 border-t border-border-low pt-4 text-left"
       }
     >
       <Heading id={titleId} ref={titleRef} tabIndex={-1} className="m-0! text-lg! font-semibold!">

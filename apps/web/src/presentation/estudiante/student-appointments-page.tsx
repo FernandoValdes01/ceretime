@@ -28,7 +28,12 @@ import {
   studentAppointmentChanges,
   type StudentAppointmentChanges,
 } from "./student-appointment-changes.ts";
-import { CARD_CLASS, PRIMARY_LINK_CLASS, SECTION_TITLE_CLASS } from "./student-page-classes.ts";
+import {
+  CARD_CLASS,
+  CARD_SURFACE_CLASS,
+  PRIMARY_LINK_CLASS,
+  SECTION_TITLE_CLASS,
+} from "./student-page-classes.ts";
 import { useNow } from "../shared/use-now.ts";
 
 /**
@@ -56,8 +61,11 @@ const ATENCION_ITEM =
 const ATENCION_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-4 text-left text-base text-on-surface no-underline ${ATENCIONES_FOCUS_VISIBLE}`;
 
 /** Resumen del detalle: la misma tarjeta de nivel 1, en dos columnas desde tablet. */
-const SUMMARY_CARD_CLASS =
-  "m-0 grid gap-x-6 gap-y-4 rounded-lg border border-border-low bg-surface-container-lowest p-5 sm:grid-cols-2";
+const SUMMARY_CARD_CLASS = `m-0 grid gap-x-6 gap-y-4 ${CARD_SURFACE_CLASS} sm:grid-cols-2`;
+
+/** Estado como chip, igual en la fila de la lista y en el resumen del detalle. */
+const STATUS_CHIP_CLASS =
+  "inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold";
 
 /**
  * Período que cubre la lista, en días civiles. La lectura real pide una
@@ -227,9 +235,7 @@ function AppointmentRowContent({
         <span className="text-lg font-semibold">
           {formatAppointmentDateTime(appointment.startAt, appointment.endAt)}
         </span>
-        <span className="inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold">
-          {appointmentStatusLabel(appointment.status)}
-        </span>
+        <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(appointment.status)}</span>
       </span>
       <span className="flex flex-col text-base text-on-surface-variant sm:flex-row sm:flex-wrap sm:gap-x-2">
         <span>{modalityLabel(appointment.modality)}</span>
@@ -372,9 +378,7 @@ function AppointmentDetailBody({
           </span>
         </DetailRow>
         <DetailRow label="Estado">
-          <span className="inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold">
-            {appointmentStatusLabel(shown.status)}
-          </span>
+          <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(shown.status)}</span>
         </DetailRow>
         <DetailRow label="Modalidad">{modalityLabel(shown.modality)}</DetailRow>
         {spaceLabel === undefined ? null : (
