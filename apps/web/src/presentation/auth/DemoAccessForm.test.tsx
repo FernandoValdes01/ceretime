@@ -9,7 +9,8 @@ type DemoAccess =
   | undefined;
 
 let mockedDemoAccess: DemoAccess;
-const signInEmailMock = vi.fn();
+const fetchMock = vi.fn();
+const notifyMock = vi.fn();
 
 vi.mock("convex/react", () => ({
   useQuery: () => mockedDemoAccess,
@@ -17,7 +18,8 @@ vi.mock("convex/react", () => ({
 
 vi.mock("../../infrastructure/auth/auth-client", () => ({
   authClient: {
-    signIn: { email: (...args: unknown[]) => signInEmailMock(...args) },
+    $fetch: (...args: unknown[]) => fetchMock(...args),
+    $store: { notify: (...args: unknown[]) => notifyMock(...args) },
   },
 }));
 
@@ -33,7 +35,8 @@ const ENABLED: DemoAccess = {
 
 beforeEach(() => {
   mockedDemoAccess = ENABLED;
-  signInEmailMock.mockReset().mockResolvedValue({ data: {} });
+  fetchMock.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
+  notifyMock.mockReset();
 });
 
 afterEach(() => {
@@ -47,31 +50,35 @@ describe("acceso de prueba", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  test("entra con la cuenta del rol elegido y la contraseña escrita", async () => {
+  test("ofrece un botón por rol", () => {
     render(<DemoAccessForm />);
-    fireEvent.click(screen.getByRole("radio", { name: /Profesional/ }));
-    fireEvent.change(screen.getByLabelText("Contraseña de prueba"), {
-      target: { value: "contraseña-ficticia" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Entrar como Profesional" }));
-    await waitFor(() =>
-      expect(signInEmailMock).toHaveBeenCalledWith({
-        email: "demo.profesional@uct.cl",
-        password: "contraseña-ficticia",
-      }),
-    );
+    for (const label of ["Estudiante", "Profesional", "Practicante", "Administrador"]) {
+      expect(screen.getByRole("button", { name: new RegExp(`Entrar como ${label}`) })).toBeTruthy();
+    }
   });
 
-  test("un rechazo muestra un aviso genérico y libera el botón", async () => {
-    signInEmailMock.mockResolvedValue({ error: { status: 401 } });
+  test("entra con el rol elegido sin pedir contraseña", async () => {
     render(<DemoAccessForm />);
-    fireEvent.change(screen.getByLabelText("Contraseña de prueba"), {
-      target: { value: "incorrecta" },
+    fireEvent.click(screen.getByRole("button", { name: /Entrar como Profesional/ }));
+    await waitFor(() => expect(notifyMock).toHaveBeenCalledWith("$sessionSignal"));
+    expect(fetchMock).toHaveBeenCalledWith("/sign-in/demo", {
+      method: "POST",
+      body: { role: "professional" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Entrar como Estudiante" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("No se pudo iniciar sesión");
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Entrar como Estudiante" }).disabled,
-    ).toBe(false);
+    expect(screen.queryByLabelText(/Contraseña/)).toBeNull();
+  });
+
+  test("un rechazo muestra un aviso y libera los botones", async () => {
+    fetchMock.mockResolvedValue({ data: null, error: { status: 401 } });
+    render(<DemoAccessForm />);
+    fireEvent.click(screen.getByRole("button", { name: /Entrar como Estudiante/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "No se pudo entrar con la cuenta de prueba",
+    );
+    const button = screen.getByRole<HTMLButtonElement>("button", {
+      name: /Entrar como Estudiante/,
+    });
+    expect(button.disabled).toBe(false);
+    expect(notifyMock).not.toHaveBeenCalled();
   });
 });

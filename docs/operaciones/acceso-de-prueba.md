@@ -1,6 +1,6 @@
 # Acceso de prueba para la evaluación
 
-El acceso de prueba permite mostrar los cuatro roles en `https://ceretime.inf.uct.cl` sin cambiar roles a mano en Convex. Mientras está activo, la pantalla de acceso suma el bloque «Acceso de prueba»: se elige un rol, se escribe la contraseña compartida y se entra con una cuenta ficticia de ese rol. El inicio con Google institucional no cambia.
+El acceso de prueba permite mostrar los cuatro roles en `https://ceretime.inf.uct.cl` sin cambiar roles a mano en Convex. Mientras está activo, la pantalla de acceso suma el bloque «Acceso de prueba»: cada botón entra, sin contraseña, con la cuenta ficticia de un rol. El inicio con Google institucional no cambia.
 
 Las restricciones de acceso son las finales. Cada cuenta de prueba es un perfil normal con su rol, y cada función del backend sigue autorizando por ese rol: el Practicante no ve lo que no tiene asignado, el Administrador no lee el detalle de los acompañamientos y el Estudiante solo ve lo suyo.
 
@@ -13,11 +13,11 @@ Las restricciones de acceso son las finales. Cada cuenta de prueba es un perfil 
 | Practicante   | `demo.practicante@alu.uct.cl` |
 | Administrador | `demo.administrador@uct.cl`   |
 
-Las cuatro usan la contraseña de `DEMO_PASSWORD`, que se entrega a la comisión evaluadora fuera del repositorio, de Linear y del chat. Nadie puede registrarse con contraseña, y las cuentas de prueba no pueden cambiar su contraseña ni su correo: son compartidas y nadie puede dejar fuera a los demás.
+Ninguna tiene contraseña: cualquiera que abra el sitio mientras el acceso está activo puede entrar con cualquiera de ellas, incluida la comisión evaluadora y el equipo TI4. La entrada directa solo abre estas cuatro cuentas, marcadas por la carga; una cuenta real con el mismo correo nunca se abre por esta vía.
 
 ## Antes de activarlo en producción
 
-La carga crea un Administrador de prueba con permisos reales sobre las cuentas de personal del deployment: puede habilitar y revocar cuentas profesionales y administrativas. Además, `ensureBootstrapAdmin` solo crea el primer Administrador cuando no existe ninguno, así que después de la carga rechazará el arranque del Administrador real. Si el equipo necesita ese arranque en producción, hazlo antes de cargar el acceso de prueba.
+La carga crea un Administrador de prueba con permisos reales sobre las cuentas de personal del deployment: puede habilitar y revocar cuentas profesionales y administrativas. Como no tiene contraseña, cualquiera con el enlace puede hacerlo mientras el acceso esté activo: deja el acceso activo solo el tiempo necesario y revisa las cuentas de personal al desactivarlo. Además, `ensureBootstrapAdmin` solo crea el primer Administrador cuando no existe ninguno, así que después de la carga rechazará el arranque del Administrador real. Si el equipo necesita ese arranque en producción, hazlo antes de cargar el acceso de prueba.
 
 ## Datos ficticios
 
@@ -35,17 +35,13 @@ Para mostrar dos roles a la vez, abre cada rol en su propia pestaña: con `VITE_
 
 ## Activar
 
-Usa el archivo `$HOME\ceretime-prod.env` de [Convex de producción en Kubero](convex-kubero.md). Primero define la contraseña; la CLI la pide sin dejarla en el historial. Debe tener al menos 12 caracteres:
-
-```powershell
-bunx convex env set DEMO_PASSWORD --env-file $HOME\ceretime-prod.env
-```
+Usa el archivo `$HOME\ceretime-prod.env` de [Convex de producción en Kubero](convex-kubero.md):
 
 ```powershell
 bunx convex env set DEMO_LOGIN_ENABLED true --env-file $HOME\ceretime-prod.env
 ```
 
-Con el código de esta función ya desplegado, crea las cuentas y los datos. Repetirlo no duplica nada: rehabilita los perfiles de prueba y aplica la contraseña vigente.
+Con el código de esta función ya desplegado, crea las cuentas y los datos. Repetirlo no duplica nada y rehabilita los perfiles de prueba.
 
 ```powershell
 bunx convex run operations/demoAccess:load --env-file $HOME\ceretime-prod.env
@@ -57,10 +53,16 @@ Si el deployment tiene configurado el remitente de correo, define `EMAIL_ALLOWED
 
 ## Desactivar
 
-Al terminar la evaluación, retira la variable. El inicio con contraseña desaparece de inmediato y las cuentas de prueba ya no pueden entrar, aunque sus datos sigan en la base:
+Al terminar la evaluación, retira la variable: los botones y la entrada directa desaparecen de inmediato.
 
 ```powershell
 bunx convex env remove DEMO_LOGIN_ENABLED --env-file $HOME\ceretime-prod.env
+```
+
+Una sesión ya abierta sigue vigente hasta expirar, así que deshabilita también los perfiles de prueba; desde ese momento el backend trata esas sesiones como no autenticadas. Los datos ficticios quedan en la base.
+
+```powershell
+bunx convex run operations/demoAccess:disable --env-file $HOME\ceretime-prod.env
 ```
 
 Después borra la variable `VITE_DEMO_LOGIN` de GitHub y vuelve a construir la imagen Web, para que las pestañas vuelvan a compartir la sesión.

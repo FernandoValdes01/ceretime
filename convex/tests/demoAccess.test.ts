@@ -9,7 +9,7 @@ const modules = import.meta.glob("../**/*.ts");
 
 /**
  * Acceso de prueba para la evaluación. La parte de Better Auth (usuario y
- * contraseña) la crea `load`; aquí se prueba la parte de Convex con las
+ * marca de prueba) la crea `load`; aquí se prueba la parte de Convex con las
  * identidades que `load` le entrega, con la misma forma emisor|sujeto.
  */
 const SITE = "https://demo.convex.site";
@@ -38,16 +38,14 @@ test("sin DEMO_LOGIN_ENABLED la carga se rechaza y no hay acceso de prueba", asy
   expect(await t.run(async (ctx) => await ctx.db.query("users").collect())).toEqual([]);
 });
 
-test("con DEMO_LOGIN_ENABLED se ofrecen las cuatro cuentas, sin contraseña", async () => {
+test("con DEMO_LOGIN_ENABLED se ofrecen las cuatro cuentas", async () => {
   enableDemo();
-  vi.stubEnv("DEMO_PASSWORD", "contraseña-ficticia-larga");
   const t = convexTest(schema, modules);
   const access = await t.query(api.presentation.session.getDemoAccess, {});
   expect(access).toEqual({
     enabled: true,
     accounts: DEMO_ACCOUNTS.map(({ role, email }) => ({ role, email })),
   });
-  expect(JSON.stringify(access)).not.toContain("contraseña-ficticia-larga");
 });
 
 test("cada cuenta de prueba entra con su propio rol", async () => {
@@ -105,4 +103,20 @@ test("repetir la carga rehabilita los perfiles sin duplicar datos", async () => 
   expect(after.users).toHaveLength(before.users);
   expect(after.requests).toBe(before.requests);
   expect(after.users.every((user) => user.institutionalStatus === "enabled")).toBe(true);
+});
+
+test("disable deja sin acceso a las cuentas de prueba aunque tengan sesión", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  vi.stubEnv("DEMO_LOGIN_ENABLED", "");
+
+  expect(await t.mutation(internal.operations.demoAccess.disable, {})).toBe(4);
+  for (const { role } of DEMO_ACCOUNTS) {
+    const session = await t
+      .withIdentity(identityOf(role))
+      .query(api.presentation.session.getSessionWithRole, {});
+    expect(session.role).toEqual({ status: "unauthenticated" });
+  }
+  expect(await t.mutation(internal.operations.demoAccess.disable, {})).toBe(0);
 });

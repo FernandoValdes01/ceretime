@@ -1,7 +1,6 @@
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
 import { toInstitutionalGoogleUserInfo } from "../../application/session/reject_external_user";
-import { changesSharedCredentials } from "../../domain/auth/demo_access";
 import { CALENDAR_EVENTS_SCOPE } from "../../domain/calendar/calendar_event";
 import {
   GOOGLE_PROVIDER_ID_BY_POPULATION,
@@ -107,14 +106,10 @@ export function requestsGoogleSignIn(path: string, body: unknown): boolean {
 }
 
 /**
- * Hook global de autenticación: bloquea el inicio por `google`, los alcances
- * que el cliente no puede ampliar y, para el acceso de prueba, cualquier
- * cambio de contraseña, correo o cuenta sobre credenciales compartidas.
+ * Hook global de Google: bloquea el inicio por `google` y los alcances que el
+ * cliente no puede ampliar.
  */
-export const guardAuthRequests = createAuthMiddleware(async (ctx) => {
-  if (changesSharedCredentials(ctx.path)) {
-    throw new APIError("BAD_REQUEST");
-  }
+export const guardGoogleOAuth = createAuthMiddleware(async (ctx) => {
   if (requestsGoogleSignIn(ctx.path, ctx.body)) {
     throw new APIError("BAD_REQUEST");
   }

@@ -119,58 +119,31 @@
 }
 
 .auth-demo__roles {
-  border: none;
-  text-align: left;
-  margin: 0 0 16px;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
   padding: 0;
-}
-
-.auth-demo__roles legend,
-.auth-demo__field {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 8px;
 }
 
 .auth-demo__role {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
-  min-height: 48px;
-  padding: 4px 0;
-  cursor: pointer;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 16px;
+  text-align: left;
+  background: #ffffff;
+  color: #00695b;
+  border: 1px solid #00695b;
 }
 
-.auth-demo__role input {
-  width: 20px;
-  height: 20px;
-  margin-top: 4px;
-  accent-color: #00695b;
+.auth-demo__role:hover:not(:disabled) {
+  background: #e6f2f0;
 }
 
 .auth-demo__role .auth-email {
-  display: block;
+  font-weight: 400;
   overflow-wrap: anywhere;
-}
-
-.auth-demo__field {
-  text-align: left;
-}
-
-.auth-demo__input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid #6e7976;
-  border-radius: 0.5rem;
-  font: inherit;
-  margin-bottom: 8px;
-}
-
-.auth-demo__input:focus-visible,
-.auth-demo__role input:focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: 2px;
 }

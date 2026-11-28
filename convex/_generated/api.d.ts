@@ -103,6 +103,7 @@ import type * as infrastructure_accompaniments_repository from "../infrastructur
 import type * as infrastructure_accounts_repository from "../infrastructure/accounts/repository.js";
 import type * as infrastructure_appointments_repository from "../infrastructure/appointments/repository.js";
 import type * as infrastructure_audit_repository from "../infrastructure/audit/repository.js";
+import type * as infrastructure_auth_demo_sign_in from "../infrastructure/auth/demo_sign_in.js";
 import type * as infrastructure_auth_google_providers from "../infrastructure/auth/google_providers.js";
 import type * as infrastructure_availability_repository from "../infrastructure/availability/repository.js";
 import type * as infrastructure_calendar_google_calendar from "../infrastructure/calendar/google_calendar.js";
@@ -241,6 +242,7 @@ declare const fullApi: ApiFromModules<{
   "infrastructure/accounts/repository": typeof infrastructure_accounts_repository;
   "infrastructure/appointments/repository": typeof infrastructure_appointments_repository;
   "infrastructure/audit/repository": typeof infrastructure_audit_repository;
+  "infrastructure/auth/demo_sign_in": typeof infrastructure_auth_demo_sign_in;
   "infrastructure/auth/google_providers": typeof infrastructure_auth_google_providers;
   "infrastructure/availability/repository": typeof infrastructure_availability_repository;
   "infrastructure/calendar/google_calendar": typeof infrastructure_calendar_google_calendar;

@@ -13,7 +13,8 @@ import {
 import authConfig from "./auth.config";
 import { isDemoLoginEnabled } from "./domain/auth/demo_access";
 import { GOOGLE_PROVIDER_ID_BY_POPULATION } from "./domain/auth/institutional_domain";
-import { googleWorkspaceProvider, guardAuthRequests } from "./infrastructure/auth/google_providers";
+import { demoSignIn } from "./infrastructure/auth/demo_sign_in";
+import { googleWorkspaceProvider, guardGoogleOAuth } from "./infrastructure/auth/google_providers";
 
 /**
  * Infraestructura de autenticación (TI2-3).
@@ -22,8 +23,8 @@ import { googleWorkspaceProvider, guardAuthRequests } from "./infrastructure/aut
  * sus tablas (user, session, account, verification) en el componente
  * `betterAuth`. Este archivo no contiene autorización por rol: solo cablea
  * los proveedores institucionales `google-alu`/`google-uct` (TI2-131), el
- * proveedor `google` limitado a vincular Calendar (TI2-122), el acceso de
- * prueba con contraseña, la sesión y el rechazo de dominios no institucionales.
+ * proveedor `google` limitado a vincular Calendar (TI2-122), la entrada
+ * directa del acceso de prueba, la sesión y el rechazo de dominios no institucionales.
  */
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
@@ -121,17 +122,9 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         prompt: "select_account consent",
       },
     },
-    // Acceso de prueba para la evaluación: correo y contraseña existen solo
-    // con `DEMO_LOGIN_ENABLED === "true"`. Nadie puede registrarse por esta vía
-    // (`disableSignUp`): las únicas cuentas con contraseña las crea
-    // `operations/demoAccess:load`, y el hook global impide cambiarlas.
-    emailAndPassword: {
-      enabled: isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED),
-      disableSignUp: true,
-    },
     // El inicio por `google` queda bloqueado (solo vincula Calendar) y el
     // cliente solo puede pedir `calendar.events` en esa vinculación.
-    hooks: { before: guardAuthRequests },
+    hooks: { before: guardGoogleOAuth },
     plugins: [
       genericOAuth({
         config: [
@@ -145,6 +138,9 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       // Inicio de sesión desde la app Expo: acepta el origen `ceretime://`
       // que envía el cliente móvil y lo devuelve a la app tras el callback.
       expo(),
+      // Acceso de prueba para la evaluación: `POST /sign-in/demo` solo existe
+      // con `DEMO_LOGIN_ENABLED === "true"`.
+      demoSignIn(isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED)),
       // Compatibilidad Convex: emite el JWT que verifica `ctx.auth`.
       convex({ authConfig }),
     ],

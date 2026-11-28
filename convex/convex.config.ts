@@ -16,12 +16,10 @@ const app = defineApp({
     // activa por entorno con `convex env set`; el cliente nunca puede
     // controlarlo. En producción permanece ausente y `createTestUser` rechaza.
     TEST_SEEDS_ENABLED: v.optional(v.string()),
-    // Acceso de prueba para la evaluación: con `"true"` se habilita el inicio
-    // con correo y contraseña solo para las cuentas de `domain/auth/demo_access.ts`.
-    // `DEMO_PASSWORD` es la contraseña compartida de esas cuentas; es secreta y
-    // se entrega fuera del repositorio. Sin la variable, el acceso no existe.
+    // Acceso de prueba para la evaluación: con `"true"` se habilita la entrada
+    // directa por rol a las cuentas ficticias de `domain/auth/demo_access.ts`.
+    // Sin la variable, la entrada no existe.
     DEMO_LOGIN_ENABLED: v.optional(v.string()),
-    DEMO_PASSWORD: v.optional(v.string()),
     // Remitente de los avisos por correo (TI2-159): cuenta institucional
     // autorizada con OAuth solo para `gmail.send` con el mismo cliente
     // `GOOGLE_CLIENT_ID`. El token de actualización es secreto y lo renueva el

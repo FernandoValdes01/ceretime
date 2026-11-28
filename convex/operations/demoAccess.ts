@@ -7,7 +7,7 @@ import { acceptRequest, registerRequest, takeRequest } from "../application/requ
 import { createAuth } from "../auth";
 import {
   DEMO_ACCOUNTS,
-  DEMO_PASSWORD_MIN_LENGTH,
+  DEMO_PROVIDER_ID,
   isDemoLoginEnabled,
   type DemoAccount,
 } from "../domain/auth/demo_access";
@@ -29,19 +29,29 @@ import { roleUnion } from "../infrastructure/validators";
 /**
  * Acceso de prueba para la evaluación.
  *
- * `load` deja listas las cuatro cuentas de `DEMO_ACCOUNTS` con la contraseña
- * de `DEMO_PASSWORD` y los datos ficticios mínimos para que cada rol complete
- * su recorrido. Se ejecuta a mano con
+ * `load` deja listas las cuatro cuentas de `DEMO_ACCOUNTS`, marcadas para la
+ * entrada directa por rol, y los datos ficticios mínimos para que cada rol
+ * complete su recorrido. Se ejecuta a mano con
  * `bunx convex run operations/demoAccess:load` y es idempotente: volver a
- * ejecutarla rehabilita los perfiles y aplica la contraseña vigente, sin
- * duplicar datos. Exige `DEMO_LOGIN_ENABLED === "true"`. El procedimiento
- * completo vive en `docs/operaciones/acceso-de-prueba.md`.
+ * ejecutarla rehabilita los perfiles sin duplicar datos. Exige
+ * `DEMO_LOGIN_ENABLED === "true"`. `disable` deshabilita los perfiles al
+ * terminar, para que una sesión ya abierta tampoco siga operando. El
+ * procedimiento completo vive en `docs/operaciones/acceso-de-prueba.md`.
  */
 
 function enabledOrThrow(): void {
   if (!isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED)) {
     throw new Error("El acceso de prueba no está habilitado en este entorno");
   }
+}
+
+/**
+ * Proveedores que solo esta carga pudo vincular: la marca `demo` y la
+ * contraseña de su primera versión, porque el proyecto nunca abrió el registro
+ * con contraseña.
+ */
+function isDemoOwned(providerId: string): boolean {
+  return providerId === DEMO_PROVIDER_ID || providerId === "credential";
 }
 
 function accountOf(role: Role): DemoAccount {
@@ -55,14 +65,7 @@ export const load = internalAction({
   returns: v.object({ accounts: v.number(), datasetLoaded: v.boolean() }),
   handler: async (ctx): Promise<{ accounts: number; datasetLoaded: boolean }> => {
     enabledOrThrow();
-    const password = env.DEMO_PASSWORD ?? "";
-    if (password.length < DEMO_PASSWORD_MIN_LENGTH) {
-      throw new Error(`DEMO_PASSWORD debe tener al menos ${DEMO_PASSWORD_MIN_LENGTH} caracteres`);
-    }
-
-    const authContext = await createAuth(ctx).$context;
-    const adapter = authContext.internalAdapter;
-    const hash = await authContext.password.hash(password);
+    const adapter = (await createAuth(ctx).$context).internalAdapter;
 
     const accounts: { role: Role; tokenIdentifier: string }[] = [];
     for (const account of DEMO_ACCOUNTS) {
@@ -74,23 +77,20 @@ export const load = internalAction({
           name: account.fullName,
           emailVerified: true,
         });
-        await adapter.linkAccount({
-          userId: user.id,
-          providerId: "credential",
-          accountId: user.id,
-          password: hash,
-        });
         userId = user.id;
       } else {
         // Solo se reutiliza una cuenta que ya era de prueba: una cuenta real
-        // con ese correo (por ejemplo, de Google) nunca recibe contraseña.
-        if (!found.accounts.some((linked) => linked.providerId === "credential")) {
+        // con ese correo (por ejemplo, de Google) nunca queda abierta por la
+        // entrada directa.
+        if (!found.accounts.every((linked) => isDemoOwned(linked.providerId))) {
           throw new Error(
             `El correo ${account.email} ya pertenece a una cuenta que no es de prueba`,
           );
         }
-        await adapter.updatePassword(found.user.id, hash);
         userId = found.user.id;
+      }
+      if (!found?.accounts.some((linked) => linked.providerId === DEMO_PROVIDER_ID)) {
+        await adapter.linkAccount({ userId, providerId: DEMO_PROVIDER_ID, accountId: userId });
       }
       // Misma forma que `ctx.auth.getUserIdentity().tokenIdentifier`: emisor
       // (Site URL de Convex) y sujeto (id del usuario de Better Auth).
@@ -285,5 +285,27 @@ export const seed = internalMutation({
       throw new Error("Faltan las cuentas de prueba de Profesional y Practicante");
     }
     return await seedDataset(ctx, { professionalId, internId }, professionalToken);
+  },
+});
+
+/**
+ * Cierra el acceso de prueba: deshabilita los perfiles de las cuatro cuentas.
+ * Retirar `DEMO_LOGIN_ENABLED` impide entradas nuevas, pero una sesión ya
+ * abierta sigue vigente hasta expirar; con el perfil deshabilitado, el backend
+ * la trata como no autenticada. Funciona con o sin la variable y una nueva
+ * carga vuelve a habilitarlos.
+ */
+export const disable = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    let disabled = 0;
+    for (const { email } of DEMO_ACCOUNTS) {
+      const profile = await findUserByEmail(ctx, email);
+      if (profile === null || profile.institutionalStatus === "disabled") continue;
+      await ctx.db.patch(profile._id, { institutionalStatus: "disabled" });
+      disabled += 1;
+    }
+    return disabled;
   },
 });

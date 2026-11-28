@@ -184,10 +184,9 @@ export const getSessionWithRole = query({
 });
 
 /**
- * Acceso de prueba para la evaluación: indica si el deployment acepta el
- * inicio con contraseña y, solo en ese caso, qué cuentas ficticias existen.
- * Es pública porque la pantalla de acceso la lee antes de iniciar sesión;
- * nunca expone la contraseña, que se entrega fuera de la aplicación.
+ * Acceso de prueba para la evaluación: indica si el deployment ofrece la
+ * entrada directa por rol y, solo en ese caso, qué cuentas ficticias existen.
+ * Es pública porque la pantalla de acceso la lee antes de iniciar sesión.
  */
 export const getDemoAccess = query({
   args: {},
