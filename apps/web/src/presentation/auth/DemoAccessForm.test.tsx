@@ -71,14 +71,17 @@ describe("acceso de prueba", () => {
   test("un rechazo muestra un aviso y libera los botones", async () => {
     fetchMock.mockResolvedValue({ data: null, error: { status: 401 } });
     render(<DemoAccessForm />);
-    fireEvent.click(screen.getByRole("button", { name: /Entrar como Estudiante/ }));
+    const pressed = screen.getByRole("button", { name: /Entrar como Estudiante/ });
+    pressed.focus();
+    fireEvent.click(pressed);
     expect((await screen.findByRole("alert")).textContent).toContain(
       "No se pudo entrar con la cuenta de prueba",
     );
     const button = screen.getByRole<HTMLButtonElement>("button", {
       name: /Entrar como Estudiante/,
     });
-    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    expect(document.activeElement).toBe(button);
     expect(notifyMock).not.toHaveBeenCalled();
   });
 });

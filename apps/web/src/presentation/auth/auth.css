@@ -75,7 +75,8 @@
   background: #005045;
 }
 
-.auth-button:disabled {
+.auth-button:disabled,
+.auth-button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: wait;
 }
@@ -139,7 +140,7 @@
   border: 1px solid #00695b;
 }
 
-.auth-demo__role:hover:not(:disabled) {
+.auth-demo__role:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #e6f2f0;
 }
 

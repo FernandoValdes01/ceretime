@@ -63,7 +63,7 @@ export function DemoAccessForm() {
             <button
               type="button"
               className="auth-button auth-demo__role"
-              disabled={pendingRole !== null}
+              aria-disabled={pendingRole !== null}
               aria-busy={pendingRole === account.role}
               onClick={() => void handleSignIn(account.role)}
             >
