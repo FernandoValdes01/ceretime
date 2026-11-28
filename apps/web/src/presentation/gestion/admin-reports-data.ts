@@ -3,13 +3,9 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../../convex/_generated/api";
 import {
   AGENDA_TIME_ZONE,
-  REQUEST_STATE_LABELS,
   civilDateOfInstant,
-  type AggregateCountCell,
-  type AppointmentStatus,
   type ReportExportFormat,
   type ReportModalityFilter,
-  type RequestState,
 } from "../../../../../convex/domain/index.ts";
 
 /**
@@ -55,37 +51,6 @@ export function defaultReportPeriod(nowMs: number = Date.now()): {
   return { from: monthStart, to: today };
 }
 
-/** Etiqueta legible del estado de una solicitud, desde el contrato de dominio. */
-export function requestStatusReportLabel(status: RequestState): string {
-  return REQUEST_STATE_LABELS[status];
-}
-
-/** Etiqueta legible del estado de una atención en reportes agregados. */
-export function appointmentStatusReportLabel(status: AppointmentStatus): string {
-  switch (status) {
-    case "scheduled":
-      return "Agendada";
-    case "completed":
-      return "Realizada";
-    case "cancelled_by_student":
-      return "Cancelada por estudiante";
-    case "cancelled_by_cereti":
-      return "Cancelada por CERETI";
-    case "rescheduled":
-      return "Reagendada";
-    case "no_show":
-      return "Inasistencia pendiente";
-    case "no_show_justified":
-      return "Inasistencia justificada";
-    case "no_show_unjustified":
-      return "Inasistencia sin justificar";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
 /** Etiqueta legible del filtro de modalidad. */
 export function modalityFilterLabel(modality: ReportModalityFilter): string {
   switch (modality) {
@@ -100,16 +65,6 @@ export function modalityFilterLabel(modality: ReportModalityFilter): string {
       return _exhaustive;
     }
   }
-}
-
-/** Texto accesible de una celda agregada, coincidente con la exportación CSV. */
-export function formatAggregateCell(cell: AggregateCountCell, minimumGroupSize: number): string {
-  if (!cell.suppressed) {
-    return String(cell.count);
-  }
-  return cell.reason === "below_threshold"
-    ? `Suprimido (< ${minimumGroupSize})`
-    : "Suprimido (complementario)";
 }
 
 /** Descarga en el navegador el archivo exacto generado por el Backend. */

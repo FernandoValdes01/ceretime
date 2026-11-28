@@ -539,6 +539,8 @@ export {
   buildCalculationNote,
   buildReportExportFileName,
   computeWaitTimeSummary,
+  formatAggregateCountCell,
+  formatSuppressionLabel,
   serializeAggregateReportCsv,
   serializeAggregateReportJson,
   suppressMatrixWithTotals,

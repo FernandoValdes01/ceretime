@@ -4,6 +4,8 @@ import {
   buildAggregateReport,
   buildReportExportFileName,
   computeWaitTimeSummary,
+  formatAggregateCountCell,
+  formatSuppressionLabel,
   serializeAggregateReportCsv,
   serializeAggregateReportJson,
   suppressMatrixWithTotals,
@@ -335,5 +337,230 @@ describe("buildAggregateReport y exportaciones coincidentes", () => {
     // son seguros y visibles sin revelar 2 ni 3.
     expect(report.appointments.noShowsTotal).toEqual({ suppressed: false, count: 5 });
     expect(report.appointments.cancellationsTotal).toEqual({ suppressed: false, count: 5 });
+  });
+
+  test("los subtotales de cancelaciones no revelan grupos menores al mínimo al comparar modalidades (10/3/10)", () => {
+    const appointments: ReportAppointmentSample[] = [
+      ...Array.from({ length: 10 }, () => ({
+        status: "cancelled_by_student" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 3 }, () => ({
+        status: "cancelled_by_student" as const,
+        modality: "online" as const,
+      })),
+      ...Array.from({ length: 10 }, () => ({
+        status: "cancelled_by_cereti" as const,
+        modality: "inPerson" as const,
+      })),
+    ];
+
+    const allReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "all" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments,
+    });
+    const inPersonReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "inPerson" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments,
+    });
+    const onlineReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "online" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments,
+    });
+
+    // `online` tiene 3 (< 5): suprimido por umbral.
+    expect(onlineReport.appointments.cancellationsTotal).toEqual({
+      suppressed: true,
+      reason: "below_threshold",
+    });
+    expect(onlineReport.appointments.total).toEqual({
+      suppressed: true,
+      reason: "below_threshold",
+    });
+
+    // `inPerson` debe ocultar tanto su total de columna como `cancellationsTotal`
+    // (supresión complementaria): no puede mostrar 20 ni permitir restar 23 - 20 = 3.
+    expect(inPersonReport.appointments.total).toEqual({
+      suppressed: true,
+      reason: "complementary",
+    });
+    expect(inPersonReport.appointments.cancellationsTotal).toEqual({
+      suppressed: true,
+      reason: "complementary",
+    });
+
+    // `all` puede conservar el total global (23) porque `inPerson` y `online`
+    // permanecen ocultos y ninguna diferencia revela 20 ni 3.
+    expect(allReport.appointments.total).toEqual({ suppressed: false, count: 23 });
+    expect(allReport.appointments.cancellationsTotal).toEqual({ suppressed: false, count: 23 });
+  });
+
+  test("los subtotales de inasistencias no revelan grupos menores al mínimo al comparar modalidades (10/3/10)", () => {
+    const appointments: ReportAppointmentSample[] = [
+      ...Array.from({ length: 10 }, () => ({
+        status: "no_show" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 3 }, () => ({
+        status: "no_show" as const,
+        modality: "online" as const,
+      })),
+      ...Array.from({ length: 10 }, () => ({
+        status: "no_show_justified" as const,
+        modality: "inPerson" as const,
+      })),
+    ];
+
+    const allReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "all" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments,
+    });
+    const inPersonReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "inPerson" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments,
+    });
+    const onlineReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "online" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments,
+    });
+
+    expect(onlineReport.appointments.noShowsTotal).toEqual({
+      suppressed: true,
+      reason: "below_threshold",
+    });
+    expect(inPersonReport.appointments.total).toEqual({
+      suppressed: true,
+      reason: "complementary",
+    });
+    expect(inPersonReport.appointments.noShowsTotal).toEqual({
+      suppressed: true,
+      reason: "complementary",
+    });
+    expect(allReport.appointments.noShowsTotal).toEqual({ suppressed: false, count: 23 });
+  });
+
+  test("mantiene la supresión de subtotales entre modalidades aunque los totales de columna sean visibles y bloquea la fuga combinada en tabla colapsada", () => {
+    // 10/3/10 cancelaciones + 10/10 realizadas: los totales de columna (30 y 13)
+    // son visibles, pero `inPerson.cancellationsTotal` debe ocultarse para impedir 23 - 20 = 3.
+    const withCompleted: ReportAppointmentSample[] = [
+      ...Array.from({ length: 10 }, () => ({
+        status: "completed" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 10 }, () => ({
+        status: "completed" as const,
+        modality: "online" as const,
+      })),
+      ...Array.from({ length: 10 }, () => ({
+        status: "cancelled_by_student" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 3 }, () => ({
+        status: "cancelled_by_student" as const,
+        modality: "online" as const,
+      })),
+      ...Array.from({ length: 10 }, () => ({
+        status: "cancelled_by_cereti" as const,
+        modality: "inPerson" as const,
+      })),
+    ];
+
+    const inPersonWithCompleted = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "inPerson" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments: withCompleted,
+    });
+    const onlineWithCompleted = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "online" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments: withCompleted,
+    });
+
+    expect(inPersonWithCompleted.appointments.cancellationsTotal).toEqual({
+      suppressed: true,
+      reason: "complementary",
+    });
+    expect(onlineWithCompleted.appointments.cancellationsTotal).toEqual({
+      suppressed: true,
+      reason: "below_threshold",
+    });
+
+    // Tabla colapsada: 3 realizadas + (2 + 4) cancelaciones + (2 + 4) inasistencias = 15.
+    // Si ambos subtotales (6 y 6) y el total (15) fueran visibles, 15 - 6 - 6 = 3 filtraría `completed`.
+    const collapsedAttack: ReportAppointmentSample[] = [
+      ...Array.from({ length: 3 }, () => ({
+        status: "completed" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 2 }, () => ({
+        status: "cancelled_by_student" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 4 }, () => ({
+        status: "cancelled_by_cereti" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 2 }, () => ({
+        status: "no_show" as const,
+        modality: "inPerson" as const,
+      })),
+      ...Array.from({ length: 4 }, () => ({
+        status: "no_show_justified" as const,
+        modality: "inPerson" as const,
+      })),
+    ];
+
+    const collapsedReport = buildAggregateReport({
+      filters: { from: "2026-10-01", to: "2026-10-31", modality: "all" },
+      minimumGroupSize: 5,
+      truncated: false,
+      requests: [],
+      appointments: collapsedAttack,
+    });
+    const completedRow = collapsedReport.appointments.rows.find(
+      (row) => row.status === "completed",
+    );
+    expect(completedRow?.total).toEqual({ suppressed: true, reason: "below_threshold" });
+    const suppressedInCollapsed = [
+      collapsedReport.appointments.cancellationsTotal,
+      collapsedReport.appointments.noShowsTotal,
+      collapsedReport.appointments.total,
+    ].filter((cell) => cell.suppressed);
+    expect(suppressedInCollapsed.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("formatAggregateCountCell y formatSuppressionLabel son la única fuente de texto para pantalla y CSV", () => {
+    expect(formatAggregateCountCell({ suppressed: false, count: 0 }, 5)).toBe("0");
+    expect(formatAggregateCountCell({ suppressed: false, count: 12 }, 5)).toBe("12");
+    expect(formatAggregateCountCell({ suppressed: true, reason: "below_threshold" }, 7)).toBe(
+      "Suprimido (< 7)",
+    );
+    expect(formatAggregateCountCell({ suppressed: true, reason: "complementary" }, 7)).toBe(
+      "Suprimido (complementario)",
+    );
+    expect(formatSuppressionLabel("below_threshold", 5)).toBe("Suprimido (< 5)");
+    expect(formatSuppressionLabel("complementary", 5)).toBe("Suprimido (complementario)");
   });
 });

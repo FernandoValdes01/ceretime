@@ -125,6 +125,10 @@ describe("AdminReportsPage (TI2-175)", () => {
     expect(screen.getAllByText(/America\/Santiago/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Suprimido (< 5)").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Suprimido (complementario)").length).toBeGreaterThan(0);
+    expect(screen.getByText("Programada")).toBeDefined();
+    expect(screen.queryByText("Agendada")).toBeNull();
+    expect(screen.getByText("Cancelada por el estudiante")).toBeDefined();
+    expect(screen.getByText("Inasistencia pendiente de justificación")).toBeDefined();
     expect(screen.getByText(/promedio/)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Exportar CSV" }));

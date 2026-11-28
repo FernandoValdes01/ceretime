@@ -4,6 +4,8 @@ import {
   MAX_MINIMUM_GROUP_SIZE,
   REPORT_FILTERS_INVALID_ERROR_CODE,
   UNAUTHORIZED_ERROR_CODE,
+  formatAggregateCountCell,
+  formatSuppressionLabel,
   type AggregateCountCell,
   type ReportExportFormat,
   type ReportModalityFilter,
@@ -25,17 +27,15 @@ import {
 } from "../shared/view-states.tsx";
 import { adminLoadFallback } from "./admin-load-fallback.tsx";
 import {
-  appointmentStatusReportLabel,
   defaultReportPeriod,
   downloadReportFile,
-  formatAggregateCell,
   modalityFilterLabel,
-  requestStatusReportLabel,
   useAggregateReport,
   useExportAggregateReport,
   useUpdateMinimumGroupSize,
   type AggregateReportData,
 } from "./admin-reports-data.ts";
+import { appointmentStatusLabel, requestStatusLabel } from "./gestion-labels.ts";
 import "./admin-reports.css";
 import { useToast } from "./use-toast.ts";
 
@@ -196,7 +196,7 @@ function ReportCellValue({
   cell: AggregateCountCell;
   minimumGroupSize: number;
 }) {
-  const text = formatAggregateCell(cell, minimumGroupSize);
+  const text = formatAggregateCountCell(cell, minimumGroupSize);
   if (!cell.suppressed) {
     return <span>{text}</span>;
   }
@@ -422,9 +422,7 @@ function AdminReportsLoaded({
             ) : waitTime.status === "suppressed" ? (
               <p className="admin-reports__metric-value">
                 <span className="admin-reports__suppressed">
-                  {waitTime.reason === "below_threshold"
-                    ? `Suprimido (< ${minSize})`
-                    : "Suprimido (complementario)"}
+                  {formatSuppressionLabel(waitTime.reason, minSize)}
                 </span>
               </p>
             ) : (
@@ -470,7 +468,7 @@ function AdminReportsLoaded({
             <tbody>
               {requests.rows.map((row) => (
                 <tr key={row.status}>
-                  <th scope="row">{requestStatusReportLabel(row.status)}</th>
+                  <th scope="row">{requestStatusLabel(row.status)}</th>
                   <td>
                     <ReportCellValue cell={row.cell} minimumGroupSize={minSize} />
                   </td>
@@ -504,7 +502,7 @@ function AdminReportsLoaded({
             <tbody>
               {appointments.rows.map((row) => (
                 <tr key={row.status}>
-                  <th scope="row">{appointmentStatusReportLabel(row.status)}</th>
+                  <th scope="row">{appointmentStatusLabel(row.status)}</th>
                   <td>
                     <ReportCellValue cell={row.inPerson} minimumGroupSize={minSize} />
                   </td>

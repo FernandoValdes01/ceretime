@@ -276,12 +276,81 @@ function findSmallestPositiveVisibleIndex(cells: readonly AggregateCountCell[]):
   return bestIndex;
 }
 
+function findSmallestPositiveVisibleIndexIn(
+  cells: readonly AggregateCountCell[],
+  indices: readonly number[],
+): number {
+  let bestIndex = -1;
+  let bestCount = Number.POSITIVE_INFINITY;
+  for (const index of indices) {
+    const cell = cells[index];
+    if (cell !== undefined && !cell.suppressed && cell.count > 0 && cell.count < bestCount) {
+      bestCount = cell.count;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
+type AdditiveSuppressionEquation = {
+  readonly parts: readonly number[];
+  readonly total: number;
+  readonly preferTotalOnSinglePart?: boolean;
+};
+
+/**
+ * Resuelve la supresión complementaria hasta punto fijo sobre un conjunto de
+ * ecuaciones aditivas (`sum(parts) = total`). Garantiza que ninguna ecuación
+ * quede con exactamente una variable suprimida: ni una parte oculta frente a
+ * un total visible, ni un total oculto frente a todas sus partes visibles.
+ */
+function resolveAdditiveEquations(
+  cells: AggregateCountCell[],
+  equations: readonly AdditiveSuppressionEquation[],
+): void {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const equation of equations) {
+      const totalCell = cells[equation.total];
+      if (totalCell === undefined) continue;
+      let suppressedParts = 0;
+      for (const index of equation.parts) {
+        if (cells[index]?.suppressed) {
+          suppressedParts += 1;
+        }
+      }
+
+      if (!totalCell.suppressed && suppressedParts === 1) {
+        if (equation.preferTotalOnSinglePart) {
+          cells[equation.total] = { suppressed: true, reason: "complementary" };
+        } else {
+          const target = findSmallestPositiveVisibleIndexIn(cells, equation.parts);
+          if (target !== -1) {
+            cells[target] = { suppressed: true, reason: "complementary" };
+          } else {
+            cells[equation.total] = { suppressed: true, reason: "complementary" };
+          }
+        }
+        changed = true;
+      } else if (totalCell.suppressed && suppressedParts === 0) {
+        const target = findSmallestPositiveVisibleIndexIn(cells, equation.parts);
+        if (target !== -1) {
+          cells[target] = { suppressed: true, reason: "complementary" };
+          changed = true;
+        }
+      }
+    }
+  }
+}
+
 /**
  * Aplica supresión primaria y complementaria en una tabla bidimensional
  * (filas × columnas) con totales de fila, totales de columna y total general.
  *
  * Itera hasta alcanzar un punto fijo en el que ninguna fila, columna ni vector
- * de totales deja exactamente una celda suprimida frente a un total visible.
+ * de totales deja exactamente una celda suprimida frente a un total visible,
+ * ni un total suprimido que pueda deducirse desde sus partes visibles.
  */
 export function suppressMatrixWithTotals(
   matrix: readonly (readonly number[])[],
@@ -294,95 +363,56 @@ export function suppressMatrixWithTotals(
 } {
   const rowCount = matrix.length;
   const colCount = matrix[0]?.length ?? 0;
+  const cellOffset = 0;
+  const rowTotalOffset = rowCount * colCount;
+  const colTotalOffset = rowTotalOffset + rowCount;
+  const grandTotalIndex = colTotalOffset + colCount;
 
-  const cells: AggregateCountCell[][] = matrix.map((row) =>
-    row.map((count) => suppressSingleCount(count, threshold)),
-  );
-  const rowTotals: AggregateCountCell[] = matrix.map((row) =>
-    suppressSingleCount(
-      row.reduce((sum, value) => sum + value, 0),
-      threshold,
-    ),
-  );
-  const columnTotals: AggregateCountCell[] = Array.from({ length: colCount }, (_, colIndex) => {
-    const sum = matrix.reduce((acc, row) => acc + (row[colIndex] ?? 0), 0);
-    return suppressSingleCount(sum, threshold);
-  });
-  const grandTotalRaw = matrix.reduce(
-    (acc, row) => acc + row.reduce((rowSum, value) => rowSum + value, 0),
-    0,
-  );
-  let grandTotal: AggregateCountCell = suppressSingleCount(grandTotalRaw, threshold);
-
-  let changed = true;
-  while (changed) {
-    changed = false;
-
-    // 1. Filas: evitar 1 sola celda oculta con total de fila visible.
-    for (let r = 0; r < rowCount; r += 1) {
-      const row = cells[r];
-      const rowTotal = rowTotals[r];
-      if (row === undefined || rowTotal === undefined || rowTotal.suppressed) continue;
-      const suppressedCount = row.filter((cell) => cell.suppressed).length;
-      if (suppressedCount === 1) {
-        const compIdx = findSmallestPositiveVisibleIndex(row);
-        if (compIdx !== -1) {
-          row[compIdx] = { suppressed: true, reason: "complementary" };
-        } else {
-          rowTotals[r] = { suppressed: true, reason: "complementary" };
-        }
-        changed = true;
-      }
-    }
-
-    // 2. Columnas: evitar 1 sola celda oculta con total de columna visible.
+  const rawValues = Array.from({ length: grandTotalIndex + 1 }, () => 0);
+  for (let r = 0; r < rowCount; r += 1) {
+    let rowSum = 0;
     for (let c = 0; c < colCount; c += 1) {
-      const colTotal = columnTotals[c];
-      if (colTotal === undefined || colTotal.suppressed) continue;
-      const columnCells = cells.map((row) => row[c] as AggregateCountCell);
-      const suppressedCount = columnCells.filter((cell) => cell.suppressed).length;
-      if (suppressedCount === 1) {
-        const compRowIdx = findSmallestPositiveVisibleIndex(columnCells);
-        if (compRowIdx !== -1) {
-          const targetRow = cells[compRowIdx];
-          if (targetRow !== undefined) {
-            targetRow[c] = { suppressed: true, reason: "complementary" };
-          }
-        } else {
-          columnTotals[c] = { suppressed: true, reason: "complementary" };
-        }
-        changed = true;
-      }
+      const value = matrix[r]?.[c] ?? 0;
+      rawValues[cellOffset + r * colCount + c] = value;
+      rowSum += value;
+      rawValues[colTotalOffset + c] = (rawValues[colTotalOffset + c] ?? 0) + value;
     }
-
-    // 3. Totales de fila frente al total general.
-    if (!grandTotal.suppressed) {
-      const suppressedRowTotals = rowTotals.filter((cell) => cell.suppressed).length;
-      if (suppressedRowTotals === 1) {
-        const compIdx = findSmallestPositiveVisibleIndex(rowTotals);
-        if (compIdx !== -1) {
-          rowTotals[compIdx] = { suppressed: true, reason: "complementary" };
-        } else {
-          grandTotal = { suppressed: true, reason: "complementary" };
-        }
-        changed = true;
-      }
-    }
-
-    // 4. Totales de columna frente al total general.
-    if (!grandTotal.suppressed) {
-      const suppressedColTotals = columnTotals.filter((cell) => cell.suppressed).length;
-      if (suppressedColTotals === 1) {
-        const compIdx = findSmallestPositiveVisibleIndex(columnTotals);
-        if (compIdx !== -1) {
-          columnTotals[compIdx] = { suppressed: true, reason: "complementary" };
-        } else {
-          grandTotal = { suppressed: true, reason: "complementary" };
-        }
-        changed = true;
-      }
-    }
+    rawValues[rowTotalOffset + r] = rowSum;
+    rawValues[grandTotalIndex] = (rawValues[grandTotalIndex] ?? 0) + rowSum;
   }
+
+  const flatCells = rawValues.map((value) => suppressSingleCount(value, threshold));
+  const equations: AdditiveSuppressionEquation[] = [];
+
+  for (let r = 0; r < rowCount; r += 1) {
+    equations.push({
+      parts: Array.from({ length: colCount }, (_, c) => cellOffset + r * colCount + c),
+      total: rowTotalOffset + r,
+    });
+  }
+  for (let c = 0; c < colCount; c += 1) {
+    equations.push({
+      parts: Array.from({ length: rowCount }, (_, r) => cellOffset + r * colCount + c),
+      total: colTotalOffset + c,
+    });
+  }
+  equations.push({
+    parts: Array.from({ length: rowCount }, (_, r) => rowTotalOffset + r),
+    total: grandTotalIndex,
+  });
+  equations.push({
+    parts: Array.from({ length: colCount }, (_, c) => colTotalOffset + c),
+    total: grandTotalIndex,
+  });
+
+  resolveAdditiveEquations(flatCells, equations);
+
+  const cells: AggregateCountCell[][] = Array.from({ length: rowCount }, (_, r) =>
+    Array.from({ length: colCount }, (_, c) => flatCells[cellOffset + r * colCount + c]!),
+  );
+  const rowTotals = Array.from({ length: rowCount }, (_, r) => flatCells[rowTotalOffset + r]!);
+  const columnTotals = Array.from({ length: colCount }, (_, c) => flatCells[colTotalOffset + c]!);
+  const grandTotal = flatCells[grandTotalIndex]!;
 
   return { cells, rowTotals, columnTotals, grandTotal };
 }
@@ -436,34 +466,200 @@ export function buildCalculationNote(minimumGroupSize: number): string {
 }
 
 /**
- * Aplica supresión primaria y complementaria a un subtotal derivado de un
- * subconjunto de filas de la tabla de atenciones (como cancelaciones o
- * inasistencias) para impedir reconstruir una fila oculta por diferencia contra
- * el subtotal o contra el total general.
+ * Resuelve la matriz de atenciones (estado × modalidad) junto con los
+ * subtotales derivados de cancelaciones e inasistencias dentro del mismo punto
+ * fijo de supresión complementaria. Así se evita revelar grupos menores al
+ * umbral o totales ocultos al comparar filtros de modalidad (`all`, `inPerson`
+ * y `online`) o al restar subtotales del total general.
  */
-function suppressGroupedSubtotal(input: {
-  readonly rawSum: number;
-  readonly threshold: number;
-  readonly groupRowTotals: readonly AggregateCountCell[];
-  readonly allRowTotals: readonly AggregateCountCell[];
+function suppressAppointmentsWithSubtotals(
+  matrix: readonly (readonly number[])[],
+  threshold: number,
+): {
+  readonly cells: readonly (readonly AggregateCountCell[])[];
+  readonly rowTotals: readonly AggregateCountCell[];
+  readonly columnTotals: readonly AggregateCountCell[];
   readonly grandTotal: AggregateCountCell;
-}): AggregateCountCell {
-  const primary = suppressSingleCount(input.rawSum, input.threshold);
-  if (primary.suppressed) {
-    return primary;
+  readonly cancellations: {
+    readonly inPerson: AggregateCountCell;
+    readonly online: AggregateCountCell;
+    readonly all: AggregateCountCell;
+  };
+  readonly noShows: {
+    readonly inPerson: AggregateCountCell;
+    readonly online: AggregateCountCell;
+    readonly all: AggregateCountCell;
+  };
+} {
+  const rowCount = APPOINTMENT_STATUS_VALUES.length;
+  const colCount = 2;
+  const cellIndex = (r: number, c: number) => r * colCount + c;
+  const rowTotalOffset = rowCount * colCount;
+  const rowTotalIndex = (r: number) => rowTotalOffset + r;
+  const colTotalOffset = rowTotalOffset + rowCount;
+  const colTotalIndex = (c: number) => colTotalOffset + c;
+  const grandTotalIndex = colTotalOffset + colCount;
+  const cancelOffset = grandTotalIndex + 1; // [inPerson, online, all]
+  const noShowOffset = cancelOffset + 3; // [inPerson, online, all]
+  const totalSlots = noShowOffset + 3;
+
+  const cancellationRowIndices: number[] = [];
+  const noShowRowIndices: number[] = [];
+  const otherRowIndices: number[] = [];
+  APPOINTMENT_STATUS_VALUES.forEach((status, index) => {
+    if (CANCELLATION_APPOINTMENT_STATUSES.has(status)) {
+      cancellationRowIndices.push(index);
+    } else if (NO_SHOW_APPOINTMENT_STATUSES.has(status)) {
+      noShowRowIndices.push(index);
+    } else {
+      otherRowIndices.push(index);
+    }
+  });
+
+  const rawValues = Array.from({ length: totalSlots }, () => 0);
+  for (let r = 0; r < rowCount; r += 1) {
+    const inPerson = matrix[r]?.[0] ?? 0;
+    const online = matrix[r]?.[1] ?? 0;
+    rawValues[cellIndex(r, 0)] = inPerson;
+    rawValues[cellIndex(r, 1)] = online;
+    rawValues[rowTotalIndex(r)] = inPerson + online;
+    rawValues[colTotalIndex(0)] = (rawValues[colTotalIndex(0)] ?? 0) + inPerson;
+    rawValues[colTotalIndex(1)] = (rawValues[colTotalIndex(1)] ?? 0) + online;
   }
-  const suppressedInGroup = input.groupRowTotals.filter((cell) => cell.suppressed).length;
-  if (suppressedInGroup === 0) {
-    return primary;
+  rawValues[grandTotalIndex] =
+    (rawValues[colTotalIndex(0)] ?? 0) + (rawValues[colTotalIndex(1)] ?? 0);
+
+  for (let c = 0; c < colCount; c += 1) {
+    rawValues[cancelOffset + c] = cancellationRowIndices.reduce(
+      (sum, r) => sum + (rawValues[cellIndex(r, c)] ?? 0),
+      0,
+    );
+    rawValues[noShowOffset + c] = noShowRowIndices.reduce(
+      (sum, r) => sum + (rawValues[cellIndex(r, c)] ?? 0),
+      0,
+    );
   }
-  if (suppressedInGroup === 1) {
-    return { suppressed: true, reason: "complementary" };
+  rawValues[cancelOffset + 2] = (rawValues[cancelOffset] ?? 0) + (rawValues[cancelOffset + 1] ?? 0);
+  rawValues[noShowOffset + 2] = (rawValues[noShowOffset] ?? 0) + (rawValues[noShowOffset + 1] ?? 0);
+
+  const flatCells = rawValues.map((value) => suppressSingleCount(value, threshold));
+  const equations: AdditiveSuppressionEquation[] = [];
+
+  // 1. Matriz plana: filas, columnas, totales de fila y totales de columna.
+  for (let r = 0; r < rowCount; r += 1) {
+    equations.push({
+      parts: [cellIndex(r, 0), cellIndex(r, 1)],
+      total: rowTotalIndex(r),
+    });
   }
-  const totalSuppressedRows = input.allRowTotals.filter((cell) => cell.suppressed).length;
-  if (!input.grandTotal.suppressed && totalSuppressedRows - suppressedInGroup === 1) {
-    return { suppressed: true, reason: "complementary" };
+  for (let c = 0; c < colCount; c += 1) {
+    equations.push({
+      parts: Array.from({ length: rowCount }, (_, r) => cellIndex(r, c)),
+      total: colTotalIndex(c),
+    });
   }
-  return primary;
+  equations.push({
+    parts: Array.from({ length: rowCount }, (_, r) => rowTotalIndex(r)),
+    total: grandTotalIndex,
+  });
+  equations.push({
+    parts: [colTotalIndex(0), colTotalIndex(1)],
+    total: grandTotalIndex,
+  });
+
+  // 2. Subtotales derivados entre modalidades (`inPerson + online = all`).
+  equations.push({
+    parts: [cancelOffset, cancelOffset + 1],
+    total: cancelOffset + 2,
+  });
+  equations.push({
+    parts: [noShowOffset, noShowOffset + 1],
+    total: noShowOffset + 2,
+  });
+
+  // 3. Relación entre filas miembro y su subtotal derivado en cada vista.
+  for (let c = 0; c < colCount; c += 1) {
+    equations.push({
+      parts: cancellationRowIndices.map((r) => cellIndex(r, c)),
+      total: cancelOffset + c,
+      preferTotalOnSinglePart: true,
+    });
+    equations.push({
+      parts: noShowRowIndices.map((r) => cellIndex(r, c)),
+      total: noShowOffset + c,
+      preferTotalOnSinglePart: true,
+    });
+  }
+  equations.push({
+    parts: cancellationRowIndices.map((r) => rowTotalIndex(r)),
+    total: cancelOffset + 2,
+    preferTotalOnSinglePart: true,
+  });
+  equations.push({
+    parts: noShowRowIndices.map((r) => rowTotalIndex(r)),
+    total: noShowOffset + 2,
+    preferTotalOnSinglePart: true,
+  });
+
+  // 4. Tabla colapsada y ecuaciones híbridas (subtotales + resto de filas = total).
+  for (let c = 0; c < colCount; c += 1) {
+    const otherCols = otherRowIndices.map((r) => cellIndex(r, c));
+    const cancelCols = cancellationRowIndices.map((r) => cellIndex(r, c));
+    const noShowCols = noShowRowIndices.map((r) => cellIndex(r, c));
+    equations.push({
+      parts: [...otherCols, cancelOffset + c, noShowOffset + c],
+      total: colTotalIndex(c),
+    });
+    equations.push({
+      parts: [...otherCols, cancelOffset + c, ...noShowCols],
+      total: colTotalIndex(c),
+    });
+    equations.push({
+      parts: [...otherCols, ...cancelCols, noShowOffset + c],
+      total: colTotalIndex(c),
+    });
+  }
+  const otherRowTotals = otherRowIndices.map((r) => rowTotalIndex(r));
+  const cancelRowTotals = cancellationRowIndices.map((r) => rowTotalIndex(r));
+  const noShowRowTotals = noShowRowIndices.map((r) => rowTotalIndex(r));
+  equations.push({
+    parts: [...otherRowTotals, cancelOffset + 2, noShowOffset + 2],
+    total: grandTotalIndex,
+  });
+  equations.push({
+    parts: [...otherRowTotals, cancelOffset + 2, ...noShowRowTotals],
+    total: grandTotalIndex,
+  });
+  equations.push({
+    parts: [...otherRowTotals, ...cancelRowTotals, noShowOffset + 2],
+    total: grandTotalIndex,
+  });
+
+  resolveAdditiveEquations(flatCells, equations);
+
+  const cells: AggregateCountCell[][] = Array.from({ length: rowCount }, (_, r) => [
+    flatCells[cellIndex(r, 0)]!,
+    flatCells[cellIndex(r, 1)]!,
+  ]);
+  const rowTotals = Array.from({ length: rowCount }, (_, r) => flatCells[rowTotalIndex(r)]!);
+  const columnTotals = [flatCells[colTotalIndex(0)]!, flatCells[colTotalIndex(1)]!];
+
+  return {
+    cells,
+    rowTotals,
+    columnTotals,
+    grandTotal: flatCells[grandTotalIndex]!,
+    cancellations: {
+      inPerson: flatCells[cancelOffset]!,
+      online: flatCells[cancelOffset + 1]!,
+      all: flatCells[cancelOffset + 2]!,
+    },
+    noShows: {
+      inPerson: flatCells[noShowOffset]!,
+      online: flatCells[noShowOffset + 1]!,
+      all: flatCells[noShowOffset + 2]!,
+    },
+  };
 }
 
 /** Construye el reporte agregado completo desde las muestras acotadas. */
@@ -487,10 +683,10 @@ export function buildAggregateReport(input: BuildAggregateReportInput): Aggregat
   // 2. Tiempos de espera.
   const waitTime = computeWaitTimeSummary(requests, minimumGroupSize);
 
-  // 3. Atenciones por estado × modalidad (inPerson, online).
-  // La matriz y su supresión complementaria siempre se calculan sobre ambas
-  // modalidades del periodo antes de proyectar el filtro, para impedir fugas
-  // por diferencia al comparar `all` con `inPerson` u `online`.
+  // 3. Atenciones por estado × modalidad (inPerson, online) y subtotales derivados.
+  // La matriz, sus totales y los subtotales de cancelaciones e inasistencias se
+  // resuelven juntos sobre ambas modalidades antes de proyectar el filtro, para
+  // impedir fugas por diferencia al comparar `all`, `inPerson` y `online`.
   const appointmentMatrixRaw: number[][] = APPOINTMENT_STATUS_VALUES.map(() => [0, 0]);
   const statusIndexByValue = new Map<AppointmentStatus, number>(
     APPOINTMENT_STATUS_VALUES.map((status, index) => [status, index]),
@@ -507,7 +703,10 @@ export function buildAggregateReport(input: BuildAggregateReportInput): Aggregat
     }
   }
 
-  const suppressedMatrix = suppressMatrixWithTotals(appointmentMatrixRaw, minimumGroupSize);
+  const suppressedMatrix = suppressAppointmentsWithSubtotals(
+    appointmentMatrixRaw,
+    minimumGroupSize,
+  );
   const zeroCell: AggregateCountCell = { suppressed: false, count: 0 };
 
   const appointmentRows: AppointmentMatrixRow[] = APPOINTMENT_STATUS_VALUES.map(
@@ -558,42 +757,8 @@ export function buildAggregateReport(input: BuildAggregateReportInput): Aggregat
         ? (suppressedMatrix.columnTotals[1] as AggregateCountCell)
         : suppressedMatrix.grandTotal;
 
-  let rawCancellations = 0;
-  let rawNoShows = 0;
-  for (const appointment of appointments) {
-    if (filters.modality !== "all" && appointment.modality !== filters.modality) {
-      continue;
-    }
-    if (CANCELLATION_APPOINTMENT_STATUSES.has(appointment.status)) {
-      rawCancellations += 1;
-    }
-    if (NO_SHOW_APPOINTMENT_STATUSES.has(appointment.status)) {
-      rawNoShows += 1;
-    }
-  }
-
-  const allProjectedRowTotals = appointmentRows.map((row) => row.total);
-  const cancellationRowTotals = appointmentRows
-    .filter((row) => CANCELLATION_APPOINTMENT_STATUSES.has(row.status))
-    .map((row) => row.total);
-  const noShowRowTotals = appointmentRows
-    .filter((row) => NO_SHOW_APPOINTMENT_STATUSES.has(row.status))
-    .map((row) => row.total);
-
-  const cancellationsTotal = suppressGroupedSubtotal({
-    rawSum: rawCancellations,
-    threshold: minimumGroupSize,
-    groupRowTotals: cancellationRowTotals,
-    allRowTotals: allProjectedRowTotals,
-    grandTotal: appointmentsGrandTotal,
-  });
-  const noShowsTotal = suppressGroupedSubtotal({
-    rawSum: rawNoShows,
-    threshold: minimumGroupSize,
-    groupRowTotals: noShowRowTotals,
-    allRowTotals: allProjectedRowTotals,
-    grandTotal: appointmentsGrandTotal,
-  });
+  const cancellationsTotal = suppressedMatrix.cancellations[filters.modality];
+  const noShowsTotal = suppressedMatrix.noShows[filters.modality];
 
   return {
     metadata: {
@@ -631,13 +796,25 @@ function escapeCsvCell(value: string): string {
   return safe;
 }
 
-function formatCellForCsv(cell: AggregateCountCell, minimumGroupSize: number): string {
+/** Etiqueta legible de una supresión, compartida entre pantalla y exportación CSV. */
+export function formatSuppressionLabel(
+  reason: ReportSuppressionReason,
+  minimumGroupSize: number,
+): string {
+  return reason === "below_threshold"
+    ? `Suprimido (< ${minimumGroupSize})`
+    : "Suprimido (complementario)";
+}
+
+/** Texto accesible de una celda agregada, compartido entre pantalla y exportación CSV. */
+export function formatAggregateCountCell(
+  cell: AggregateCountCell,
+  minimumGroupSize: number,
+): string {
   if (!cell.suppressed) {
     return String(cell.count);
   }
-  return cell.reason === "below_threshold"
-    ? `Suprimido (< ${minimumGroupSize})`
-    : "Suprimido (complementario)";
+  return formatSuppressionLabel(cell.reason, minimumGroupSize);
 }
 
 /**
@@ -663,22 +840,14 @@ export function serializeAggregateReportCsv(report: AggregateReport): string {
   pushRow(["metadatos", "cálculo", "", "", metadata.calculationNote]);
 
   for (const row of requests.rows) {
-    pushRow(["solicitudes", row.status, "", "", formatCellForCsv(row.cell, minSize)]);
+    pushRow(["solicitudes", row.status, "", "", formatAggregateCountCell(row.cell, minSize)]);
   }
-  pushRow(["solicitudes", "total", "", "", formatCellForCsv(requests.total, minSize)]);
+  pushRow(["solicitudes", "total", "", "", formatAggregateCountCell(requests.total, minSize)]);
 
   if (waitTime.status === "empty") {
     pushRow(["tiempo_espera", "estado", "", "", "Sin datos"]);
   } else if (waitTime.status === "suppressed") {
-    pushRow([
-      "tiempo_espera",
-      "estado",
-      "",
-      "",
-      waitTime.reason === "below_threshold"
-        ? `Suprimido (< ${minSize})`
-        : "Suprimido (complementario)",
-    ]);
+    pushRow(["tiempo_espera", "estado", "", "", formatSuppressionLabel(waitTime.reason, minSize)]);
   } else {
     pushRow(["tiempo_espera", "muestra", "", "", String(waitTime.sampleCount)]);
     pushRow(["tiempo_espera", "promedio_horas", "", "", String(waitTime.averageHours)]);
@@ -689,31 +858,31 @@ export function serializeAggregateReportCsv(report: AggregateReport): string {
     pushRow([
       "atenciones",
       row.status,
-      formatCellForCsv(row.inPerson, minSize),
-      formatCellForCsv(row.online, minSize),
-      formatCellForCsv(row.total, minSize),
+      formatAggregateCountCell(row.inPerson, minSize),
+      formatAggregateCountCell(row.online, minSize),
+      formatAggregateCountCell(row.total, minSize),
     ]);
   }
   pushRow([
     "atenciones",
     "total",
-    formatCellForCsv(appointments.columnTotals.inPerson, minSize),
-    formatCellForCsv(appointments.columnTotals.online, minSize),
-    formatCellForCsv(appointments.total, minSize),
+    formatAggregateCountCell(appointments.columnTotals.inPerson, minSize),
+    formatAggregateCountCell(appointments.columnTotals.online, minSize),
+    formatAggregateCountCell(appointments.total, minSize),
   ]);
   pushRow([
     "resumen_atenciones",
     "cancelaciones_total",
     "",
     "",
-    formatCellForCsv(appointments.cancellationsTotal, minSize),
+    formatAggregateCountCell(appointments.cancellationsTotal, minSize),
   ]);
   pushRow([
     "resumen_atenciones",
     "inasistencias_total",
     "",
     "",
-    formatCellForCsv(appointments.noShowsTotal, minSize),
+    formatAggregateCountCell(appointments.noShowsTotal, minSize),
   ]);
 
   return lines.join("\r\n");
