@@ -28,6 +28,9 @@ export type RequestListPage<Item extends RequestListItem> = {
   readonly continueCursor: string;
 };
 
+/** Tope de la ventana al volver a anclar: el Backend acota cada página a 100 filas. */
+const MAX_ANCHOR_SIZE = 100;
+
 /**
  * Paginación con lectura reactiva de todas las páginas cargadas (TI2-91).
  *
@@ -38,7 +41,9 @@ export type RequestListPage<Item extends RequestListItem> = {
  * Rangos contiguos: los cursores son posiciones fijas; si el conjunto visible
  * cambia (p. ej. una toma insertada en cualquier página desplaza filas) con
  * más de una ventana cargada, las ventanas fijas dejarían huecos. Ante ese
- * cambio se reancla a ventana única ([null], dato fresco del servidor);
+ * cambio se reancla a una ventana única ([null], dato fresco del servidor)
+ * del tamaño de lo visible, y las ventanas actuales siguen a la vista hasta
+ * que esa lectura llega (TI4-70): la bandeja no vuelve a la primera página.
  * "Cargar más" regenera cursores vigentes (y limpia la referencia para no
  * colapsar por el propio avance). La comparación cubre solo las ventanas que
  * tienen otra detrás: un cambio en la última no deja huecos y su primer
@@ -64,17 +69,27 @@ export type RequestListPage<Item extends RequestListItem> = {
  * siguiente push reactivo o al cargar más: todas siguen suscritas.
  */
 export function usePagedList<Item extends RequestListItem>(
-  usePage: (cursor: string | null) => RequestListPage<Item> | undefined,
+  usePage: (cursor: string | null, numItems: number) => RequestListPage<Item> | undefined,
+  pageSize = 10,
 ) {
   const [cursors, setCursors] = useState<readonly (string | null)[]>([null]);
+  // Tamaño de la primera ventana: crece al volver a anclar para cubrir lo visible.
+  const [firstSize, setFirstSize] = useState(pageSize);
+  // Ventana única pedida al volver a anclar; se adopta cuando llega su lectura.
+  const [anchorSize, setAnchorSize] = useState<number | null>(null);
   const [idsByCursor, setIdsByCursor] = useState<
     ReadonlyMap<string, ReadonlyArray<string> | undefined>
   >(new Map());
   // Firma del conjunto visible (multiconjunto ordenado) la última vez que
   // estuvo completo. Sin baseline no hay referencia: solo se memoriza.
   const [baseline, setBaseline] = useState<string | null>(null);
-  const firstPage = usePage(null);
-  const tailPage = usePage(cursors[cursors.length - 1] ?? null);
+  const pageSizeOf = (cursor: string | null) => (cursor === null ? firstSize : pageSize);
+  const tailCursor = cursors[cursors.length - 1] ?? null;
+  const firstPage = usePage(null, firstSize);
+  const tailPage = usePage(tailCursor, pageSizeOf(tailCursor));
+  // Sin un nuevo anclaje pendiente repite los argumentos de la primera ventana, así
+  // que comparte su suscripción en vez de abrir otra.
+  const anchorPage = usePage(null, anchorSize ?? firstSize);
 
   // undefined = suscrito pero aún cargando (distinto de vacío []): así una
   // página en vuelo no establece referencia ni declara vacío prematuro.
@@ -123,9 +138,19 @@ export function usePagedList<Item extends RequestListItem>(
     } else if (signature !== baseline) {
       setBaseline(signature);
       if (cursors.length > 1) {
-        setCursors([null]);
+        const visible = new Set(
+          cursors.flatMap((cursor) => idsByCursor.get(cursor ?? "first") ?? []),
+        ).size;
+        setAnchorSize(
+          Math.min(MAX_ANCHOR_SIZE, Math.max(pageSize, Math.ceil(visible / pageSize) * pageSize)),
+        );
       }
     }
+  }
+  if (anchorSize !== null && anchorPage !== undefined) {
+    setCursors([null]);
+    setFirstSize(anchorSize);
+    setAnchorSize(null);
   }
 
   return {
@@ -137,8 +162,10 @@ export function usePagedList<Item extends RequestListItem>(
     tailPending: tailPage === undefined,
     tailDone: tailPage?.isDone ?? false,
     reportIds,
+    pageSizeOf,
     loadMore: () => {
-      if (tailPage === undefined || tailPage.isDone) {
+      // Con un nuevo anclaje en vuelo, la ventana nueva se perdería al adoptarlo.
+      if (tailPage === undefined || tailPage.isDone || anchorSize !== null) {
         return;
       }
       const next = tailPage.continueCursor;

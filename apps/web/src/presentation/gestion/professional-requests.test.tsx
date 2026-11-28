@@ -111,6 +111,7 @@ vi.mock("../session/session-state", () => ({
 }));
 
 vi.mock("./professional-requests-data.ts", () => ({
+  PAGE_SIZE: 10,
   useOpenRequests: (cursor: string | null) =>
     openByCursor === null ? mockedOpen : openByCursor(cursor),
   useAuthorizedRequests: (cursor: string | null) =>
@@ -488,6 +489,42 @@ describe("bandeja del Profesional (TI2-91)", () => {
 
     expect(result.current.cursors).toEqual([null]);
     expect(result.current.hasItems).toBe(true);
+  });
+
+  test("TI4-70: al volver a anclar pide una ventana del tamaño de lo visible y conserva las actuales hasta que llega", () => {
+    const filaA = { _id: "req-1", status: "received", createdAt: 1700000000000 };
+    const pagina = { page: [filaA], isDone: false, continueCursor: "c1" };
+    let ventanaLista = false;
+    const pedidas: Array<[string | null, number]> = [];
+    const usePage = (cursor: string | null, numItems: number) => {
+      pedidas.push([cursor, numItems]);
+      return cursor === null && numItems === 3 && !ventanaLista ? undefined : pagina;
+    };
+
+    const { result, rerender } = renderHook(() => usePagedList(usePage, 1));
+    act(() => {
+      result.current.reportIds(null, ["req-1"]);
+    });
+    act(() => {
+      result.current.loadMore();
+    });
+    act(() => {
+      result.current.reportIds("c1", ["req-2"]);
+    });
+    expect(result.current.cursors).toEqual([null, "c1"]);
+
+    // Entra una solicitud en la primera ventana: hay tres filas a la vista.
+    act(() => {
+      result.current.reportIds(null, ["req-0", "req-1"]);
+    });
+    expect(pedidas).toContainEqual([null, 3]);
+    // La ventana nueva aún no llega: las dos páginas siguen a la vista.
+    expect(result.current.cursors).toEqual([null, "c1"]);
+
+    ventanaLista = true;
+    rerender();
+    expect(result.current.cursors).toEqual([null]);
+    expect(result.current.pageSizeOf(null)).toBe(3);
   });
 
   test("recargar una página descartada no la vuelve a colapsar", () => {

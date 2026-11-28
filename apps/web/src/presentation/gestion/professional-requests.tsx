@@ -28,6 +28,7 @@ import {
   type RequestListSearch,
 } from "./paged-requests.ts";
 import {
+  PAGE_SIZE,
   useAcceptRequest,
   useAuthorizedRequests,
   useCloseRequestWithoutAccompaniment,
@@ -243,13 +244,16 @@ export function PagedItems<Item extends RequestListItem>({
   onIds,
   idsByCursor,
   status,
+  pageSizeOf = () => PAGE_SIZE,
 }: {
   cursors: ReadonlyArray<string | null>;
-  usePage: (cursor: string | null) => RequestListPage<Item> | undefined;
+  usePage: (cursor: string | null, numItems: number) => RequestListPage<Item> | undefined;
   renderItem: (item: Item) => ReactNode;
   onIds: (cursor: string | null, ids: ReadonlyArray<string> | undefined) => void;
   idsByCursor: ReadonlyMap<string, ReadonlyArray<string> | undefined>;
   status?: string;
+  /** Tamaño pedido por ventana: la primera crece al volver a anclar (TI4-70). */
+  pageSizeOf?: (cursor: string | null) => number;
 }) {
   const seen = new Set<string>();
   return (
@@ -263,6 +267,7 @@ export function PagedItems<Item extends RequestListItem>({
           <PageItems
             key={cursor ?? "first"}
             cursor={cursor}
+            numItems={pageSizeOf(cursor)}
             usePage={usePage}
             renderItem={renderItem}
             onIds={onIds}
@@ -277,6 +282,7 @@ export function PagedItems<Item extends RequestListItem>({
 
 function PageItems<Item extends RequestListItem>({
   cursor,
+  numItems,
   usePage,
   renderItem,
   onIds,
@@ -284,13 +290,14 @@ function PageItems<Item extends RequestListItem>({
   status,
 }: {
   cursor: string | null;
-  usePage: (cursor: string | null) => RequestListPage<Item> | undefined;
+  numItems: number;
+  usePage: (cursor: string | null, numItems: number) => RequestListPage<Item> | undefined;
   renderItem: (item: Item) => ReactNode;
   onIds: (cursor: string | null, ids: ReadonlyArray<string> | undefined) => void;
   exclude: ReadonlySet<string>;
   status: string | undefined;
 }) {
-  const page = usePage(cursor);
+  const page = usePage(cursor, numItems);
   // Reporte en layout effect (no en render ni en efecto pasivo): en render
   // dispara el aviso "Cannot update ... while rendering a different
   // component", y con efecto pasivo el reporte llega después del paint — un
@@ -362,7 +369,8 @@ function OpenInboxBody() {
     tailDone,
     loadMore,
     reportIds,
-  } = usePagedList(useOpenRequests);
+    pageSizeOf,
+  } = usePagedList(useOpenRequests, PAGE_SIZE);
   const takeRequest = useTakeRequest();
   const [takingId, setTakingId] = useState<string | null>(null);
   const [takeFailure, setTakeFailure] = useState<RequestActionFailure | null>(null);
@@ -414,6 +422,7 @@ function OpenInboxBody() {
           )}
           onIds={reportIds}
           idsByCursor={idsByCursor}
+          pageSizeOf={pageSizeOf}
         />
       </ul>
       {tailDone ? null : <LoadMore pending={tailPending} onLoadMore={loadMore} />}
@@ -432,7 +441,8 @@ function AuthorizedRequestsBody({ search }: { search: RequestListSearch }) {
     tailDone,
     loadMore,
     reportIds,
-  } = usePagedList(useAuthorizedRequests);
+    pageSizeOf,
+  } = usePagedList(useAuthorizedRequests, PAGE_SIZE);
   const { estado } = search;
 
   if (firstPage === undefined) {
@@ -472,6 +482,7 @@ function AuthorizedRequestsBody({ search }: { search: RequestListSearch }) {
           onIds={reportIds}
           idsByCursor={idsByCursor}
           status={estado}
+          pageSizeOf={pageSizeOf}
         />
       </ul>
       {tailDone ? null : <LoadMore pending={tailPending} onLoadMore={loadMore} />}

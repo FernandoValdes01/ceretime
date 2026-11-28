@@ -16,15 +16,15 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 /** Tamaño de página de las bandejas; el Backend pagina con cursor. */
 export const PAGE_SIZE = 10;
 
-export function useOpenRequests(cursor: string | null) {
+export function useOpenRequests(cursor: string | null, numItems: number = PAGE_SIZE) {
   return useQuery(api.presentation.requests.listOpenRequests, {
-    paginationOpts: { numItems: PAGE_SIZE, cursor },
+    paginationOpts: { numItems, cursor },
   });
 }
 
-export function useAuthorizedRequests(cursor: string | null) {
+export function useAuthorizedRequests(cursor: string | null, numItems: number = PAGE_SIZE) {
   return useQuery(api.presentation.requests.listAuthorizedRequests, {
-    paginationOpts: { numItems: PAGE_SIZE, cursor },
+    paginationOpts: { numItems, cursor },
   });
 }
 
