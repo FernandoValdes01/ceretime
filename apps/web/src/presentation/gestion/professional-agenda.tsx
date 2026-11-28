@@ -46,7 +46,10 @@ import { OnlineLinkSection } from "./professional-online-link.tsx";
 import { RescheduleSection } from "./professional-reschedule.tsx";
 import { useNow } from "../shared/use-now.ts";
 import { isAppointmentUpcoming } from "../estudiante/student-appointment-changes.ts";
-import { NO_SHOW_PENDING_STATE } from "../../../../../convex/domain/index.ts";
+import {
+  APPOINTMENT_FIELDS_INVALID_ERROR_CODE,
+  NO_SHOW_PENDING_STATE,
+} from "../../../../../convex/domain/index.ts";
 
 /**
  * El título fija su interlineado: el heredado de `:root` ya viene calculado
@@ -445,6 +448,16 @@ function StatusChangeSection({
   const [pending, setPending] = useState(false);
   const [confirmedLabel, setConfirmedLabel] = useState<string | null>(null);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  // El campo está deshabilitado mientras se envía: el foco se mueve cuando
+  // vuelve a estar habilitado.
+  const focusReasonRef = useRef(false);
+  useEffect(() => {
+    if (!pending && focusReasonRef.current) {
+      focusReasonRef.current = false;
+      reasonRef.current?.focus();
+    }
+  }, [pending]);
 
   useEffect(() => {
     if (confirmedLabel !== null) {
@@ -490,6 +503,11 @@ function StatusChangeSection({
         setResultError(appointmentRejectionMessage(outcome.cause));
       } else if (outcome.status === "denied") {
         setDenied(true);
+      } else if (outcome.error.code === APPOINTMENT_FIELDS_INVALID_ERROR_CODE) {
+        // El motivo falta o no sirve (TI4-84): se corrige en su campo, a
+        // diferencia de un estado que ya no admite el cambio (`conflict`).
+        setFieldError(outcome.error.message);
+        focusReasonRef.current = true;
       } else {
         setResultError(outcome.error.message);
       }
@@ -551,6 +569,7 @@ function StatusChangeSection({
                 }
                 rows={4}
                 id="status-change-reason"
+                ref={reasonRef}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 aria-invalid={fieldError !== null}

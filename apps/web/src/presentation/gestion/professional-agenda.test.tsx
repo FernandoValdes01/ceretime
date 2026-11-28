@@ -437,6 +437,49 @@ describe("detalle de la atención (TI2-115)", () => {
     expect(await screen.findByRole("heading", { name: "Cambio registrado" })).toBeDefined();
   });
 
+  test("TI4-70: el motivo rechazado se marca en su campo y el estado inválido como error general", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    const respuestas = [
+      {
+        status: "error" as const,
+        error: {
+          code: "appointment_fields_invalid" as const,
+          message: "Se requiere el motivo para cancelar la atención.",
+        },
+      },
+      {
+        status: "error" as const,
+        error: { code: "conflict" as const, message: "La atención ya no admite este cambio." },
+      },
+    ];
+    port.changeAppointmentStatus = () =>
+      Promise.resolve(respuestas.shift() ?? { status: "changed" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    expect(await screen.findByRole("heading", { name: "Detalle de la atención" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Cambiar a"), {
+      target: { value: "cancelled_by_cereti" },
+    });
+    const motivo = screen.getByLabelText("Motivo (obligatorio)");
+    fireEvent.change(motivo, { target: { value: "Motivo ficticio." } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+
+    const errorCampo = await screen.findByText("Se requiere el motivo para cancelar la atención.");
+    expect(errorCampo.id).toBe("status-change-reason-error");
+    expect(motivo.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(motivo);
+
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+
+    const errorGeneral = await screen.findByText("La atención ya no admite este cambio.");
+    expect(errorGeneral.id).toBe("");
+    expect(motivo.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.queryByRole("heading", { name: "Cambio registrado" })).toBeNull();
+  });
+
   test("rechazo del cambio muestra la causa legible y conserva el estado", async () => {
     const port = puertoAgendaBase();
     port.changeAppointmentStatus = () =>
