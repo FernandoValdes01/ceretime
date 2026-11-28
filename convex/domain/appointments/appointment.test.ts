@@ -957,8 +957,9 @@ describe("Invariantes límite de la atención (TI2-117)", () => {
   });
 
   test("la cancelación CERETI exige motivo también después de reagendar", () => {
-    // Detecta una fila desde `rescheduled` que no pida el motivo.
-    const base = attempt("rescheduled", "cancelled_by_cereti");
+    // Detecta una fila desde `rescheduled` que no pida el motivo. La atención
+    // empieza después del intento, así que solo falta el motivo.
+    const base = attempt("rescheduled", "cancelled_by_cereti", { currentStartAt: 4000 });
     const { reason: _omitted, ...withoutReason } = base;
     expect(transitionAppointment(withoutReason)).toEqual({
       status: "rejected",
@@ -967,6 +968,15 @@ describe("Invariantes límite de la atención (TI2-117)", () => {
     expect(transitionAppointment({ ...base, reason: "   " })).toEqual({
       status: "rejected",
       cause: "reason_required",
+    });
+  });
+
+  test("una atención ya iniciada responde su causa aunque también falte el motivo (TI4-84)", () => {
+    // El estado y el momento pesan más que el motivo: `reason_required` es solo su falta.
+    const { reason: _omitted, ...started } = attempt("scheduled", "cancelled_by_cereti");
+    expect(transitionAppointment(started)).toEqual({
+      status: "rejected",
+      cause: "cancel_after_start",
     });
   });
 
