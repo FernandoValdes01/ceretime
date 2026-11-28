@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { DEMO_ACCOUNTS, isDemoLoginEnabled, matchesDemoCode } from "./demo_access";
+import {
+  DEMO_ACCOUNTS,
+  crossesDemoScope,
+  isDemoEmail,
+  isDemoLoginEnabled,
+  isDemoOperator,
+} from "./demo_access";
 import { getInstitutionalPopulation } from "./institutional_domain";
 import { ROLE_VALUES } from "../identity/roles";
 
@@ -11,20 +17,27 @@ describe("acceso de prueba", () => {
     }
   });
 
-  test("el código debe coincidir exactamente y estar configurado", () => {
-    expect(matchesDemoCode("codigo-de-prueba", "codigo-de-prueba")).toBe(true);
-    for (const given of [
-      "",
-      "codigo-de-prueb",
-      "codigo-de-pruebaX",
-      "CODIGO-DE-PRUEBA",
-      undefined,
-      42,
-    ]) {
-      expect(matchesDemoCode("codigo-de-prueba", given)).toBe(false);
+  test("reconoce los correos ficticios", () => {
+    for (const account of DEMO_ACCOUNTS) expect(isDemoEmail(account.email)).toBe(true);
+    expect(isDemoEmail("demo.apoyo1@alu.uct.cl")).toBe(true);
+    for (const email of ["ana.perez@uct.cl", "demo.x@gmail.com", "xdemo.a@uct.cl"]) {
+      expect(isDemoEmail(email)).toBe(false);
     }
-    expect(matchesDemoCode(undefined, "")).toBe(false);
-    expect(matchesDemoCode("", "")).toBe(false);
+  });
+
+  test("una cuenta de prueba no opera sobre una cuenta real", () => {
+    expect(crossesDemoScope("demo.administrador@uct.cl", "ana.perez@uct.cl")).toBe(true);
+    expect(crossesDemoScope("demo.administrador@uct.cl", "demo.profesional@uct.cl")).toBe(false);
+    expect(crossesDemoScope("ana.perez@uct.cl", "luis.soto@uct.cl")).toBe(false);
+  });
+
+  test("solo elige rol un correo @alu.uct.cl de la lista", () => {
+    const list = " Ana.Perez@alu.uct.cl, luis.soto@uct.cl ";
+    expect(isDemoOperator(list, "ana.perez@alu.uct.cl")).toBe(true);
+    expect(isDemoOperator(list, "luis.soto@uct.cl")).toBe(false);
+    expect(isDemoOperator(list, "otra@alu.uct.cl")).toBe(false);
+    expect(isDemoOperator(undefined, "ana.perez@alu.uct.cl")).toBe(false);
+    expect(isDemoOperator("demo.estudiante@alu.uct.cl", "demo.estudiante@alu.uct.cl")).toBe(false);
   });
 
   test("hay una cuenta institucional por rol", () => {

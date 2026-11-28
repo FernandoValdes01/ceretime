@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "convex/react";
-import { api } from "../../../../../convex/_generated/api";
 import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-login";
 import { authClient } from "../../infrastructure/auth/auth-client";
 
 type DemoRole = "student" | "professional" | "intern" | "admin";
+
+export type DemoAccount = { readonly role: DemoRole; readonly email: string };
 
 const ROLE_LABELS: Record<DemoRole, string> = {
   student: "Estudiante",
@@ -13,32 +13,28 @@ const ROLE_LABELS: Record<DemoRole, string> = {
   admin: "Administrador",
 };
 
-const DEMO_SIGN_IN_ERROR = "No se pudo entrar. Revisa el código de acceso e inténtalo de nuevo.";
-const DEMO_CODE_REQUIRED = "Escribe el código de acceso que te entregó el equipo.";
+const DEMO_SIGN_IN_ERROR = "No se pudo entrar con la cuenta de prueba. Inténtalo de nuevo.";
 
 /**
- * Presentación: acceso de prueba para la evaluación.
+ * Presentación: elección de rol del acceso de prueba para la evaluación.
  *
- * Aparece solo cuando el backend tiene `DEMO_LOGIN_ENABLED`; sin esa variable
- * la consulta responde deshabilitado y el bloque no existe. Cada botón abre la
- * sesión de la cuenta ficticia de un rol tras pedir el código de acceso
- * compartido, que el equipo entrega en persona; esa cuenta opera
- * con las mismas restricciones de acceso que una cuenta institucional.
+ * Se muestra al volver de Google institucional a quien el backend habilita
+ * (`DEMO_LOGIN_ENABLED` y `DEMO_ALLOWED_EMAILS`). Cada botón reemplaza la
+ * sesión por la de la cuenta ficticia de un rol, que opera con las mismas
+ * restricciones de acceso; «Seguir con mi cuenta» va al portal habitual.
  */
-export function DemoAccessForm() {
-  const demoAccess = useQuery(api.presentation.session.getDemoAccess);
+export function DemoAccessForm({
+  accounts,
+  onContinue,
+}: {
+  readonly accounts: readonly DemoAccount[];
+  readonly onContinue: () => void;
+}) {
   const [pendingRole, setPendingRole] = useState<DemoRole | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-
-  if (demoAccess === undefined || !demoAccess.enabled) return null;
 
   async function handleSignIn(role: DemoRole) {
     if (pendingRole !== null) return;
-    if (code.trim() === "") {
-      setError(DEMO_CODE_REQUIRED);
-      return;
-    }
     setPendingRole(role);
     setError(null);
     const fail = () => {
@@ -50,7 +46,7 @@ export function DemoAccessForm() {
       // de sesión hace que el cliente lea la sesión recién abierta.
       const result = await authClient.$fetch("/sign-in/demo", {
         method: "POST",
-        body: { role, code },
+        body: { role },
       });
       if (result.error) {
         fail();
@@ -63,21 +59,12 @@ export function DemoAccessForm() {
   }
 
   return (
-    <section className="auth-demo" aria-labelledby="auth-demo-title">
-      <h2 id="auth-demo-title">Acceso de prueba</h2>
-      <p>Cuentas ficticias para la evaluación, una por rol.</p>
-      <label className="auth-demo__code">
-        <span>Código de acceso</span>
-        <input
-          type="password"
-          autoComplete="off"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-        />
-      </label>
+    <section className="auth-card auth-demo" aria-labelledby="auth-demo-title">
+      <h1 id="auth-demo-title">Acceso de prueba</h1>
+      <p>Elige un rol para entrar con su cuenta ficticia, o sigue con tu cuenta.</p>
       {error ? <p role="alert">{error}</p> : null}
       <ul className="auth-demo__roles">
-        {demoAccess.accounts.map((account) => (
+        {accounts.map((account) => (
           <li key={account.role}>
             <button
               type="button"
@@ -96,6 +83,16 @@ export function DemoAccessForm() {
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        className="auth-button"
+        aria-disabled={pendingRole !== null}
+        onClick={() => {
+          if (pendingRole === null) onContinue();
+        }}
+      >
+        Seguir con mi cuenta
+      </button>
     </section>
   );
 }

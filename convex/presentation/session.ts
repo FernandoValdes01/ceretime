@@ -5,7 +5,7 @@ import { resolveSessionAndRole } from "../application/session/portal_role";
 import { ensureOwnProfileUseCase, getMyProfileUseCase } from "../application/session/profile";
 import type { ApiResult, PublicApiError } from "../domain/errors/api_error";
 import { env, mutation, query } from "../_generated/server";
-import { DEMO_ACCOUNTS, isDemoLoginEnabled } from "../domain/auth/demo_access";
+import { DEMO_ACCOUNTS, isDemoLoginEnabled, isDemoOperator } from "../domain/auth/demo_access";
 import { ownProfileReader, ownProfileStore } from "../infrastructure/accounts/repository";
 import {
   accountStatusUnion,
@@ -184,9 +184,10 @@ export const getSessionWithRole = query({
 });
 
 /**
- * Acceso de prueba para la evaluación: indica si el deployment ofrece la
- * entrada directa por rol y, solo en ese caso, qué cuentas ficticias existen.
- * Es pública porque la pantalla de acceso la lee antes de iniciar sesión.
+ * Acceso de prueba para la evaluación: indica si quien consulta puede elegir
+ * un rol de prueba y, solo en ese caso, qué cuentas ficticias existen. Se
+ * ofrece con `DEMO_LOGIN_ENABLED` a una sesión cuyo correo esté en
+ * `DEMO_ALLOWED_EMAILS`; el endpoint además exige la cuenta `google-alu`.
  */
 export const getDemoAccess = query({
   args: {},
@@ -197,8 +198,12 @@ export const getDemoAccess = query({
     }),
     v.object({ enabled: v.literal(false) }),
   ),
-  handler: () => {
+  handler: async (ctx) => {
     if (!isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED)) return { enabled: false as const };
+    const identity = await ctx.auth.getUserIdentity();
+    if (!isDemoOperator(env.DEMO_ALLOWED_EMAILS, identity?.email)) {
+      return { enabled: false as const };
+    }
     return {
       enabled: true as const,
       accounts: DEMO_ACCOUNTS.map(({ role, email }) => ({ role, email })),

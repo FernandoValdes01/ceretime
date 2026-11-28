@@ -34,16 +34,41 @@ export function isDemoLoginEnabled(flag: string | undefined): boolean {
   return flag === "true";
 }
 
+const DEMO_EMAIL_PREFIX = "demo.";
+const DEMO_DOMAINS = ["@uct.cl", "@alu.uct.cl"] as const;
+const OPERATOR_DOMAIN = "@alu.uct.cl";
+
 /**
- * Compara el código de acceso de prueba sin cortar en la primera diferencia,
- * para que el tiempo de respuesta no revele cuántos caracteres coinciden. Sin
- * `DEMO_LOGIN_CODE` configurado ningún código sirve: la entrada queda cerrada.
+ * Verdadero para los correos ficticios de la carga de prueba (`demo.*` en un
+ * dominio institucional): las cuatro cuentas por rol y los estudiantes de
+ * apoyo. Las personas reales no usan ese prefijo.
  */
-export function matchesDemoCode(expected: string | undefined, given: unknown): boolean {
-  if (expected === undefined || expected === "" || typeof given !== "string") return false;
-  let difference = expected.length ^ given.length;
-  for (let index = 0; index < expected.length; index++) {
-    difference |= expected.charCodeAt(index) ^ given.charCodeAt(index % Math.max(given.length, 1));
-  }
-  return difference === 0;
+export function isDemoEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  return (
+    normalized.startsWith(DEMO_EMAIL_PREFIX) &&
+    DEMO_DOMAINS.some((domain) => normalized.endsWith(domain))
+  );
+}
+
+/**
+ * Una cuenta de prueba solo opera sobre datos ficticios: si quien actúa es
+ * de prueba y el destino no lo es, la operación se rechaza.
+ */
+export function crossesDemoScope(callerEmail: string, targetEmail: string): boolean {
+  return isDemoEmail(callerEmail) && !isDemoEmail(targetEmail);
+}
+
+/**
+ * Quién puede elegir un rol de prueba: un correo `@alu.uct.cl` incluido en
+ * `DEMO_ALLOWED_EMAILS` (lista separada por comas). Sin lista, nadie.
+ */
+export function isDemoOperator(allowedEmails: string | undefined, email: unknown): boolean {
+  if (allowedEmails === undefined || typeof email !== "string") return false;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized.endsWith(OPERATOR_DOMAIN) || isDemoEmail(normalized)) return false;
+  return allowedEmails
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .includes(normalized);
 }

@@ -20,9 +20,9 @@ const app = defineApp({
     // directa por rol a las cuentas ficticias de `domain/auth/demo_access.ts`.
     // Sin la variable, la entrada no existe.
     DEMO_LOGIN_ENABLED: v.optional(v.string()),
-    // Código compartido que exige la entrada de prueba. Es secreto: se entrega
-    // en persona y nunca va al repositorio ni a una URL. Sin él no se entra.
-    DEMO_LOGIN_CODE: v.optional(v.string()),
+    // Correos `@alu.uct.cl` de quienes harán la demo, separados por comas: solo
+    // ellos, tras entrar con Google, pueden elegir un rol de prueba. Sin lista, nadie.
+    DEMO_ALLOWED_EMAILS: v.optional(v.string()),
     // Remitente de los avisos por correo (TI2-159): cuenta institucional
     // autorizada con OAuth solo para `gmail.send` con el mismo cliente
     // `GOOGLE_CLIENT_ID`. El token de actualización es secreto y lo renueva el

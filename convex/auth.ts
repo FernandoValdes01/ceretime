@@ -139,8 +139,8 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       // que envía el cliente móvil y lo devuelve a la app tras el callback.
       expo(),
       // Acceso de prueba para la evaluación: `POST /sign-in/demo` solo existe
-      // con `DEMO_LOGIN_ENABLED === "true"` y pide el código `DEMO_LOGIN_CODE`.
-      demoSignIn(isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED), env.DEMO_LOGIN_CODE),
+      // con `DEMO_LOGIN_ENABLED === "true"` y una sesión `google-alu` de `DEMO_ALLOWED_EMAILS`.
+      demoSignIn(isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED), env.DEMO_ALLOWED_EMAILS),
       // Compatibilidad Convex: emite el JWT que verifica `ctx.auth`.
       convex({ authConfig }),
     ],

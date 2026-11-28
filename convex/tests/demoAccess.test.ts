@@ -23,8 +23,17 @@ const ACCOUNTS = DEMO_ACCOUNTS.map(({ role }) => ({
   tokenIdentifier: identityOf(role).tokenIdentifier,
 }));
 
+const OPERATOR_EMAIL = "operadora.demo@alu.uct.cl";
+const OPERATOR_IDENTITY = {
+  issuer: SITE,
+  subject: "operadora",
+  tokenIdentifier: `${SITE}|operadora`,
+  email: OPERATOR_EMAIL,
+};
+
 function enableDemo() {
   vi.stubEnv("DEMO_LOGIN_ENABLED", "true");
+  vi.stubEnv("DEMO_ALLOWED_EMAILS", OPERATOR_EMAIL);
   vi.stubEnv("CONVEX_SITE_URL", SITE);
 }
 
@@ -38,10 +47,21 @@ test("sin DEMO_LOGIN_ENABLED la carga se rechaza y no hay acceso de prueba", asy
   expect(await t.run(async (ctx) => await ctx.db.query("users").collect())).toEqual([]);
 });
 
-test("con DEMO_LOGIN_ENABLED se ofrecen las cuatro cuentas", async () => {
+test("sin sesión o fuera de DEMO_ALLOWED_EMAILS no se ofrecen roles", async () => {
   enableDemo();
   const t = convexTest(schema, modules);
-  const access = await t.query(api.presentation.session.getDemoAccess, {});
+  const disabled = { enabled: false };
+  expect(await t.query(api.presentation.session.getDemoAccess, {})).toEqual(disabled);
+  const stranger = t.withIdentity({ ...OPERATOR_IDENTITY, email: "otra.persona@alu.uct.cl" });
+  expect(await stranger.query(api.presentation.session.getDemoAccess, {})).toEqual(disabled);
+});
+
+test("a quien está en DEMO_ALLOWED_EMAILS se le ofrecen las cuatro cuentas", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  const access = await t
+    .withIdentity(OPERATOR_IDENTITY)
+    .query(api.presentation.session.getDemoAccess, {});
   expect(access).toEqual({
     enabled: true,
     accounts: DEMO_ACCOUNTS.map(({ role, email }) => ({ role, email })),
@@ -119,4 +139,30 @@ test("disable deja sin acceso a las cuentas de prueba aunque tengan sesión", as
     expect(session.role).toEqual({ status: "unauthenticated" });
   }
   expect(await t.mutation(internal.operations.demoAccess.disable, {})).toBe(0);
+});
+
+test("el Administrador de prueba no habilita ni revoca una cuenta real", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const realId = await t.run(
+    async (ctx) =>
+      await ctx.db.insert("users", {
+        email: "persona.real@uct.cl",
+        fullName: "Persona Real",
+        role: "professional",
+        institutionalStatus: "enabled",
+        accountStatus: "active",
+        tokenIdentifier: `${SITE}|persona-real`,
+      }),
+  );
+  const admin = t.withIdentity(identityOf("admin"));
+  await expect(
+    admin.mutation(api.presentation.accounts.revokeAccount, { userId: realId }),
+  ).rejects.toThrow("No autorizado");
+  await expect(
+    admin.mutation(api.presentation.accounts.enableAccount, { userId: realId }),
+  ).rejects.toThrow("No autorizado");
+  const real = await t.run(async (ctx) => await ctx.db.get(realId));
+  expect(real?.institutionalStatus).toBe("enabled");
 });
