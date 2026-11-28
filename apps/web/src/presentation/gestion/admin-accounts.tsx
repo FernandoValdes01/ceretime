@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UNAUTHORIZED_ERROR_CODE } from "../../../../../convex/domain/index.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import "./admin-lists.css";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
@@ -26,7 +26,6 @@ import {
   EmptyState,
   LoadingState,
 } from "../shared/view-states.tsx";
-import { adminLoadFallback } from "./admin-load-fallback.tsx";
 
 /**
  * Cuentas de personal para Administración (TI2-169).
@@ -66,20 +65,12 @@ export function AdminAccountsPage() {
         Habilitar una cuenta permite operar según su rol. No concede acceso a acompañamientos ni a
         notas internas.
       </p>
-      <StudentPanelErrorBoundary
-        subject="las cuentas de personal"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="las cuentas de personal" tone="admin">
         <StaffAccountsSection role="professional" notify={showToast} />
-      </StudentPanelErrorBoundary>
-      <StudentPanelErrorBoundary
-        subject="las cuentas de administración"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      </PanelErrorBoundary>
+      <PanelErrorBoundary subject="las cuentas de administración" tone="admin">
         <StaffAccountsSection role="admin" notify={showToast} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
       {toast !== null ? (
         <p role="status" className="toast">
           {toast}

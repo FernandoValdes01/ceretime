@@ -12,7 +12,7 @@ import {
   REQUEST_STATES,
   type RequestState,
 } from "../../../../../convex/domain/index.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import { formatAgendaShortDate } from "../shared/date-format.ts";
 import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -110,18 +110,18 @@ export function ProfessionalRequestsPage({ search }: { search: RequestListSearch
           <h2 id="open-inbox-title">Bandeja de triage</h2>
         </div>
         <p>Solicitudes recibidas con información mínima para descubrir.</p>
-        <StudentPanelErrorBoundary subject="la bandeja de solicitudes" level="section">
+        <PanelErrorBoundary subject="la bandeja de solicitudes">
           <OpenInboxBody />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       </section>
       <section aria-labelledby="authorized-requests-title" className="student-portal__section">
         <div className="student-portal__section-head">
           <h2 id="authorized-requests-title">Mis tomadas</h2>
         </div>
         <StatusFilter selected={search.estado} />
-        <StudentPanelErrorBoundary subject="tus solicitudes tomadas" level="section">
+        <PanelErrorBoundary subject="tus solicitudes tomadas">
           <AuthorizedRequestsBody search={search} />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       </section>
     </section>
   );
@@ -511,13 +511,9 @@ export function ProfessionalRequestDetailPage({
           <span aria-hidden="true">←</span> Volver a solicitudes
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        key={requestId}
-        subject="el detalle de la solicitud"
-        level="section"
-      >
+      <PanelErrorBoundary key={requestId} subject="el detalle de la solicitud">
         <RequestDetailBody requestId={requestId} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }

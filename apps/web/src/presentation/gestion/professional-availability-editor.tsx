@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import {
   exceptionKindLabel,
@@ -98,9 +98,9 @@ export function ProfessionalAvailabilityPage() {
           <span aria-hidden="true">←</span> Volver a solicitudes
         </Link>
       </p>
-      <StudentPanelErrorBoundary subject="el editor de disponibilidad" level="section">
+      <PanelErrorBoundary subject="el editor de disponibilidad">
         <AvailabilityBody attempt={attempt} onRetry={() => setAttempt((value) => value + 1)} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import {
   appointmentRejectionMessage,
@@ -98,9 +98,9 @@ export function ProfessionalAgendaPage() {
       <p>Tus atenciones reservadas con la fecha vigente y su estado.</p>
       <p>Agenda consultada a la API; la autorización la decide el Backend.</p>
       <p>Horarios en {AGENDA_TIME_ZONE_LABEL}.</p>
-      <StudentPanelErrorBoundary subject="la agenda" level="section">
+      <PanelErrorBoundary subject="la agenda">
         <AgendaBody attempt={attempt} onRetry={() => setAttempt((value) => value + 1)} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -232,17 +232,13 @@ export function ProfessionalAgendaDetailPage({ appointmentId }: { appointmentId:
           <span aria-hidden="true">←</span> Volver a la agenda
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        key={appointmentId}
-        subject="el detalle de la atención"
-        level="section"
-      >
+      <PanelErrorBoundary key={appointmentId} subject="el detalle de la atención">
         <AppointmentDetailBody
           appointmentId={appointmentId}
           attempt={attempt}
           onRetry={() => setAttempt((value) => value + 1)}
         />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -300,9 +296,9 @@ function AppointmentDetailBody({
         )}
       </dl>
       <StatusChangeSection appointment={shown} onChanged={setCurrent} />
-      <StudentPanelErrorBoundary subject="el seguimiento de la atención" level="section">
+      <PanelErrorBoundary subject="el seguimiento de la atención">
         <AppointmentFollowUpSection appointmentId={shown.id} appointmentStatus={shown.status} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </>
   );
 }
