@@ -5,12 +5,13 @@ import {
   AdminLayoutRouteComponent,
   AdminPrivacyDetailRouteComponent,
   AdminPrivacyRouteComponent,
+  AdminReportsRouteComponent,
   AdminSpacesRouteComponent,
 } from "./route-components.tsx";
 import { rootRoute } from "./root-route.ts";
 
 /**
- * Área de Administración (TI2-133, extendido TI2-169 y TI2-171).
+ * Área de Administración (TI2-133, extendido TI2-169, TI2-171 y TI2-175).
  *
  * Conserva las URL y la guardia por rol. Para agregar una pantalla de
  * Administración, define la ruta acá y agrega su enlace en la lista `admin`
@@ -53,6 +54,12 @@ const adminPrivacyDetailRoute = createRoute({
   component: AdminPrivacyDetailRouteComponent,
 });
 
+const adminReportsRoute = createRoute({
+  getParentRoute: () => adminLayoutRoute,
+  path: "reportes",
+  component: AdminReportsRouteComponent,
+});
+
 export const adminRoutes = [
   adminLayoutRoute.addChildren([
     adminIndexRoute,
@@ -60,5 +67,6 @@ export const adminRoutes = [
     adminSpacesRoute,
     adminPrivacyRoute,
     adminPrivacyDetailRoute,
+    adminReportsRoute,
   ]),
 ] as const;

@@ -34,6 +34,8 @@ const LIST_SPACES = "presentation/spaces:listSpaces";
 const RESCHEDULE_APPOINTMENT = "presentation/appointments:rescheduleAppointment";
 const SUBMIT_JUSTIFICATION = "presentation/appointments:submitAppointmentJustification";
 const GET_ONLINE_ACCESS = "presentation/appointments:getOnlineAccess";
+const REVIEW_JUSTIFICATION = "presentation/appointments:reviewAppointmentJustification";
+const SET_ONLINE_ACCESS_LINK = "presentation/appointments:setOnlineAccessLink";
 
 /** 2026-10-31 09:00 en America/Santiago (UTC-3 en esa fecha). */
 const NOW = Date.UTC(2026, 9, 31, 12, 0);
@@ -156,6 +158,7 @@ function fullProjection(overrides: Record<string, unknown> = {}) {
     status: "scheduled",
     version: "v1",
     view: "full",
+    needsCoordination: false,
     ...overrides,
   };
 }
@@ -974,6 +977,28 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     ).resolves.toEqual(expected);
   });
 
+  test("la coordinación del Profesional envía los profesionales adicionales (TI2-164)", async () => {
+    const fake = createFakeClient({
+      mutation: { [BOOK_APPOINTMENT]: () => ({ appointmentId: "aten-10" }) },
+    });
+
+    await fake.adapter().reserveSlot({
+      slotId: "cupo-1",
+      booking: { ...BOOKING, additionalProfessionalIds: ["pro-2", "pro-3"] },
+    });
+
+    expect(fake.calls[0].args).toEqual({
+      accompanimentId: "acompanamiento-1",
+      professionalId: "pro-1",
+      modality: "inPerson",
+      spaceId: "esp-1",
+      startAt: SLOT_IN_PERSON.startAt,
+      endAt: SLOT_IN_PERSON.endAt,
+      additionalProfessionalIds: ["pro-2", "pro-3"],
+      version: "v1",
+    });
+  });
+
   test("un fallo técnico de la reserva no se presenta como conflicto", async () => {
     const fake = createFakeClient({
       mutation: {
@@ -1203,6 +1228,8 @@ describe("vista del Estudiante con justificación (TI2-163)", () => {
       appointment: {
         id: "aten-1",
         accompanimentId: "acompanamiento-1",
+        professionalId: "pro-1",
+        needsCoordination: false,
         status: "no_show",
         modality: "inPerson",
         spaceId: "esp-1",
@@ -1341,5 +1368,130 @@ describe("escritura real del catálogo (TI2-169)", () => {
     await expect(
       fakeActive.adapter().setSpaceActive({ spaceId: "esp-1", isActive: false }),
     ).resolves.toEqual({ status: "denied" });
+  });
+});
+
+describe("revisión de la justificación y enlace en línea del Profesional (TI2-164)", () => {
+  const publicError = (code: string, message: string) => () => {
+    throw new ConvexError({ code, message });
+  };
+
+  test("la agenda trae el responsable y si la atención requiere coordinación", async () => {
+    const fake = createFakeClient({
+      query: { [GET_APPOINTMENT]: () => fullProjection({ needsCoordination: true }) },
+    });
+
+    const result = await fake.adapter().getAppointment("aten-1");
+
+    expect(result).toMatchObject({
+      status: "ok",
+      appointment: { professionalId: "pro-1", needsCoordination: true },
+    });
+  });
+
+  test("rechazar envía la explicación y aceptar no la envía", async () => {
+    const fake = createFakeClient({
+      mutation: { [REVIEW_JUSTIFICATION]: () => ({ appointmentId: "aten-1" }) },
+    });
+    const adapter = fake.adapter();
+
+    await expect(
+      adapter.reviewAppointmentJustification({
+        appointmentId: "aten-1",
+        review: "rejected",
+        explanation: "Falta el respaldo.",
+      }),
+    ).resolves.toEqual({ status: "reviewed" });
+    await adapter.reviewAppointmentJustification({ appointmentId: "aten-1", review: "accepted" });
+
+    expect(fake.calls.map((call) => call.args)).toEqual([
+      {
+        appointmentId: "aten-1",
+        review: "rejected",
+        explanation: "Falta el respaldo.",
+        version: "v1",
+      },
+      { appointmentId: "aten-1", review: "accepted", version: "v1" },
+    ]);
+  });
+
+  test.each([
+    ["denegación", publicError("unauthorized", "No autorizado"), { status: "denied" }],
+    [
+      "conflicto público",
+      publicError("conflict", "La justificación ya fue revisada."),
+      {
+        status: "error",
+        error: { code: "conflict", message: "La justificación ya fue revisada." },
+      },
+    ],
+    [
+      "fallo técnico",
+      () => {
+        throw new Error("detalle interno");
+      },
+      {
+        status: "error",
+        error: {
+          code: "conflict",
+          message: "No pudimos registrar la revisión. Inténtalo de nuevo.",
+        },
+      },
+    ],
+  ])("la revisión traduce %s", async (_name, handler, expected) => {
+    const fake = createFakeClient({ mutation: { [REVIEW_JUSTIFICATION]: handler } });
+
+    await expect(
+      fake
+        .adapter()
+        .reviewAppointmentJustification({ appointmentId: "aten-1", review: "accepted" }),
+    ).resolves.toEqual(expected);
+  });
+
+  test("guarda el enlace de Meet con la versión del contrato", async () => {
+    const fake = createFakeClient({
+      mutation: { [SET_ONLINE_ACCESS_LINK]: () => ({ appointmentId: "aten-1" }) },
+    });
+
+    await expect(
+      fake.adapter().setOnlineAccessLink({
+        appointmentId: "aten-1",
+        link: "https://meet.google.com/abc-defg-hij",
+      }),
+    ).resolves.toEqual({ status: "saved" });
+    expect(fake.calls[0]).toEqual({
+      name: SET_ONLINE_ACCESS_LINK,
+      kind: "mutation",
+      args: {
+        appointmentId: "aten-1",
+        link: "https://meet.google.com/abc-defg-hij",
+        version: "v1",
+      },
+    });
+  });
+
+  test("un enlace inválido conserva el mensaje público y un fallo técnico usa uno propio", async () => {
+    const invalid = createFakeClient({
+      mutation: {
+        [SET_ONLINE_ACCESS_LINK]: publicError("conflict", "El enlace debe ser de Google Meet."),
+      },
+    });
+    const broken = createFakeClient({
+      mutation: {
+        [SET_ONLINE_ACCESS_LINK]: () => {
+          throw new Error("detalle interno");
+        },
+      },
+    });
+    const input = { appointmentId: "aten-1", link: "https://otro.example/sala" };
+
+    await expect(invalid.adapter().setOnlineAccessLink(input)).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "El enlace debe ser de Google Meet." },
+    });
+    await expect(broken.adapter().setOnlineAccessLink(input)).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "No pudimos guardar el enlace. Inténtalo de nuevo." },
+    });
   });
 });

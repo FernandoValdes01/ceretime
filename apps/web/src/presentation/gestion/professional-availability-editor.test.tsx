@@ -102,7 +102,9 @@ function puertoOk(): AgendaPort {
     cancelReservation: () => Promise.resolve({ status: "denied" }),
     rescheduleAppointment: () => Promise.resolve({ status: "denied" }),
     submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
+    reviewAppointmentJustification: () => Promise.resolve({ status: "denied" }),
     getOnlineAccess: () => Promise.resolve({ status: "denied" }),
+    setOnlineAccessLink: () => Promise.resolve({ status: "denied" }),
     listAvailability: () =>
       Promise.resolve({
         status: "ok",

@@ -1,6 +1,7 @@
 import { getRouteApi, Link, Outlet } from "@tanstack/react-router";
 import { AccessibilityProvider } from "../accessibility/AccessibilityProvider.tsx";
 import { AdminAccountsPage } from "../gestion/admin-accounts.tsx";
+import { AdminReportsPage } from "../gestion/admin-reports.tsx";
 import { AdminSpaceEditorPage } from "../gestion/admin-space-editor.tsx";
 import { OfficialRequestFormPage } from "../gestion/official-request-form.tsx";
 import {
@@ -384,4 +385,9 @@ export function AdminPrivacyDetailRouteComponent() {
   useDocumentTitle("Revisar solicitud de privacidad");
   const { requestId } = adminPrivacyDetailApi.useParams();
   return <AdminPrivacyRequestDetailPage requestId={requestId} />;
+}
+
+export function AdminReportsRouteComponent() {
+  useDocumentTitle("Reportes agregados");
+  return <AdminReportsPage />;
 }

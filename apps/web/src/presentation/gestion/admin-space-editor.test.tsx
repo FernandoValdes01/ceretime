@@ -119,7 +119,9 @@ function puertoOk(): AgendaPort {
     cancelReservation: () => Promise.resolve({ status: "denied" }),
     rescheduleAppointment: () => Promise.resolve({ status: "denied" }),
     submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
+    reviewAppointmentJustification: () => Promise.resolve({ status: "denied" }),
     getOnlineAccess: () => Promise.resolve({ status: "denied" }),
+    setOnlineAccessLink: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
     saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-9" }),
     saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-9" }),
@@ -712,6 +714,7 @@ describe("editor de espacios (TI2-04)", () => {
       "Cuentas",
       "Espacios",
       "Privacidad",
+      "Reportes",
     ]);
     for (const link of links) {
       link.focus();

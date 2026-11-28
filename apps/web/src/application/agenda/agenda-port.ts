@@ -9,6 +9,7 @@ import {
   type AvailabilityExceptionKind,
   type AvailabilitySlot,
   type AvailabilityWindow,
+  type JustificationDecision,
   type OfficialChannelCoordination,
   type PublicApiError,
   type Space,
@@ -29,7 +30,8 @@ import {
  * `listAppointments`/`getAppointment` sin capacidades nuevas: el rol queda
  * resuelto por el Backend. TI2-163 suma el cambio de horario, el motivo de la
  * cancelación, la entrega de la justificación y el acceso en línea del
- * Estudiante.
+ * Estudiante. TI2-164 suma la coordinación con profesionales adicionales, la
+ * revisión de la justificación y el enlace de Google Meet del Profesional.
  */
 
 /** Filtro de modalidad de la búsqueda; `all` es solo vista del cliente. */
@@ -113,6 +115,12 @@ export type ReserveSlotInput = {
   readonly booking?: {
     readonly accompanimentId: string;
     readonly slot: AgendaSlot;
+    /**
+     * Profesionales que se suman a la atención coordinada por el Profesional
+     * (TI2-142, TI2-164). El Backend confirma que cada uno sigue asignado y que
+     * su disponibilidad cubre el cupo; un Estudiante que los envía es denegado.
+     */
+    readonly additionalProfessionalIds?: ReadonlyArray<string>;
   };
 };
 
@@ -193,6 +201,37 @@ export type SubmitAppointmentJustificationInput = {
 
 export type SubmitAppointmentJustificationResult =
   | { readonly status: "submitted" }
+  | { readonly status: "denied" }
+  | { readonly status: "error"; readonly error: PublicApiError };
+
+/**
+ * Revisión de la justificación por el Profesional asignado (TI2-119, TI2-164).
+ * Rechazar una entrega exige explicación; sin entrega, `rejected` cierra una
+ * inasistencia cuyo plazo venció. El Backend decide plazo y estado.
+ */
+export type ReviewAppointmentJustificationInput = {
+  readonly appointmentId: string;
+  readonly review: JustificationDecision;
+  readonly explanation?: string;
+};
+
+export type ReviewAppointmentJustificationResult =
+  | { readonly status: "reviewed" }
+  | { readonly status: "denied" }
+  | { readonly status: "error"; readonly error: PublicApiError };
+
+/**
+ * Enlace de Google Meet que el Profesional agrega o reemplaza en una atención
+ * en línea (TI2-142, TI2-164). El Backend valida dominio, código y que no esté
+ * en otra atención, y avisa al Estudiante.
+ */
+export type SetOnlineAccessLinkInput = {
+  readonly appointmentId: string;
+  readonly link: string;
+};
+
+export type SetOnlineAccessLinkResult =
+  | { readonly status: "saved" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };
 
@@ -347,7 +386,10 @@ export type EditorExceptionKind = AvailabilityExceptionKind;
  * nunca se filtran necesidades de acceso de terceros ni notas internas.
  *
  * TI2-163 suma el acompañamiento, para volver a buscar horarios al reagendar,
- * y la recepción y revisión de la justificación de una inasistencia. Son
+ * y la recepción y revisión de la justificación de una inasistencia. TI2-164
+ * suma el profesional responsable, para buscar sus cupos al reagendar, y
+ * `needsCoordination`: el Backend la marca cuando un cambio de sala o de
+ * disponibilidad deja la atención fuera de lo publicado (TI2-156). Son
  * opcionales porque la vista minimizada del Practicante no los trae.
  */
 export type AgendaAppointment = Pick<
@@ -367,6 +409,8 @@ export type AgendaAppointment = Pick<
   | "supportingDocumentReceived"
 > & {
   readonly accompanimentId?: string;
+  readonly professionalId?: string;
+  readonly needsCoordination?: boolean;
 };
 
 /** Lista de las atenciones propias del rol vigente (Profesional en TI2-115, Estudiante en TI2-114); el Backend resuelve el rol. */
@@ -428,7 +472,11 @@ export interface AgendaPort {
   submitAppointmentJustification(
     input: SubmitAppointmentJustificationInput,
   ): Promise<SubmitAppointmentJustificationResult>;
+  reviewAppointmentJustification(
+    input: ReviewAppointmentJustificationInput,
+  ): Promise<ReviewAppointmentJustificationResult>;
   getOnlineAccess(appointmentId: string): Promise<OnlineAccessResult>;
+  setOnlineAccessLink(input: SetOnlineAccessLinkInput): Promise<SetOnlineAccessLinkResult>;
   listAvailability(): Promise<ListAvailabilityResult>;
   saveBlock(input: SaveBlockInput): Promise<SaveBlockResult>;
   saveException(input: SaveExceptionInput): Promise<SaveExceptionResult>;
