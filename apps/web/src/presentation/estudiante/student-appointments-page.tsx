@@ -19,6 +19,22 @@ import {
 import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import { StudentAppointmentFollowUp } from "./student-follow-up.tsx";
 import type { AgendaAppointment } from "../../application/agenda/agenda-port.ts";
+import { AppointmentAccess } from "./appointment-access.tsx";
+import { AppointmentJustification } from "./appointment-justification.tsx";
+import { CancelAppointmentForm } from "./cancel-appointment-form.tsx";
+import {
+  isAppointmentUpcoming,
+  justificationSituationOf,
+  studentAppointmentChanges,
+  type StudentAppointmentChanges,
+} from "./student-appointment-changes.ts";
+import {
+  CARD_CLASS,
+  CARD_SURFACE_CLASS,
+  PRIMARY_LINK_CLASS,
+  SECTION_TITLE_CLASS,
+} from "./student-page-classes.ts";
+import { useNow } from "../shared/use-now.ts";
 
 /**
  * Foco visible de 3px según DESIGN.md, compartido por enlaces y acciones.
@@ -44,6 +60,13 @@ const ATENCION_ITEM =
 
 const ATENCION_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-4 text-left text-base text-on-surface no-underline ${ATENCIONES_FOCUS_VISIBLE}`;
 
+/** Resumen del detalle: la misma tarjeta de nivel 1, en dos columnas desde tablet. */
+const SUMMARY_CARD_CLASS = `m-0 grid gap-x-6 gap-y-4 ${CARD_SURFACE_CLASS} sm:grid-cols-2`;
+
+/** Estado como chip, igual en la fila de la lista y en el resumen del detalle. */
+const STATUS_CHIP_CLASS =
+  "inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold";
+
 /**
  * Período que cubre la lista, en días civiles. La lectura real pide una
  * ventana acotada: lo dice en pantalla para que el vacío no se lea como
@@ -58,8 +81,8 @@ const PERIODO_LISTA = `los últimos ${AGENDA_DAYS_BEFORE} días y los próximos 
  * API por TI2-123: el Backend entrega solo las atenciones propias dentro de
  * la ventana de lectura del adaptador. Los estados textuales de Realizada,
  * Cancelada e Inasistencia salen de las etiquetas compartidas de la agenda
- * estudiantil, y ni el plazo de justificación (TI2-94) ni su presentación
- * o revisión (TI2-119) se calculan o muestran acá.
+ * estudiantil. El detalle (TI2-163) suma cómo llegar, el acceso en línea, el
+ * cambio de horario, la cancelación y la justificación de la inasistencia.
  */
 export function StudentAppointmentsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -212,9 +235,7 @@ function AppointmentRowContent({
         <span className="text-lg font-semibold">
           {formatAppointmentDateTime(appointment.startAt, appointment.endAt)}
         </span>
-        <span className="inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold">
-          {appointmentStatusLabel(appointment.status)}
-        </span>
+        <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(appointment.status)}</span>
       </span>
       <span className="flex flex-col text-base text-on-surface-variant sm:flex-row sm:flex-wrap sm:gap-x-2">
         <span>{modalityLabel(appointment.modality)}</span>
@@ -241,6 +262,8 @@ function AppointmentRowContent({
  * atención fuera de la ventana de la lista sigue disponible por su
  * identificador. El detalle corresponde a la vista `shared` de TI2-112: no
  * muestra el motivo de cancelación, que queda en la vista del Profesional.
+ * Recargar muestra lo mismo que la lista: ambas leen la misma atención del
+ * Backend.
  */
 export function StudentAppointmentDetailPage({ appointmentId }: { appointmentId: string }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -296,8 +319,22 @@ function AppointmentDetailBody({
   onRetry: () => void;
   onFocusTitle: () => void;
 }) {
-  const result = useStudentAppointment(appointmentId, attempt);
+  // Relectura tras un cambio propio: conserva lo mostrado mientras llega la
+  // respuesta, así la atención anterior sigue a la vista si el cambio falla.
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const result = useStudentAppointment(appointmentId, attempt, revision);
   const spaceLabels = useSpaceLabels();
+  const nowMs = useNow();
+
+  useEffect(() => {
+    // El formulario que tenía el foco desaparece tras el cambio: el aviso lo
+    // recibe y es su único anuncio, sin región viva que lo repita.
+    if (notice !== null) {
+      noticeRef.current?.focus();
+    }
+  }, [notice]);
 
   if (result === undefined) {
     return <LoadingState label="Cargando la atención…" />;
@@ -313,18 +350,44 @@ function AppointmentDetailBody({
 
   const shown = result.appointment;
   const spaceLabel = spaceLabelOf(shown, spaceLabels.labels);
+  const changes = studentAppointmentChanges(shown, nowMs);
+  const justification = justificationSituationOf(shown, nowMs);
+
+  function afterChange(message: string) {
+    setNotice(message);
+    setRevision((value) => value + 1);
+  }
 
   return (
-    <>
-      <dl className="m-0 divide-y divide-(--ct-line)">
-        <DetailRow label="Estado">{appointmentStatusLabel(shown.status)}</DetailRow>
-        <DetailRow label="Fecha y hora">
-          {formatAppointmentDateTime(shown.startAt, shown.endAt)}
+    // DESIGN.md: texto alineado a la izquierda; el bloque de compatibilidad de
+    // `index.css` centra `#root` y las instrucciones de llegada son párrafos largos.
+    <div className="flex flex-col gap-4 text-left">
+      {notice === null ? null : (
+        <p
+          ref={noticeRef}
+          tabIndex={-1}
+          className="m-0 rounded-lg border-t-4 border-primary bg-surface-container-low p-4"
+        >
+          {notice}
+        </p>
+      )}
+      <dl className={SUMMARY_CARD_CLASS}>
+        <DetailRow label="Fecha y hora" wide>
+          <span className="text-lg font-semibold">
+            {formatAppointmentDateTime(shown.startAt, shown.endAt)}
+          </span>
+        </DetailRow>
+        <DetailRow label="Estado">
+          <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(shown.status)}</span>
         </DetailRow>
         <DetailRow label="Modalidad">{modalityLabel(shown.modality)}</DetailRow>
-        {spaceLabel === undefined ? null : <DetailRow label="Espacio">{spaceLabel}</DetailRow>}
+        {spaceLabel === undefined ? null : (
+          <DetailRow label="Espacio" wide>
+            {spaceLabel}
+          </DetailRow>
+        )}
         {shown.originalStartAt === undefined ? null : (
-          <DetailRow label="Fecha original conservada">
+          <DetailRow label="Fecha original conservada" wide>
             {formatAppointmentInstant(shown.originalStartAt)}
           </DetailRow>
         )}
@@ -332,19 +395,97 @@ function AppointmentDetailBody({
       {isSpaceUnresolved(shown, spaceLabels) ? (
         <SpaceNotice spaceLabels={spaceLabels} onFocusTitle={onFocusTitle} />
       ) : null}
+      <AppointmentAccess
+        appointment={shown}
+        space={shown.spaceId === undefined ? undefined : spaceLabels.spaces.get(shown.spaceId)}
+        active={isAppointmentUpcoming(shown.status)}
+      />
+      <AppointmentChangeActions
+        appointment={shown}
+        changes={changes}
+        onCancelled={() => afterChange("Cancelaste la atención. El horario quedó libre.")}
+      />
+      {justification.kind === "none" ? null : (
+        <AppointmentJustification
+          appointmentId={shown.id}
+          situation={justification}
+          onSubmitted={() => afterChange("Enviamos tu justificación. Tu profesional la revisará.")}
+        />
+      )}
       <StudentAppointmentFollowUp appointmentId={shown.id} appointmentStatus={shown.status} />
-    </>
+    </div>
   );
 }
 
 /**
- * Dato del detalle con su etiqueta en negrita arriba y una línea suave entre
- * renglones, como el detalle de la agenda.
+ * Reagendar y cancelar (TI2-163). Reagendar usa la misma búsqueda y la misma
+ * confirmación de la reserva; la atención conserva su horario hasta que se
+ * confirma el cambio.
  */
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+function AppointmentChangeActions({
+  appointment,
+  changes,
+  onCancelled,
+}: {
+  appointment: AgendaAppointment;
+  changes: StudentAppointmentChanges;
+  onCancelled: () => void;
+}) {
+  const canReschedule = changes.canReschedule && appointment.accompanimentId !== undefined;
+  if (!canReschedule && changes.cancellation === null) {
+    return null;
+  }
   return (
-    <div className="py-3">
-      <dt className="text-sm font-semibold text-on-surface">{label}</dt>
+    <section aria-labelledby="appointment-changes-title" className={CARD_CLASS}>
+      <h2 id="appointment-changes-title" className={SECTION_TITLE_CLASS}>
+        Cambiar o cancelar
+      </h2>
+      <p className="m-0">Puedes hacerlo hasta antes del inicio de la atención.</p>
+      {/* Las dos acciones en la misma fila; el formulario de cancelación se abre debajo. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        {canReschedule ? (
+          <Link
+            to="/estudiante/horarios"
+            search={{
+              accompanimentId: appointment.accompanimentId,
+              rescheduleAppointmentId: appointment.id,
+            }}
+            className={PRIMARY_LINK_CLASS}
+          >
+            Cambiar horario
+          </Link>
+        ) : null}
+        {changes.cancellation === null ? null : (
+          <CancelAppointmentForm
+            appointmentId={appointment.id}
+            cancellation={changes.cancellation}
+            triggerLabel="Cancelar la atención"
+            headingLevel="h3"
+            framed={false}
+            onCancelled={onCancelled}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Dato del resumen con su etiqueta arriba. En escritorio los datos breves
+ * comparten fila y los largos (`wide`) ocupan el ancho completo.
+ */
+function DetailRow({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col gap-1 ${wide ? "sm:col-span-2" : ""}`}>
+      <dt className="text-sm font-semibold text-on-surface-variant">{label}</dt>
       <dd className="m-0 text-base text-on-surface">{children}</dd>
     </div>
   );
