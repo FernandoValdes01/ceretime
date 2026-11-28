@@ -145,6 +145,7 @@ function JustificationForm({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<SubmitFailure | null>(null);
   const deniedRef = useRef<HTMLParagraphElement>(null);
+  const explanationRef = useRef<HTMLTextAreaElement>(null);
   const ids = useId();
   const explanationId = `${ids}-explanation`;
   const hintId = `${ids}-hint`;
@@ -153,6 +154,10 @@ function JustificationForm({
   useEffect(() => {
     if (failure?.status === "denied") {
       deniedRef.current?.focus();
+    } else if (failure?.status === "error") {
+      // El campo vuelve a habilitarse con el fallo: el foco regresa a lo escrito
+      // para reintentar sin recorrer la página.
+      explanationRef.current?.focus();
     }
   }, [failure]);
 
@@ -174,6 +179,8 @@ function JustificationForm({
     }
     if (trimmed === "") {
       setShowExplanationError(true);
+      // El campo inválido recibe el foco y el lector anuncia su error descrito.
+      explanationRef.current?.focus();
       return;
     }
     setFailure(null);
@@ -208,6 +215,7 @@ function JustificationForm({
           Explica lo ocurrido sin diagnósticos ni datos de salud. Solo puedes enviarla una vez.
         </p>
         <textarea
+          ref={explanationRef}
           id={explanationId}
           value={explanation}
           rows={4}
@@ -242,10 +250,12 @@ function JustificationForm({
           {failure.message} Lo que escribiste se conserva.
         </p>
       ) : null}
+      {/* `aria-disabled` y no `disabled`: un botón deshabilitado pierde el foco y
+          lo deja en `<body>`. `handleSubmit` ignora el envío repetido. */}
       <button
         type="submit"
-        className={`${PRIMARY_BUTTON_CLASS} w-fit`}
-        disabled={pending}
+        className={`${PRIMARY_BUTTON_CLASS} w-fit aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+        aria-disabled={pending}
         aria-busy={pending}
       >
         {pending ? "Enviando…" : "Enviar justificación"}

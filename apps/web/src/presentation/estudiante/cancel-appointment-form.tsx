@@ -56,6 +56,7 @@ export function CancelAppointmentForm({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const deniedRef = useRef<HTMLHeadingElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const returnFocus = useRef(false);
   const ids = useId();
   const reasonId = `${ids}-reason`;
@@ -76,6 +77,10 @@ export function CancelAppointmentForm({
     // La denegación reemplaza el formulario: el foco pasa a su encabezado.
     if (failure?.status === "denied") {
       deniedRef.current?.focus();
+    } else if (failure?.status === "error") {
+      // El campo vuelve a habilitarse con el fallo: el foco regresa al motivo
+      // escrito para reintentar sin recorrer la página.
+      reasonRef.current?.focus();
     }
   }, [failure]);
 
@@ -112,6 +117,8 @@ export function CancelAppointmentForm({
     }
     if (cancellation.reasonRequired && trimmed === "") {
       setShowReasonError(true);
+      // El campo inválido recibe el foco y el lector anuncia su error descrito.
+      reasonRef.current?.focus();
       return;
     }
     setFailure(null);
@@ -159,6 +166,7 @@ export function CancelAppointmentForm({
           Lo verá tu profesional. No escribas diagnósticos ni datos de salud.
         </p>
         <textarea
+          ref={reasonRef}
           id={reasonId}
           value={reason}
           maxLength={REASON_MAX_LENGTH}
@@ -195,10 +203,12 @@ export function CancelAppointmentForm({
         >
           Volver sin cancelar
         </button>
+        {/* `aria-disabled` y no `disabled`: un botón deshabilitado pierde el foco y
+            lo deja en `<body>`. `handleSubmit` ignora el envío repetido. */}
         <button
           type="submit"
-          className={PRIMARY_BUTTON_CLASS}
-          disabled={pending}
+          className={`${PRIMARY_BUTTON_CLASS} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+          aria-disabled={pending}
           aria-busy={pending}
         >
           {pending ? "Cancelando…" : "Confirmar cancelación"}

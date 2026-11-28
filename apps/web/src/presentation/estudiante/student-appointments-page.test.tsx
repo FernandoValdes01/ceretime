@@ -611,10 +611,38 @@ describe("cómo llegar, cambio, cancelación y justificación (TI2-163)", () => 
     expect(alerta.textContent).toContain("La operación no se pudo completar.");
     expect(alerta.textContent).toContain("Tu atención sigue reservada.");
     expect(screen.getByText("Programada")).toBeDefined();
-    expect(screen.getByRole("textbox", { name: "Motivo (opcional)" })).toHaveProperty(
-      "value",
-      "Viaje",
+    const motivo = screen.getByRole("textbox", { name: "Motivo (opcional)" });
+    expect(motivo).toHaveProperty("value", "Viaje");
+    // El foco vuelve al motivo para reintentar con teclado, sin caer en `<body>`.
+    await waitFor(() => expect(document.activeElement).toBe(motivo));
+  });
+
+  test("mientras cancela, el botón conserva el foco y no admite otro envío", async () => {
+    comoEstudiante();
+    conAtencion(atencionFutura());
+    let terminar: (valor: { status: "cancelled" }) => void = () => {};
+    cancelReservationMock.mockReturnValue(
+      new Promise((resolve) => {
+        terminar = resolve;
+      }),
     );
+    renderAt("/estudiante/atenciones/at-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar la atención" }));
+    const confirmar = screen.getByRole("button", { name: "Confirmar cancelación" });
+    confirmar.focus();
+    fireEvent.click(confirmar);
+
+    const cancelando = await screen.findByRole("button", { name: "Cancelando…" });
+    expect(cancelando.getAttribute("aria-disabled")).toBe("true");
+    expect(cancelando).toHaveProperty("disabled", false);
+    expect(document.activeElement).toBe(cancelando);
+    fireEvent.click(cancelando);
+    expect(cancelReservationMock).toHaveBeenCalledTimes(1);
+    terminar({ status: "cancelled" });
+    expect(
+      await screen.findByText("Cancelaste la atención. El horario quedó libre."),
+    ).toBeDefined();
   });
 
   test("volver sin cancelar devuelve el foco al botón", async () => {
@@ -694,7 +722,10 @@ describe("cómo llegar, cambio, cancelación y justificación (TI2-163)", () => 
     fireEvent.click(await screen.findByRole("button", { name: "Enviar justificación" }));
     const motivoInasistencia = screen.getByRole("textbox", { name: "Por qué no pudiste asistir" });
     expect(motivoInasistencia.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText("Escribe por qué no pudiste asistir.")).toBeDefined();
+    // El error se anuncia: el foco pasa al campo inválido, descrito por el mensaje.
+    expect(document.activeElement).toBe(motivoInasistencia);
+    const error = screen.getByText("Escribe por qué no pudiste asistir.");
+    expect(motivoInasistencia.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
     expect(submitJustificationMock).not.toHaveBeenCalled();
 
     fireEvent.change(motivoInasistencia, { target: { value: "Se suspendió el transporte." } });
@@ -711,6 +742,47 @@ describe("cómo llegar, cambio, cancelación y justificación (TI2-163)", () => 
     });
     expect(await screen.findByText("En revisión por tu profesional")).toBeDefined();
     expect(screen.getByText(/Informaste que lo entregaste/)).toBeDefined();
+  });
+
+  test("una justificación fallida conserva lo escrito y devuelve el foco al campo", async () => {
+    comoEstudiante();
+    conAtencion(
+      atencionFutura({
+        status: "no_show",
+        startAt: Date.now() - 2 * HORA,
+        endAt: Date.now() - HORA,
+      }),
+    );
+    let terminar: (valor: unknown) => void = () => {};
+    submitJustificationMock.mockReturnValue(
+      new Promise((resolve) => {
+        terminar = resolve;
+      }),
+    );
+    renderAt("/estudiante/atenciones/at-futura");
+
+    const motivoInasistencia = await screen.findByRole("textbox", {
+      name: "Por qué no pudiste asistir",
+    });
+    fireEvent.change(motivoInasistencia, { target: { value: "Se suspendió el transporte." } });
+    const enviar = screen.getByRole("button", { name: "Enviar justificación" });
+    enviar.focus();
+    fireEvent.click(enviar);
+
+    const enviando = await screen.findByRole("button", { name: "Enviando…" });
+    expect(enviando.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(enviando);
+    terminar({
+      status: "error",
+      error: { code: "conflict", message: "La operación no se pudo completar." },
+    });
+
+    // El seguimiento de la inasistencia tiene su propia alerta: se busca la del formulario.
+    const alerta = await screen.findByText(/Lo que escribiste se conserva\./);
+    expect(alerta.getAttribute("role")).toBe("alert");
+    expect(alerta.textContent).toContain("La operación no se pudo completar.");
+    expect(motivoInasistencia).toHaveProperty("value", "Se suspendió el transporte.");
+    await waitFor(() => expect(document.activeElement).toBe(motivoInasistencia));
   });
 
   test("una justificación rechazada muestra la recepción y la explicación del rechazo", async () => {
