@@ -385,18 +385,27 @@ export default defineSchema({
     calendarEventAddedAt: v.optional(v.number()),
     calendarEventStartsAt: v.optional(v.number()),
     calendarEventEndsAt: v.optional(v.number()),
-    // Estado de la sincronización automática (TI2-145): las filas anteriores
+    // Estado de la sincronización automática (TI2-145, TI2-162): las filas anteriores
     // no lo tienen y se leen sin error; `calendarSyncStateOf` las devuelve como
     // ausentes, no como pendientes inventadas. `calendarSyncErrorCode` reutiliza
     // los motivos genéricos del respaldo `.ics` y nunca copia respuestas del
-    // proveedor.
+    // proveedor. `calendarSyncScheduledAt` marca cuándo se programó el último
+    // despacho para no programar otro mientras uno sigue en curso; `calendarEventOwnerId` guarda
+    // de qué calendario es el evento (el `subject` de Better Auth que lo
+    // creó), así actualizar y eliminar usan siempre ese calendario.
     calendarSyncStatus: v.optional(calendarSyncStatusUnion),
     calendarSyncAttempts: v.optional(v.number()),
     calendarSyncLastAttemptAt: v.optional(v.number()),
     calendarSyncErrorCode: v.optional(calendarSyncErrorCodeUnion),
+    calendarSyncScheduledAt: v.optional(v.number()),
+    calendarEventOwnerId: v.optional(v.string()),
+    // Fallos seguidos sin éxito: el reintento los acota y los espera con
+    // backoff. Se reinicia con cada éxito y con cada cambio nuevo.
+    calendarSyncFailures: v.optional(v.number()),
     justificationExplanation: v.optional(v.string()),
     justificationSubmittedAt: v.optional(v.number()),
     justificationReview: v.optional(justificationReviewUnion),
+    justificationReviewExplanation: v.optional(v.string()),
     supportingDocumentReceived: v.optional(v.boolean()),
     // Referencia del acceso privado de la atención en línea (TI2-138),
     // `urlPrivada?` de ATENCIONES. Opcional porque las atenciones presenciales
@@ -437,6 +446,18 @@ export default defineSchema({
     // de un profesional adicional, porque su fila de participante no guarda
     // horario (TI2-165), sin leer las canceladas.
     .index("by_status_and_startsAt", ["status", "startsAt"])
+    // Sincronización automática con Calendar (TI2-162): reintento de
+    // pendientes no despachadas y de fallos recuperables, por el intento más
+    // antiguo y sin barrer la tabla. `not_connected` pide volver a vincular y
+    // no se reintenta solo.
+    .index("by_calendarSyncStatus_and_scheduledAt", [
+      "calendarSyncStatus",
+      "calendarSyncScheduledAt",
+    ])
+    .index("by_calendarSyncStatus_and_lastAttemptAt", [
+      "calendarSyncStatus",
+      "calendarSyncLastAttemptAt",
+    ])
     // Atenciones por modalidad y fecha de inicio: consultas limitadas de reportes agregados (TI2-175).
     .index("by_modality_and_startsAt", ["modality", "startsAt"]),
 
@@ -499,6 +520,9 @@ export default defineSchema({
     kind: notificationEventKindUnion,
     appointmentId: v.optional(v.id("appointments")),
     requestId: v.optional(v.id("requests")),
+    // TI2-168: comunicación de una resolución de privacidad. Su recurso es una
+    // solicitud de privacidad, no una solicitud de acompañamiento.
+    privacyRequestId: v.optional(v.id("privacyRequests")),
     recipientId: v.id("users"),
     occurredAt: v.number(),
     version: notificationContractVersionLiteral,

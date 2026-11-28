@@ -1,10 +1,18 @@
 import { createRoute } from "@tanstack/react-router";
+import { toCalendarCallbackStatus } from "../../application/calendar/calendar-link.ts";
+import {
+  SLOT_MODALITY_FILTER_VALUES,
+  type SlotModalityFilter,
+} from "../../application/agenda/agenda-port.ts";
 import {
   StudentAccompanimentDetailRouteComponent,
   StudentAppointmentDetailRouteComponent,
   StudentAppointmentsRouteComponent,
   StudentIndexRouteComponent,
   StudentLayoutRouteComponent,
+  StudentNotificationsRouteComponent,
+  StudentPrivacyDetailRouteComponent,
+  StudentPrivacyRouteComponent,
   StudentRequestDetailRouteComponent,
   StudentRequestFormRouteComponent,
   StudentRequestsRouteComponent,
@@ -34,25 +42,43 @@ const studentIndexRoute = createRoute({
   component: StudentIndexRouteComponent,
 });
 
+/**
+ * Búsqueda que comparten horarios y confirmación (TI2-163): la modalidad
+ * elegida y la atención cuyo horario cambia viajan en la URL, así volver a elegir
+ * un horario tras un conflicto conserva lo ingresado y recargar no lo pierde.
+ */
+type BookingSearch = {
+  accompanimentId?: string;
+  modality?: SlotModalityFilter;
+  rescheduleAppointmentId?: string;
+};
+
+function readBookingSearch(search: Record<string, unknown>): BookingSearch {
+  const modality = SLOT_MODALITY_FILTER_VALUES.find((value) => value === search.modality);
+  return {
+    accompanimentId:
+      typeof search.accompanimentId === "string" ? search.accompanimentId : undefined,
+    modality,
+    rescheduleAppointmentId:
+      typeof search.rescheduleAppointmentId === "string"
+        ? search.rescheduleAppointmentId
+        : undefined,
+  };
+}
+
 const studentScheduleRoute = createRoute({
   getParentRoute: () => studentLayoutRoute,
   path: "/horarios",
-  validateSearch: (search: Record<string, unknown>): { accompanimentId?: string } => ({
-    accompanimentId:
-      typeof search.accompanimentId === "string" ? search.accompanimentId : undefined,
-  }),
+  validateSearch: readBookingSearch,
   component: StudentScheduleRouteComponent,
 });
 
 const studentReservationRoute = createRoute({
   getParentRoute: () => studentLayoutRoute,
   path: "/reservar",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { slotId?: string; accompanimentId?: string } => ({
+  validateSearch: (search: Record<string, unknown>): BookingSearch & { slotId?: string } => ({
+    ...readBookingSearch(search),
     slotId: typeof search.slotId === "string" ? search.slotId : undefined,
-    accompanimentId:
-      typeof search.accompanimentId === "string" ? search.accompanimentId : undefined,
   }),
   component: StudentReservationRouteComponent,
 });
@@ -102,6 +128,28 @@ const studentAccompanimentDetailRoute = createRoute({
   component: StudentAccompanimentDetailRouteComponent,
 });
 
+// `calendar` es el marcador de retorno de la autorización de Google (TI2-172).
+const studentNotificationsRoute = createRoute({
+  getParentRoute: () => studentLayoutRoute,
+  path: "avisos",
+  validateSearch: (search: Record<string, unknown>): { calendar?: "connected" | "error" } => ({
+    calendar: toCalendarCallbackStatus(search.calendar),
+  }),
+  component: StudentNotificationsRouteComponent,
+});
+
+const studentPrivacyRoute = createRoute({
+  getParentRoute: () => studentLayoutRoute,
+  path: "privacidad",
+  component: StudentPrivacyRouteComponent,
+});
+
+const studentPrivacyDetailRoute = createRoute({
+  getParentRoute: () => studentLayoutRoute,
+  path: "privacidad/$requestId",
+  component: StudentPrivacyDetailRouteComponent,
+});
+
 export const studentRoutes = [
   studentLayoutRoute.addChildren([
     studentIndexRoute,
@@ -113,5 +161,8 @@ export const studentRoutes = [
     studentRequestFormRoute,
     studentRequestDetailRoute,
     studentAccompanimentDetailRoute,
+    studentNotificationsRoute,
+    studentPrivacyRoute,
+    studentPrivacyDetailRoute,
   ]),
 ] as const;

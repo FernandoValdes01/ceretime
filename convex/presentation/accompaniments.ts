@@ -14,6 +14,7 @@ import {
   listOwnedAccompanimentsUseCase,
 } from "../application/accompaniments/queries";
 import { listAccompanimentProfessionals as listAccompanimentProfessionalsUseCase } from "../application/accompaniments/professionals";
+import { listAccompanimentInterns as listAccompanimentInternsUseCase } from "../application/accompaniments/interns";
 import {
   closeAccompaniment as closeAccompanimentUseCase,
   pauseAccompaniment as pauseAccompanimentUseCase,
@@ -23,11 +24,11 @@ import {
 import { mutation, query, type MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import {
+  accompanimentInternsReader,
   accompanimentNeedsAtDateReader,
   accompanimentNeedsWriter,
   accompanimentProfessionalsReader,
   accompanimentStatusWriter,
-  authorizationReader,
 } from "../infrastructure/accompaniments/repository";
 import {
   appointmentTransitionRepository,
@@ -37,9 +38,11 @@ import {
 import { availabilityReader } from "../infrastructure/availability/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import { appointmentAuditRecorder } from "../infrastructure/audit/repository";
+import { calendarSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import { accompanimentStatusUnion, assignmentRoleUnion } from "../infrastructure/validators";
 import { unwrapApiResult } from "./session";
+import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
 /**
  * Programación del vencimiento para la vía pública (TI2-140).
@@ -199,6 +202,43 @@ export const listAccompanimentProfessionals = query({
 });
 
 /**
+ * Practicantes asignados al acompañamiento y los que se le pueden asignar,
+ * con su nombre y su vigencia acordada (TI2-170). Solo el profesional de
+ * personal asignado; el cambio se hace con `assignAccompanimentAccess`,
+ * `updateAccompanimentAccess` y `revokeAccompanimentAccess`.
+ */
+export const listAccompanimentInterns = query({
+  args: { accompanimentId: v.id("accompaniments") },
+  returns: v.object({
+    assigned: v.array(
+      v.object({
+        userId: v.id("users"),
+        fullName: v.string(),
+        assignedAt: v.optional(v.number()),
+        validFrom: v.optional(v.number()),
+        validUntil: v.optional(v.number()),
+      }),
+    ),
+    assignable: v.array(v.object({ userId: v.id("users"), fullName: v.string() })),
+    assignableComplete: v.boolean(),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const result = unwrapApiResult(
+      await listAccompanimentInternsUseCase(accompanimentInternsReader(ctx), {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        accompanimentId: args.accompanimentId,
+      }),
+    );
+    return {
+      ...result,
+      assigned: [...result.assigned],
+      assignable: [...result.assignable],
+    };
+  },
+});
+
+/**
  * Lee notas internas breves, paginadas. Solo Profesional con asignación
  * activa. Estudiante, Practicante y Administrador siempre reciben
  * denegación.
@@ -328,7 +368,10 @@ export const pauseAccompaniment = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const result = unwrapApiResult(
       await pauseAccompanimentUseCase(
-        { auth: authorizationReader(ctx), accompaniments: accompanimentStatusWriter(ctx) },
+        {
+          auth: privacyAwareAuthorizationReader(ctx),
+          accompaniments: accompanimentStatusWriter(ctx),
+        },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
@@ -348,7 +391,10 @@ export const reactivateAccompaniment = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const result = unwrapApiResult(
       await reactivateAccompanimentUseCase(
-        { auth: authorizationReader(ctx), accompaniments: accompanimentStatusWriter(ctx) },
+        {
+          auth: privacyAwareAuthorizationReader(ctx),
+          accompaniments: accompanimentStatusWriter(ctx),
+        },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
@@ -373,7 +419,10 @@ export const getAccompanimentClosurePreview = query({
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await previewAccompanimentClosure(
-        { auth: authorizationReader(ctx), appointments: pendingAppointmentsReader(ctx) },
+        {
+          auth: privacyAwareAuthorizationReader(ctx),
+          appointments: pendingAppointmentsReader(ctx),
+        },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
@@ -402,12 +451,13 @@ export const closeAccompaniment = mutation({
     const result = unwrapApiResult(
       await closeAccompanimentUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           accompaniments: accompanimentStatusWriter(ctx),
           appointments: pendingAppointmentsReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
           audit: appointmentAuditRecorder(ctx),
           notifications: notificationEventRecorder(ctx),
+          calendarSync: calendarSyncScheduler(ctx),
         },
         {
           tokenIdentifier: identity?.tokenIdentifier ?? null,
@@ -442,7 +492,7 @@ export const updateAccompanimentNeeds = mutation({
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await updateAccompanimentNeedsUseCase(
-        authorizationReader(ctx),
+        privacyAwareAuthorizationReader(ctx),
         accompanimentNeedsWriter(ctx),
         {
           tokenIdentifier: identity?.tokenIdentifier ?? null,

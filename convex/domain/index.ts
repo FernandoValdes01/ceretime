@@ -103,10 +103,13 @@ export type {
 export {
   API_ERROR_CODE_VALUES,
   API_ERROR_MESSAGES,
+  ASSIGNMENT_FIELDS_INVALID_ERROR_CODE,
+  ASSIGNMENT_FIELDS_INVALID_ERROR_MESSAGE,
   CONFLICT_ERROR_CODE,
   CONFLICT_ERROR_MESSAGE,
   NO_AVAILABILITY_ERROR_CODE,
   NO_AVAILABILITY_ERROR_MESSAGE,
+  PRIVACY_REQUEST_FIELDS_INVALID_ERROR_CODE,
   REPORT_FILTERS_INVALID_ERROR_CODE,
   REPORT_FILTERS_INVALID_ERROR_MESSAGE,
   REQUEST_FIELDS_INVALID_ERROR_CODE,
@@ -133,7 +136,7 @@ export {
   AVAILABILITY_EXCEPTION_KIND_VALUES,
 } from "./availability/availability";
 // Fecha civil de un instante en una zona horaria, para comparar con lo que escribe la persona.
-export { civilDateOfInstant } from "./calendar/civil_days";
+export { addCivilDays, civilDateOfInstant, midnightToEpochMs } from "./calendar/civil_days";
 export type {
   AvailabilityBlock,
   AvailabilityContractVersion,
@@ -232,6 +235,8 @@ export type {
   ListAppointmentsInput,
   MinimizedAppointment,
 } from "./appointments/appointment";
+// Plazo único de justificación con los feriados de Chile (TI2-147).
+export { justificationDeadlineFor } from "./appointments/justification_deadline";
 
 // Participantes de la atención: varios profesionales (TI2-142).
 export {
@@ -317,6 +322,7 @@ export type {
 export {
   APPOINTMENT_NOTIFICATION_EVENT_KIND_VALUES,
   NOTIFICATION_CONTRACT_VERSION,
+  NOTIFICATION_EVENT_KIND_LABELS,
   NOTIFICATION_EVENT_KIND_VALUES,
   NOTIFICATION_READ_STATUS_VALUES,
   REQUEST_NOTIFICATION_EVENT_KIND_VALUES,
@@ -425,7 +431,9 @@ export {
   PRIVACY_REQUEST_STATUS_LABELS,
   PRIVACY_REQUEST_STATUS_VALUES,
   PRIVACY_REQUEST_TRANSITIONS,
+  PRIVACY_RESPONSE_OUTCOME_LABELS,
   PRIVACY_RESPONSE_OUTCOME_VALUES,
+  SUBMITTABLE_PRIVACY_REQUEST_KINDS,
   TERMINAL_PRIVACY_REQUEST_STATUSES,
   findPrivacyRequestTransition,
   isPrivacyRequestKind,
@@ -489,6 +497,7 @@ export {
   PRIVACY_BLOCK_STATE_VALUES,
   PRIVACY_CONTROL_REFERENCE_MAX_LENGTH,
   PRIVACY_DATA_CATEGORY_VALUES,
+  PRIVACY_RESPONSE_DELIVERY_CHANNEL_LABELS,
   PRIVACY_RESPONSE_DELIVERY_CHANNEL_VALUES,
   PRIVACY_RETENTION_DISPOSITION_VALUES,
   PRIVACY_RETENTION_EXCEPTION_KIND_VALUES,

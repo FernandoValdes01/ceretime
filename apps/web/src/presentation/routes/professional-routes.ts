@@ -1,4 +1,5 @@
 import { createRoute } from "@tanstack/react-router";
+import { toCalendarCallbackStatus } from "../../application/calendar/calendar-link.ts";
 import {
   ProfessionalAccompanimentDetailRouteComponent,
   ProfessionalAccompanimentsRouteComponent,
@@ -7,7 +8,9 @@ import {
   ProfessionalAvailabilityRouteComponent,
   ProfessionalIndexRouteComponent,
   ProfessionalLayoutRouteComponent,
+  ProfessionalNotificationsRouteComponent,
   ProfessionalOfficialRequestRouteComponent,
+  ProfessionalPracticantesRouteComponent,
   ProfessionalRequestDetailRouteComponent,
   ProfessionalRequestsRouteComponent,
 } from "./route-components.tsx";
@@ -85,6 +88,22 @@ const professionalAgendaDetailRoute = createRoute({
   component: ProfessionalAgendaDetailRouteComponent,
 });
 
+const professionalPracticantesRoute = createRoute({
+  getParentRoute: () => professionalLayoutRoute,
+  path: "practicantes",
+  component: ProfessionalPracticantesRouteComponent,
+});
+
+// `calendar` es el marcador de retorno de la autorización de Google (TI2-172).
+const professionalNotificationsRoute = createRoute({
+  getParentRoute: () => professionalLayoutRoute,
+  path: "avisos",
+  validateSearch: (search: Record<string, unknown>): { calendar?: "connected" | "error" } => ({
+    calendar: toCalendarCallbackStatus(search.calendar),
+  }),
+  component: ProfessionalNotificationsRouteComponent,
+});
+
 export const professionalRoutes = [
   professionalLayoutRoute.addChildren([
     professionalIndexRoute,
@@ -96,5 +115,7 @@ export const professionalRoutes = [
     professionalAvailabilityRoute,
     professionalAgendaRoute,
     professionalAgendaDetailRoute,
+    professionalPracticantesRoute,
+    professionalNotificationsRoute,
   ]),
 ] as const;

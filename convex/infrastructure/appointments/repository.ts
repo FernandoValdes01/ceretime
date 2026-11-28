@@ -554,6 +554,7 @@ export interface PersistedAppointmentTransition {
   readonly justificationExplanation?: string;
   readonly justificationSubmittedAt?: number;
   readonly justificationReview?: Doc<"appointments">["justificationReview"];
+  readonly justificationReviewExplanation?: string;
   readonly supportingDocumentReceived?: boolean;
 }
 
@@ -583,6 +584,9 @@ export async function persistAppointmentTransition(
     ...(fields.justificationReview === undefined
       ? {}
       : { justificationReview: fields.justificationReview }),
+    ...(fields.justificationReviewExplanation === undefined
+      ? {}
+      : { justificationReviewExplanation: fields.justificationReviewExplanation }),
     ...(fields.supportingDocumentReceived === undefined
       ? {}
       : { supportingDocumentReceived: fields.supportingDocumentReceived }),
@@ -617,6 +621,9 @@ export function appointmentTransitionRepository(ctx: MutationCtx) {
           ...(doc.justificationReview === undefined
             ? {}
             : { justificationReview: doc.justificationReview }),
+          ...(doc.justificationReviewExplanation === undefined
+            ? {}
+            : { justificationReviewExplanation: doc.justificationReviewExplanation }),
           ...(doc.supportingDocumentReceived === undefined
             ? {}
             : { supportingDocumentReceived: doc.supportingDocumentReceived }),
@@ -633,6 +640,7 @@ export function appointmentTransitionRepository(ctx: MutationCtx) {
           readonly justificationExplanation?: string;
           readonly justificationSubmittedAt?: number;
           readonly justificationReview?: Doc<"appointments">["justificationReview"];
+          readonly justificationReviewExplanation?: string;
           readonly supportingDocumentReceived?: boolean;
         },
       ) => {
@@ -726,11 +734,56 @@ export function appointmentChangeReader(ctx: DbReader) {
         ...(doc.justificationReview === undefined
           ? {}
           : { justificationReview: doc.justificationReview }),
+        ...(doc.justificationReviewExplanation === undefined
+          ? {}
+          : { justificationReviewExplanation: doc.justificationReviewExplanation }),
         ...(doc.supportingDocumentReceived === undefined
           ? {}
           : { supportingDocumentReceived: doc.supportingDocumentReceived }),
         ...(additionalProfessionalIds.length === 0 ? {} : { additionalProfessionalIds }),
       };
+    },
+  };
+}
+
+/**
+ * Lote acotado de inasistencias pendientes para el barrido de vencimiento
+ * (TI2-147). Pagina por `by_status_and_startsAt` con el cursor del índice, de
+ * la más antigua a la más reciente: las filas que no se pueden cerrar quedan
+ * atrás y no bloquean a las siguientes. `isDone` cierra la cadena de
+ * continuaciones sin programar continuaciones infinitas.
+ */
+export function pendingJustificationsReader(ctx: DbReader) {
+  return {
+    listPendingJustifications: async ({
+      cursor,
+      limit,
+    }: {
+      readonly cursor: string | null;
+      readonly limit: number;
+    }) => {
+      const page = await ctx.db
+        .query("appointments")
+        .withIndex("by_status_and_startsAt", (q) => q.eq("status", "no_show"))
+        .paginate({ numItems: limit, cursor });
+      const pending = [];
+      for (const row of page.page) {
+        const additionalProfessionalIds = await additionalProfessionalIdsOf(ctx, row);
+        pending.push({
+          id: row._id as string,
+          accompanimentId: row.accompanimentId as string,
+          studentId: row.studentId as string,
+          professionalId: row.professionalId as string,
+          status: row.status,
+          startAt: row.startsAt,
+          ...(row.originalStartsAt === undefined ? {} : { originalStartAt: row.originalStartsAt }),
+          ...(row.justificationSubmittedAt === undefined
+            ? {}
+            : { justificationSubmittedAt: row.justificationSubmittedAt }),
+          ...(additionalProfessionalIds.length === 0 ? {} : { additionalProfessionalIds }),
+        });
+      }
+      return { rows: pending, cursor: page.continueCursor, isDone: page.isDone };
     },
   };
 }
@@ -914,6 +967,15 @@ export function appointmentListReader(ctx: DbReader) {
           modality: row.modality,
           calendarAdded: referenceIsCurrent,
           calendarNeedsUpdate: row.calendarEventId !== undefined && !referenceIsCurrent,
+          // Estado de sincronización automática (TI2-162): ausente en filas
+          // anteriores a TI2-145; `pending` no pide nada cuando nadie vinculó
+          // y `error/not_connected` pide volver a vincular.
+          ...(row.calendarSyncStatus === undefined
+            ? {}
+            : { calendarSyncStatus: row.calendarSyncStatus }),
+          ...(row.calendarSyncErrorCode === undefined
+            ? {}
+            : { calendarSyncErrorCode: row.calendarSyncErrorCode }),
         };
       });
     },
@@ -921,12 +983,15 @@ export function appointmentListReader(ctx: DbReader) {
 }
 
 /**
- * Guarda la referencia del evento creado o actualizado por TI2-122. Solo la
- * llama la mutación interna que compone la acción después de un resultado
- * exitoso del proveedor; un reintento con el mismo identificador determinista
- * no duplica el evento aunque esta escritura se repita. El horario guardado es
- * el que realmente tiene el evento: al reagendar la atención después, la
- * referencia conserva el horario anterior y queda obsoleta.
+ * Guarda la referencia del evento creado o actualizado por TI2-122 y TI2-162.
+ * Solo la llama la mutación interna que compone la acción después de un
+ * resultado exitoso del proveedor; un reintento con el mismo identificador
+ * determinista no duplica el evento aunque esta escritura se repita. El
+ * horario guardado es el que realmente tiene el evento: al reagendar la
+ * atención después, la referencia conserva el horario anterior y queda
+ * obsoleta. `ownerId` guarda de qué calendario es el evento (el `subject` de
+ * Better Auth que lo creó) para que actualizar y eliminar usen siempre ese
+ * calendario; cuando llega, reemplaza al anterior.
  */
 export async function recordCalendarEvent(
   ctx: MutationCtx,
@@ -936,6 +1001,7 @@ export async function recordCalendarEvent(
     readonly addedAt: number;
     readonly startsAt: number;
     readonly endsAt: number;
+    readonly ownerId?: string;
   },
 ): Promise<void> {
   await ctx.db.patch(appointmentId, {
@@ -943,6 +1009,7 @@ export async function recordCalendarEvent(
     calendarEventAddedAt: input.addedAt,
     calendarEventStartsAt: input.startsAt,
     calendarEventEndsAt: input.endsAt,
+    ...(input.ownerId === undefined ? {} : { calendarEventOwnerId: input.ownerId }),
   });
 }
 
@@ -1058,6 +1125,9 @@ function toAgendaAppointment(doc: Doc<"appointments">) {
     ...(doc.justificationReview === undefined
       ? {}
       : { justificationReview: doc.justificationReview }),
+    ...(doc.justificationReviewExplanation === undefined
+      ? {}
+      : { justificationReviewExplanation: doc.justificationReviewExplanation }),
     ...(doc.supportingDocumentReceived === undefined
       ? {}
       : { supportingDocumentReceived: doc.supportingDocumentReceived }),

@@ -100,6 +100,9 @@ function puertoOk(): AgendaPort {
       }),
     // Cancelación visible (TI2-113): el editor del Profesional no cancela.
     cancelReservation: () => Promise.resolve({ status: "denied" }),
+    rescheduleAppointment: () => Promise.resolve({ status: "denied" }),
+    submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
+    getOnlineAccess: () => Promise.resolve({ status: "denied" }),
     listAvailability: () =>
       Promise.resolve({
         status: "ok",
@@ -710,8 +713,10 @@ describe("editor de disponibilidad (TI2-103)", () => {
       "Inicio",
       "Solicitudes",
       "Acompañamientos",
+      "Practicantes",
       "Agenda",
       "Disponibilidad",
+      "Avisos",
     ]);
     expect(
       within(nav).getByRole("link", { name: "Disponibilidad" }).getAttribute("aria-current"),

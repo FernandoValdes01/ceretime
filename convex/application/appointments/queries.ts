@@ -22,6 +22,10 @@ import {
   unauthorizedError,
   type ApiResult,
 } from "../../domain/errors/api_error";
+import type {
+  CalendarSyncErrorCode,
+  CalendarSyncStatus,
+} from "../../domain/calendar/calendar_link";
 import {
   authorizeAppointmentRead,
   type AuthorizableProfile,
@@ -177,7 +181,12 @@ async function readAccompanimentAgenda(
   accompanimentId: string,
   range: InstantRange,
 ): Promise<ApiResult<readonly AppointmentProjectionWithCoordination[]>> {
-  const grant = await authorizeAppointmentRead(deps.auth, { tokenIdentifier, accompanimentId });
+  const grant = await authorizeAppointmentRead(deps.auth, {
+    tokenIdentifier,
+    accompanimentId,
+    privacyCategory: "appointments",
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+  });
   if (grant.status === "error") return denied();
   const rows = await deps.appointments.listByAccompaniment(accompanimentId, range);
   if (rows.status === "error") return conflict();
@@ -234,6 +243,8 @@ async function readOwnAgenda(
       const grant = await authorizeAppointmentRead(deps.auth, {
         tokenIdentifier,
         accompanimentId: row.accompanimentId,
+        privacyCategory: "appointments",
+        now: () => now,
       });
       view = grant.status === "ok" ? grant.data.view : null;
       views.set(row.accompanimentId, view);
@@ -264,7 +275,7 @@ function positionCursors(items: readonly AppointmentProjection[]): readonly stri
 }
 
 /**
- * Lista atenciones por rango civil y con paginación. El cursor es opaco y
+ * Lista atenciones por rango civil y con páginas acotadas. El cursor es opaco y
  * describe el tramo ya entregado: si ese tramo cambió o el cursor no figura en
  * lo visible, responde `conflict` para reiniciar la consulta, nunca omite
  * atenciones en silencio. Sin atenciones responde una página vacía.
@@ -334,6 +345,8 @@ export async function getAppointment(
 export interface AppointmentReadDeps {
   readonly auth: AuthorizationReader;
   readonly appointments: Pick<AppointmentAgendaReader, "getAppointment">;
+  /** Categoría de datos de la vía que abre la atención (TI2-168). */
+  readonly privacyCategory?: import("../../domain/privacy/privacy_controls").PrivacyDataCategory;
 }
 
 /**
@@ -350,6 +363,7 @@ export async function findReadableAppointment(
   const grant = await authorizeAppointmentRead(deps.auth, {
     tokenIdentifier: input.tokenIdentifier,
     accompanimentId: appointment.accompanimentId,
+    privacyCategory: deps.privacyCategory ?? "appointments",
   });
   return grant.status === "ok" ? { appointment, view: grant.data.view } : null;
 }
@@ -370,6 +384,14 @@ export interface AppointmentCalendarSummary {
   readonly modality: ModalityPreference;
   readonly calendarAdded: boolean;
   readonly calendarNeedsUpdate: boolean;
+  /**
+   * Estado de sincronización automática (TI2-162), ausente en filas anteriores
+   * a TI2-145: `pending` no pide nada cuando nadie vinculó, `synced` refleja
+   * el horario vigente y `error` trae el código genérico (`not_connected` pide
+   * volver a vincular, `unavailable` permite reintentar).
+   */
+  readonly calendarSyncStatus?: CalendarSyncStatus;
+  readonly calendarSyncErrorCode?: CalendarSyncErrorCode;
 }
 
 /** Lectura acotada por acompañamiento, ordenada de la más reciente a la más antigua. */
@@ -401,6 +423,7 @@ export async function listAccompanimentAppointmentsUseCase(
   const grant = await authorizeAppointmentRead(deps.auth, {
     tokenIdentifier: input.tokenIdentifier,
     accompanimentId: input.accompanimentId,
+    privacyCategory: "appointments",
   });
   if (grant.status === "error") return denied();
 

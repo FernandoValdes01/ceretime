@@ -46,6 +46,9 @@ let addCalls: string[] = [];
 let fileCalls: string[] = [];
 let downloadedFiles: DownloadableCalendarFile[] = [];
 let linkSocialCalls: Array<Record<string, unknown>> = [];
+let needsCalls: Array<{ accompanimentId: string; accessNeeds: string }> = [];
+let needsResult: Error | null = null;
+let confirmCalls = 0;
 
 let mockedPortalAccompaniments:
   | { page: OwnAccompanimentDetail[]; isDone: boolean; continueCursor: string }
@@ -74,6 +77,20 @@ vi.mock("./student-accompaniments-data.ts", () => ({
   useAppointmentCalendarFile: () => async (appointmentId: string) => {
     fileCalls.push(appointmentId);
     return mockedCalendarFile;
+  },
+  useUpdateAccompanimentNeeds:
+    () => async (input: { accompanimentId: string; accessNeeds: string }) => {
+      needsCalls.push(input);
+      if (needsResult instanceof Error) throw needsResult;
+      return null;
+    },
+}));
+
+// El vínculo se confirma al volver de Google (TI2-172); el Backend lo cubren sus pruebas.
+vi.mock("../avisos/notifications-data.ts", () => ({
+  useConfirmCalendarLink: () => async () => {
+    confirmCalls += 1;
+    return { connected: true, linkedAt: 1, status: "linked" };
   },
 }));
 
@@ -135,14 +152,18 @@ const PAR_SIN_SESION = {
 } as const;
 
 function detallePropio(
-  overrides: Partial<{ _id: string; status: "active" | "paused" | "closed" }> = {},
+  overrides: Partial<{
+    _id: string;
+    status: "active" | "paused" | "closed";
+    accessNeeds: string;
+  }> = {},
 ): OwnAccompanimentDetail {
   return {
     _id: (overrides._id ?? "acc-1") as Id<"accompaniments">,
     studentId: "stu-1" as Id<"users">,
     status: overrides.status ?? "active",
     objective: "Objetivo ficticio del acompañamiento",
-    accessNeeds: "Apoyo ficticio para la prueba",
+    accessNeeds: overrides.accessNeeds ?? "Apoyo ficticio para la prueba",
     referenceCode: "CER-7KQ2-M9XD",
     view: "full",
   };
@@ -150,6 +171,10 @@ function detallePropio(
 
 const INICIO_ATENCION = Date.UTC(2026, 2, 10, 16, 0, 0);
 const FIN_ATENCION = Date.UTC(2026, 2, 10, 17, 0, 0);
+// La sincronización solo cuenta para atenciones futuras: una fecha lejana no
+// depende del día en que corran las pruebas.
+const INICIO_FUTURO = Date.UTC(2099, 2, 10, 16, 0, 0);
+const FIN_FUTURO = Date.UTC(2099, 2, 10, 17, 0, 0);
 
 const ARCHIVO_ICS: AppointmentCalendarFile = {
   fileName: "atencion-programada.ics",
@@ -183,6 +208,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  confirmCalls = 0;
   mockedSession = SESION_ESTUDIANTE;
   mockedPair = PAR_ESTUDIANTE;
   mockedBackendConfigured = true;
@@ -196,6 +222,8 @@ beforeEach(() => {
   fileCalls = [];
   downloadedFiles = [];
   linkSocialCalls = [];
+  needsCalls = [];
+  needsResult = null;
   mockedPortalAccompaniments = undefined;
 });
 
@@ -537,6 +565,95 @@ describe("calendario por atención (TI2-122)", () => {
     expect(screen.getByText("Google Calendar está conectado.")).toBeDefined();
   });
 
+  test("al volver de Google confirma el vínculo una sola vez (TI2-172)", async () => {
+    mockedDetail = detallePropio();
+    mockedConnection = { connected: true };
+    mockedAppointments = [atencion()];
+    renderAt("/estudiante/acompanamientos/acc-1?calendar=connected");
+
+    expect(await screen.findByText(/google calendar quedó conectado/i)).toBeDefined();
+    expect(confirmCalls).toBe(1);
+  });
+
+  test("muestra la sincronización de cada atención sin dar la reserva por fallida (TI2-172)", async () => {
+    mockedDetail = detallePropio();
+    mockedConnection = { connected: true };
+    mockedAppointments = [
+      atencion({ appointmentId: "apt-1", calendarSyncStatus: "pending" }),
+      atencion({ appointmentId: "apt-2", calendarSyncStatus: "synced" }),
+      atencion({
+        appointmentId: "apt-3",
+        startAt: INICIO_FUTURO,
+        endAt: FIN_FUTURO,
+        calendarSyncStatus: "error",
+        calendarSyncErrorCode: "unavailable",
+      }),
+    ];
+    renderAt("/estudiante/acompanamientos/acc-1");
+
+    expect(await screen.findByText("Sincronizando con Google Calendar.")).toBeDefined();
+    expect(screen.getByText("Sincronizada con Google Calendar.")).toBeDefined();
+    expect(
+      screen.getByText(
+        /Sin sincronizar por ahora: se volverá a intentar. Tu atención sigue reservada/,
+      ),
+    ).toBeDefined();
+    expect(screen.queryByText("Google Calendar perdió el acceso.")).toBeNull();
+  });
+
+  test("si la sincronización perdió el permiso, pide volver a vincular (TI2-172)", async () => {
+    mockedDetail = detallePropio();
+    mockedConnection = { connected: true };
+    mockedAppointments = [
+      atencion({
+        startAt: INICIO_FUTURO,
+        endAt: FIN_FUTURO,
+        calendarSyncStatus: "error",
+        calendarSyncErrorCode: "not_connected",
+      }),
+    ];
+    renderAt("/estudiante/acompanamientos/acc-1");
+
+    expect(await screen.findByText("Google Calendar perdió el acceso.")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Volver a conectar Google Calendar" })).toBeDefined();
+    expect(screen.getByRole("button", { name: /descargar el archivo .ics/i })).toBeDefined();
+  });
+
+  test("un error de una atención pasada o cancelada no pide volver a vincular (TI2-172)", async () => {
+    mockedDetail = detallePropio();
+    mockedConnection = { connected: true };
+    mockedAppointments = [
+      atencion({
+        appointmentId: "apt-1",
+        status: "completed",
+        calendarSyncStatus: "error",
+        calendarSyncErrorCode: "not_connected",
+      }),
+      atencion({
+        appointmentId: "apt-2",
+        status: "cancelled_by_cereti",
+        startAt: INICIO_FUTURO,
+        endAt: FIN_FUTURO,
+        calendarSyncStatus: "error",
+        calendarSyncErrorCode: "not_connected",
+      }),
+      atencion({
+        appointmentId: "apt-3",
+        startAt: INICIO_FUTURO,
+        endAt: FIN_FUTURO,
+        calendarSyncStatus: "synced",
+      }),
+    ];
+    renderAt("/estudiante/acompanamientos/acc-1");
+
+    expect(await screen.findByText("Google Calendar está conectado.")).toBeDefined();
+    expect(screen.queryByText("Google Calendar perdió el acceso.")).toBeNull();
+    expect(screen.queryByText(/perdió el permiso/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /agregar a google calendar la atención/i }),
+    ).toBeDefined();
+  });
+
   test("un consentimiento fallido no bloquea el .ics", async () => {
     mockedDetail = detallePropio();
     mockedAppointments = [atencion()];
@@ -586,5 +703,90 @@ describe("guard del detalle propio (TI2-90)", () => {
       redirect: "/estudiante/acompanamientos/acc-1",
     });
     expect(screen.queryByRole("heading", { name: "Detalle del acompañamiento" })).toBeNull();
+  });
+});
+
+describe("actualización de necesidades de acceso (TI2-166)", () => {
+  const VIGENTES = "Comunicación escrita\nNecesito pausas breves";
+
+  async function abrirEditor() {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Actualizar necesidades de acceso" }),
+    );
+  }
+
+  test("explica que aplica a atenciones futuras y parte de lo vigente", async () => {
+    mockedDetail = detallePropio({ _id: "acc-1", accessNeeds: VIGENTES });
+    renderAt("/estudiante/acompanamientos/acc-1");
+
+    expect(await screen.findByText(/se aplica a tus próximas atenciones/i)).toBeDefined();
+    expect(screen.getByText(/las atenciones anteriores conservan/i)).toBeDefined();
+    await abrirEditor();
+
+    const escrita = screen.getByRole("checkbox", { name: "Comunicación escrita" });
+    expect((escrita as HTMLInputElement).checked).toBe(true);
+    expect(
+      (screen.getByRole("checkbox", { name: "Persona de apoyo" }) as HTMLInputElement).checked,
+    ).toBe(false);
+    expect(
+      (screen.getByRole("textbox", { name: /otra necesidad de acceso/i }) as HTMLTextAreaElement)
+        .value,
+    ).toBe("Necesito pausas breves");
+  });
+
+  test("guarda el texto con las opciones en orden y la necesidad libre al final", async () => {
+    mockedDetail = detallePropio({ _id: "acc-1", accessNeeds: VIGENTES });
+    renderAt("/estudiante/acompanamientos/acc-1");
+    await abrirEditor();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Persona de apoyo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar para mis próximas atenciones" }));
+
+    expect(await screen.findByRole("status")).toBeDefined();
+    expect(screen.getByRole("status").textContent).toMatch(/próximas atenciones/i);
+    expect(needsCalls).toEqual([
+      {
+        accompanimentId: "acc-1",
+        accessNeeds: "Comunicación escrita\nPersona de apoyo\nNecesito pausas breves",
+      },
+    ]);
+  });
+
+  test("sin ninguna necesidad lo explica junto al campo y no envía", async () => {
+    mockedDetail = detallePropio({ _id: "acc-1", accessNeeds: "Comunicación escrita" });
+    renderAt("/estudiante/acompanamientos/acc-1");
+    await abrirEditor();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comunicación escrita" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar para mis próximas atenciones" }));
+
+    expect(await screen.findByText("Elige al menos una necesidad o describe otra.")).toBeDefined();
+    expect(needsCalls).toEqual([]);
+  });
+
+  test("un conflicto del Backend se informa sin perder lo elegido", async () => {
+    mockedDetail = detallePropio({ _id: "acc-1", accessNeeds: "Comunicación escrita" });
+    needsResult = new ConvexError({ code: "conflict", message: "Conflicto" });
+    renderAt("/estudiante/acompanamientos/acc-1");
+    await abrirEditor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar para mis próximas atenciones" }));
+
+    expect(
+      await screen.findByText(
+        "No pudimos actualizar tus necesidades. Recarga la página y vuelve a intentarlo.",
+      ),
+    ).toBeDefined();
+    expect(
+      (screen.getByRole("checkbox", { name: "Comunicación escrita" }) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  test("un acompañamiento cerrado no ofrece actualizar", async () => {
+    mockedDetail = detallePropio({ _id: "acc-1", status: "closed" });
+    renderAt("/estudiante/acompanamientos/acc-1");
+
+    expect(await screen.findByText("Cerrado")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Actualizar necesidades de acceso" })).toBeNull();
   });
 });

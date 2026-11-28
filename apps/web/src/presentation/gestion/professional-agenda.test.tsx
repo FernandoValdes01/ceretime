@@ -35,7 +35,7 @@ vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
 // El seguimiento tiene sus propias pruebas (`follow-up-form.test.tsx`): acá
 // la atención todavía no lo tiene.
-vi.mock("./follow-up-data.ts", () => ({
+vi.mock("../shared/follow-up/follow-up-data.ts", () => ({
   useFollowUpRecord: () => null,
   useSaveFollowUpRecord: () => vi.fn(),
 }));
@@ -134,6 +134,9 @@ function puertoAgendaBase(): AgendaPort {
       }),
     // Cancelación visible (TI2-113): la agenda del Profesional no cancela.
     cancelReservation: () => Promise.resolve({ status: "denied" }),
+    rescheduleAppointment: () => Promise.resolve({ status: "denied" }),
+    submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
+    getOnlineAccess: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
     saveBlock: () =>
       Promise.resolve({
@@ -545,8 +548,10 @@ describe("navegación del portal con agenda (TI2-115)", () => {
       "Inicio",
       "Solicitudes",
       "Acompañamientos",
+      "Practicantes",
       "Agenda",
       "Disponibilidad",
+      "Avisos",
     ]);
     expect(within(nav).getByRole("link", { name: "Agenda" }).getAttribute("aria-current")).toBe(
       "page",

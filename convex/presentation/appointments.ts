@@ -31,7 +31,6 @@ import { AGENDA_TIME_ZONE } from "../domain/availability/availability";
 import {
   accompanimentNeedsAtDateReader,
   accompanimentNeedsReader,
-  authorizationReader,
 } from "../infrastructure/accompaniments/repository";
 import { appointmentAuditRecorder } from "../infrastructure/audit/repository";
 import {
@@ -51,16 +50,20 @@ import {
   googleCalendarGateway,
 } from "../infrastructure/calendar/google_calendar";
 import { calendarLinkReader } from "../infrastructure/calendar/repository";
+import { calendarSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import {
   appointmentAttendanceOutcomeUnion,
   appointmentStatusUnion,
+  calendarSyncErrorCodeUnion,
+  calendarSyncStatusUnion,
   justificationDecisionUnion,
   justificationReviewUnion,
   modalityUnion,
 } from "../infrastructure/validators";
 import { unwrapApiResult } from "./session";
+import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
 /**
  * Borde de Presentación: reserva, cambios y consulta de atenciones
@@ -127,13 +130,14 @@ export const bookAppointment = mutation({
     return unwrapApiResult(
       await bookAppointmentUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           availability: availabilityReader(ctx),
           needs: accompanimentNeedsReader(ctx),
           compatibility: compatibilitySpaceSource(ctx),
           occupier: appointmentOccupier(ctx),
           audit: appointmentAuditRecorder(ctx),
           notifications: notificationEventRecorder(ctx),
+          calendarSync: calendarSyncScheduler(ctx),
         },
         { ...slot, timeZone: AGENDA_TIME_ZONE, tokenIdentifier: identity?.tokenIdentifier ?? null },
       ),
@@ -158,11 +162,12 @@ export const cancelAppointment = mutation({
     return unwrapApiResult(
       await cancelAppointmentUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentChangeReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
           audit: appointmentAuditRecorder(ctx),
           notifications: notificationEventRecorder(ctx),
+          calendarSync: calendarSyncScheduler(ctx),
         },
         {
           tokenIdentifier: identity?.tokenIdentifier ?? null,
@@ -196,11 +201,12 @@ export const rescheduleAppointment = mutation({
     return unwrapApiResult(
       await rescheduleAppointmentUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentChangeReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
           audit: appointmentAuditRecorder(ctx),
           notifications: notificationEventRecorder(ctx),
+          calendarSync: calendarSyncScheduler(ctx),
           occupier: appointmentOccupier(ctx),
           availability: availabilityReader(ctx),
           needs: accompanimentNeedsReader(ctx),
@@ -234,7 +240,7 @@ export const recordAppointmentAttendance = mutation({
     return unwrapApiResult(
       await recordAppointmentAttendanceUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentChangeReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
           audit: appointmentAuditRecorder(ctx),
@@ -271,7 +277,7 @@ export const submitAppointmentJustification = mutation({
     return unwrapApiResult(
       await submitAppointmentJustificationUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentChangeReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
           notifications: notificationEventRecorder(ctx),
@@ -296,15 +302,16 @@ export const reviewAppointmentJustification = mutation({
   args: {
     appointmentId: v.string(),
     review: justificationDecisionUnion,
+    explanation: v.optional(v.string()),
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: appointmentResultValidator,
-  handler: async (ctx, { version: _version, appointmentId, review }) => {
+  handler: async (ctx, { version: _version, appointmentId, review, explanation }) => {
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await reviewAppointmentJustificationUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentChangeReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
           notifications: notificationEventRecorder(ctx),
@@ -313,6 +320,7 @@ export const reviewAppointmentJustification = mutation({
           tokenIdentifier: identity?.tokenIdentifier ?? null,
           appointmentId,
           review,
+          ...(explanation === undefined ? {} : { explanation }),
         },
       ),
     );
@@ -336,6 +344,7 @@ const appointmentProjectionValidator = v.union(
     justificationExplanation: v.optional(v.string()),
     justificationSubmittedAt: v.optional(v.number()),
     justificationReview: v.optional(justificationReviewUnion),
+    justificationReviewExplanation: v.optional(v.string()),
     supportingDocumentReceived: v.optional(v.boolean()),
     status: appointmentStatusUnion,
     version,
@@ -354,6 +363,7 @@ const appointmentProjectionValidator = v.union(
     justificationExplanation: v.optional(v.string()),
     justificationSubmittedAt: v.optional(v.number()),
     justificationReview: v.optional(justificationReviewUnion),
+    justificationReviewExplanation: v.optional(v.string()),
     supportingDocumentReceived: v.optional(v.boolean()),
     status: appointmentStatusUnion,
     version,
@@ -397,7 +407,7 @@ export const listAppointments = query({
     const page = unwrapApiResult(
       await listAppointmentsUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentAgendaReader(ctx),
           availability: availabilityReader(ctx),
           needsAtDate: accompanimentNeedsAtDateReader(ctx),
@@ -421,7 +431,7 @@ export const getAppointment = query({
     return unwrapApiResult(
       await getAppointmentUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentAgendaReader(ctx),
           availability: availabilityReader(ctx),
           needsAtDate: accompanimentNeedsAtDateReader(ctx),
@@ -488,6 +498,8 @@ const appointmentCalendarSummaryValidator = v.object({
   modality: modalityUnion,
   calendarAdded: v.boolean(),
   calendarNeedsUpdate: v.boolean(),
+  calendarSyncStatus: v.optional(calendarSyncStatusUnion),
+  calendarSyncErrorCode: v.optional(calendarSyncErrorCodeUnion),
 });
 
 /**
@@ -502,7 +514,7 @@ export const listAccompanimentAppointments = query({
     return unwrapApiResult(
       await listAccompanimentAppointmentsUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: appointmentListReader(ctx),
         },
         {
@@ -530,7 +542,7 @@ export const getAppointmentCalendarFile = query({
           loadAppointment: (input) =>
             loadCalendarAppointment(
               {
-                auth: authorizationReader(ctx),
+                auth: privacyAwareAuthorizationReader(ctx),
                 appointments: appointmentCalendarReader(ctx),
               },
               input,
@@ -560,7 +572,7 @@ export const getCalendarConnection = query({
     return unwrapApiResult(
       await getCalendarConnectionUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           connection: googleCalendarConnectionReader(ctx),
           store: calendarLinkReader(ctx),
         },
@@ -629,7 +641,7 @@ export const setOnlineAccessLink = mutation({
     return unwrapApiResult(
       await setOnlineAccessLinkUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           appointments: onlineAccessStore(ctx),
           notifications: notificationEventRecorder(ctx),
         },
@@ -669,7 +681,7 @@ export const getOnlineAccess = query({
     const identity = await ctx.auth.getUserIdentity();
     const view = unwrapApiResult(
       await getOnlineAccessUseCase(
-        { auth: authorizationReader(ctx), appointments: onlineAccessReader(ctx) },
+        { auth: privacyAwareAuthorizationReader(ctx), appointments: onlineAccessReader(ctx) },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, appointmentId },
       ),
     );

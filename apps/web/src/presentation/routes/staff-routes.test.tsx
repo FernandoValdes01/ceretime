@@ -136,6 +136,13 @@ vi.mock("convex/react", async () => {
             | undefined,
         );
       }
+      if (
+        name === "presentation/accompaniments:listAccompanimentInterns" ||
+        name === "presentation/accompaniments:listAccompanimentProfessionals" ||
+        name === "presentation/accounts:listInternAccounts"
+      ) {
+        return undefined;
+      }
       return sessionMocks.getSession();
     },
   };
@@ -394,13 +401,16 @@ describe("límites de navegación por rol (TI2-20)", () => {
         href === "/administrador" ||
           href === "/administrador/cuentas" ||
           href === "/administrador/espacios" ||
+          href === "/administrador/privacidad" ||
           href === "/administrador/reportes",
       ).toBe(true);
     }
-    // El editor de espacios (TI2-04), las cuentas (TI2-169) y los reportes
-    // agregados (TI2-175) son las vistas propias del Administrador.
+    // El editor de espacios (TI2-04), las cuentas (TI2-169), las solicitudes
+    // de privacidad (TI2-171) y los reportes agregados (TI2-175) son las
+    // vistas propias del Administrador.
     expect(hrefs).toContain("/administrador/espacios");
     expect(hrefs).toContain("/administrador/cuentas");
+    expect(hrefs).toContain("/administrador/privacidad");
     expect(hrefs).toContain("/administrador/reportes");
   });
 
@@ -421,7 +431,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent?.trim()),
-    ).toEqual(["Inicio", "Cuentas", "Espacios", "Reportes"]);
+    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad", "Reportes"]);
     expect(
       within(sidebar as HTMLElement).getByRole("button", { name: "Cerrar sesión" }),
     ).toBeDefined();

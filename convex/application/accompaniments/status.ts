@@ -19,6 +19,7 @@ import {
 } from "../appointments/changes";
 import type { AppointmentAuditRecorder } from "../appointments/audit";
 import type { NotificationEventRecorder } from "../notifications/ports";
+import type { CalendarSyncScheduler } from "../calendar/sync";
 import {
   authorizeAccompanimentStatusChange,
   type AuthorizationReader,
@@ -80,6 +81,7 @@ export interface CloseAccompanimentDeps extends ChangeAccompanimentStatusDeps {
   readonly persister: AppointmentTransitionPersister;
   readonly audit: AppointmentAuditRecorder;
   readonly notifications: NotificationEventRecorder;
+  readonly calendarSync: CalendarSyncScheduler;
 }
 
 /** Entrada de pausar, reactivar y la vista previa: identidad y acompañamiento. */
@@ -133,7 +135,10 @@ async function decideStatusChange(
   to: AccompanimentStatus,
   occurredAt: number,
 ): Promise<ApiResult<{ readonly actorId: string; readonly change: AccompanimentStateChange }>> {
-  const grant = await authorizeAccompanimentStatusChange(deps.auth, input);
+  const grant = await authorizeAccompanimentStatusChange(deps.auth, {
+    ...input,
+    privacyCategory: "accompaniments",
+  });
   if (grant.status === "error") return denied();
   const outcome = transitionAccompaniment({
     from: grant.data.status,
