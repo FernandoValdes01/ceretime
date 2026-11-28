@@ -376,7 +376,6 @@ describe("agenda ficticia del profesional (TI2-115)", () => {
     if (cambio.status !== "changed") {
       throw new Error(`Se esperaba el cambio aplicado y llegó: ${JSON.stringify(cambio)}`);
     }
-    expect(cambio.appointment.status).toBe("completed");
 
     const posterior = await adapter.listAppointments();
     if (posterior.status !== "ok") {
@@ -443,7 +442,10 @@ describe("agenda ficticia del profesional (TI2-115)", () => {
     if (cambio.status !== "changed") {
       throw new Error(`Se esperaba la justificación resuelta y llegó: ${JSON.stringify(cambio)}`);
     }
-    expect(cambio.appointment.status).toBe("no_show_justified");
+    const posterior = await adapter.getAppointment("aten-ficticio-5");
+    expect(posterior.status === "ok" ? posterior.appointment.status : posterior.status).toBe(
+      "no_show_justified",
+    );
   });
 
   test("un id ajeno al cambiar estado responde denegación genérica", async () => {

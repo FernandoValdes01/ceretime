@@ -538,7 +538,7 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
         ...(result.cancelReason === undefined ? {} : { cancelReason: result.cancelReason }),
       };
       appointments = appointments.map((item, position) => (position === index ? updated : item));
-      return { status: "changed", appointment: updated };
+      return { status: "changed" };
     },
     async listSpaces(): Promise<ListSpacesResult> {
       const spaces = Object.values(fictionalSpaces).sort((a, b) => (a.id < b.id ? -1 : 1));

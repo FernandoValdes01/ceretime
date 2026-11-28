@@ -403,8 +403,14 @@ export type ChangeAppointmentStatusInput = {
  * (`APPOINTMENT_REJECTION_CAUSES`), `denied` la denegación del Backend y
  * `error` el error público compartido.
  */
+/**
+ * Resultado de cambiar el estado de una atención. El éxito se confirma con la
+ * respuesta de la mutación (TI4-70): el detalle vigente llega por su
+ * suscripción, así que una lectura posterior que falle no convierte el cambio
+ * en error ni invita a registrarlo de nuevo.
+ */
 export type ChangeAppointmentStatusResult =
-  | { readonly status: "changed"; readonly appointment: AgendaAppointment }
+  | { readonly status: "changed" }
   | { readonly status: "rejected"; readonly cause: AppointmentRejectionCause }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };

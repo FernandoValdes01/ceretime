@@ -254,11 +254,17 @@ function AppointmentDetailBody({
 }) {
   const result = useAgendaAppointment(appointmentId, attempt);
   const spaceLabels = useSpaceLabels();
-  // El estado local mantiene el detalle vigente tras un cambio: la respuesta
-  // del puerto ya trae la atención actualizada.
-  const [current, setCurrent] = useState<AgendaAppointment | undefined>(undefined);
-  const appointment = result?.status === "ok" ? result.appointment : undefined;
-  const shown = current ?? appointment;
+  // El detalle se lee siempre de la suscripción (TI4-70): una copia local
+  // tras guardar podía ocultar un cambio posterior hecho por otra persona.
+  const shown = result?.status === "ok" ? result.appointment : undefined;
+
+  // Sin suscripción (adaptador ficticio) el detalle se vuelve a leer tras un
+  // cambio; con ella llega solo.
+  function refreshWithoutSubscription() {
+    if (getAgendaPort().watchAppointment === undefined) {
+      onRetry();
+    }
+  }
 
   if (result === undefined) {
     return <LoadingState label="Cargando la atención…" />;
@@ -295,7 +301,7 @@ function AppointmentDetailBody({
           <DetailRow label="Motivo de cancelación">{shown.cancelReason}</DetailRow>
         )}
       </dl>
-      <StatusChangeSection appointment={shown} onChanged={setCurrent} />
+      <StatusChangeSection appointment={shown} onChanged={refreshWithoutSubscription} />
       <PanelErrorBoundary subject="el seguimiento de la atención">
         <AppointmentFollowUpSection appointmentId={shown.id} appointmentStatus={shown.status} />
       </PanelErrorBoundary>
@@ -330,7 +336,7 @@ function StatusChangeSection({
   onChanged,
 }: {
   appointment: AgendaAppointment;
-  onChanged: (appointment: AgendaAppointment) => void;
+  onChanged: () => void;
 }) {
   const options = statusChangeOptions(appointment.status);
   const [selectedTo, setSelectedTo] = useState("");
@@ -378,7 +384,7 @@ function StatusChangeSection({
         ...(selected.requiresReason ? { reason: reasonText } : {}),
       });
       if (outcome.status === "changed") {
-        onChanged(outcome.appointment);
+        onChanged();
         setConfirmedLabel(selected.label);
         setSelectedTo("");
         setReason("");
@@ -407,10 +413,7 @@ function StatusChangeSection({
           <h3 ref={confirmationRef} tabIndex={-1}>
             Cambio registrado
           </h3>
-          <p role="status">
-            {confirmedLabel}. Estado actual: {appointmentStatusLabel(appointment.status)}. Cambio
-            registrado por el Backend.
-          </p>
+          <p role="status">{confirmedLabel}. Cambio registrado por el Backend.</p>
         </div>
       ) : null}
       {options.length === 0 ? (

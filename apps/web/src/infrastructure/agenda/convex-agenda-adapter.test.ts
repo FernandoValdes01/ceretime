@@ -449,10 +449,14 @@ describe("agenda y detalle contra la API (TI2-125)", () => {
     });
   });
 
-  test("registrar la atención usa la mutación de asistencia y relee la atención", async () => {
+  test("TI4-70: registrar la atención se confirma con la mutación, aunque leerla fallara", async () => {
     const fake = createFakeClient({
       mutation: { [RECORD_ATTENDANCE]: () => ({ appointmentId: "aten-1" }) },
-      query: { [GET_APPOINTMENT]: () => fullProjection({ status: "completed" }) },
+      query: {
+        [GET_APPOINTMENT]: () => {
+          throw new Error("Lectura caída");
+        },
+      },
     });
 
     const result = await fake.adapter().changeAppointmentStatus({
@@ -466,7 +470,8 @@ describe("agenda y detalle contra la API (TI2-125)", () => {
       outcome: "completed",
       version: "v1",
     });
-    expect(fake.calls[1].name).toBe(GET_APPOINTMENT);
+    // Sin relectura: el detalle llega por su suscripción.
+    expect(fake.calls.map((call) => call.name)).toEqual([RECORD_ATTENDANCE]);
   });
 
   test("cancelar por CERETI envía el motivo obligatorio", async () => {

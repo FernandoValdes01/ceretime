@@ -4,7 +4,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
-import type { AgendaPort } from "../../application/agenda/agenda-port.ts";
+import type { AgendaAppointment, AgendaPort } from "../../application/agenda/agenda-port.ts";
 import {
   formatAppointmentDate,
   formatAppointmentTime,
@@ -124,6 +124,7 @@ const ESPACIO_FICTICIO = {
 const ETIQUETA_ESPACIO = "Campus San Juan Pablo II · Edificio A · Piso 1 · Sala 101";
 
 function puertoAgendaBase(): AgendaPort {
+  let atencion: AgendaAppointment = { ...ATENCION_BASE };
   return {
     findBookingProfessionals: () => Promise.resolve({ status: "none" }),
     searchSlots: () => Promise.resolve({ status: "empty" }),
@@ -144,12 +145,12 @@ function puertoAgendaBase(): AgendaPort {
     setBlockActive: () => Promise.resolve({ status: "saved" }),
     removeException: () => Promise.resolve({ status: "saved" }),
     listAppointments: () => Promise.resolve({ status: "ok", appointments: [{ ...ATENCION_BASE }] }),
-    getAppointment: () => Promise.resolve({ status: "ok", appointment: { ...ATENCION_BASE } }),
-    changeAppointmentStatus: (input) =>
-      Promise.resolve({
-        status: "changed",
-        appointment: { ...ATENCION_BASE, status: input.to },
-      }),
+    // La atención vive en el puerto: el cambio se ve en la lectura siguiente.
+    getAppointment: () => Promise.resolve({ status: "ok", appointment: { ...atencion } }),
+    changeAppointmentStatus: (input) => {
+      atencion = { ...atencion, status: input.to };
+      return Promise.resolve({ status: "changed" });
+    },
     listSpaces: () => Promise.resolve({ status: "ok", spaces: [ESPACIO_FICTICIO] }),
     saveSpace: () =>
       Promise.resolve({
@@ -345,7 +346,6 @@ describe("detalle de la atención (TI2-115)", () => {
     fireEvent.click(registrar);
 
     expect(await screen.findByRole("heading", { name: "Cambio registrado" })).toBeDefined();
-    expect(screen.getByText(/Estado actual: Realizada/)).toBeDefined();
     // El detalle de la confirmación vive junto al anuncio con foco.
     const confirmationHeading = screen.getByRole("heading", { name: "Cambio registrado" });
     const confirmation = confirmationHeading.closest("div");
@@ -353,8 +353,33 @@ describe("detalle de la atención (TI2-115)", () => {
       throw new Error("Se esperaba el bloque de confirmación del cambio");
     }
     expect(within(confirmation).getByText(/Cambio registrado por el Backend/)).toBeDefined();
-    // El estado visible del detalle cambia con la misma representación.
-    expect(screen.getByText("Realizada")).toBeDefined();
+    // El estado visible del detalle cambia porque se volvió a leer, sin copia local.
+    expect(await screen.findByText("Realizada")).toBeDefined();
+  });
+
+  test("TI4-70: si la lectura posterior falla, el reintento solo vuelve a leer", async () => {
+    const port = puertoAgendaBase();
+    const changeAppointmentStatus = vi.fn(port.changeAppointmentStatus);
+    port.changeAppointmentStatus = changeAppointmentStatus;
+    const leerAtencion = port.getAppointment;
+    let lecturas = 0;
+    port.getAppointment = (id) => {
+      lecturas += 1;
+      return lecturas === 2
+        ? Promise.resolve({ status: "error", message: "No pudimos cargar la atención." })
+        : leerAtencion(id);
+    };
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    expect(await screen.findByRole("heading", { name: "Detalle de la atención" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Cambiar a"), { target: { value: "completed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Realizada")).toBeDefined();
+    expect(changeAppointmentStatus).toHaveBeenCalledTimes(1);
+    expect(lecturas).toBe(3);
   });
 
   test("cancelación por CERETI muestra el motivo obligatorio y lo exige", async () => {

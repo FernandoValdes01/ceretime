@@ -863,17 +863,9 @@ export function createConvexAgendaAdapter(
           },
         };
       }
-      const updated = await readAppointment(input.appointmentId);
-      if (updated.status === "ok") {
-        return { status: "changed", appointment: updated.appointment };
-      }
-      if (updated.status === "denied") {
-        return { status: "denied" };
-      }
-      return {
-        status: "error",
-        error: { code: CONFLICT_ERROR_CODE, message: updated.message },
-      };
+      // Confirmado por la mutación (TI4-70); el detalle se actualiza por su
+      // suscripción, sin una lectura que pueda fallar después de escribir.
+      return { status: "changed" };
     } catch (error) {
       return mapStatusChangeError(error);
     }
