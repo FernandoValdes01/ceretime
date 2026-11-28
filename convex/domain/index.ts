@@ -53,6 +53,9 @@ export {
 } from "./requests/state";
 export type { ReferralRequestState, RequestState, Sprint1RequestState } from "./requests/state";
 export { isOpenRequestState } from "./requests/transitions";
+// Estados de la toma de una solicitud (TI4-84).
+export { REQUEST_TAKE_STATUS_VALUES } from "./requests/take";
+export type { RequestTakeStatus } from "./requests/take";
 export { findRequestTransition } from "./requests/transition_policy";
 // Derivaciones de entrada y de salida (TI2-143): límites y condición de apertura.
 export {
@@ -103,6 +106,10 @@ export type {
 export {
   API_ERROR_CODE_VALUES,
   API_ERROR_MESSAGES,
+  ACCOUNT_FIELDS_INVALID_ERROR_CODE,
+  ACCOUNT_FIELDS_INVALID_ERROR_MESSAGE,
+  APPOINTMENT_FIELDS_INVALID_ERROR_CODE,
+  APPOINTMENT_FIELDS_INVALID_ERROR_MESSAGE,
   ASSIGNMENT_FIELDS_INVALID_ERROR_CODE,
   ASSIGNMENT_FIELDS_INVALID_ERROR_MESSAGE,
   CONFLICT_ERROR_CODE,
@@ -110,6 +117,8 @@ export {
   NO_AVAILABILITY_ERROR_CODE,
   NO_AVAILABILITY_ERROR_MESSAGE,
   PRIVACY_REQUEST_FIELDS_INVALID_ERROR_CODE,
+  REPORT_FILTERS_INVALID_ERROR_CODE,
+  REPORT_FILTERS_INVALID_ERROR_MESSAGE,
   REQUEST_FIELDS_INVALID_ERROR_CODE,
   REQUEST_STUDENT_NOT_FOUND_ERROR_CODE,
   SPACE_FIELDS_INVALID_ERROR_CODE,
@@ -233,6 +242,8 @@ export type {
   ListAppointmentsInput,
   MinimizedAppointment,
 } from "./appointments/appointment";
+// Plazo único de justificación con los feriados de Chile (TI2-147).
+export { justificationDeadlineFor } from "./appointments/justification_deadline";
 
 // Participantes de la atención: varios profesionales (TI2-142).
 export {
@@ -318,6 +329,7 @@ export type {
 export {
   APPOINTMENT_NOTIFICATION_EVENT_KIND_VALUES,
   NOTIFICATION_CONTRACT_VERSION,
+  NOTIFICATION_EVENT_KIND_LABELS,
   NOTIFICATION_EVENT_KIND_VALUES,
   NOTIFICATION_READ_STATUS_VALUES,
   REQUEST_NOTIFICATION_EVENT_KIND_VALUES,
@@ -517,3 +529,47 @@ export type {
   PrivacyRetentionExceptionKind,
   PrivacyRetentionExceptionWindow,
 } from "./privacy/privacy_controls";
+
+// Reportes agregados, grupo mínimo y supresión complementaria (TI2-175).
+export {
+  CANCELLATION_APPOINTMENT_STATUSES,
+  DEFAULT_MINIMUM_GROUP_SIZE,
+  MAX_MINIMUM_GROUP_SIZE,
+  MAX_REPORT_PERIOD_DAYS,
+  NO_SHOW_APPOINTMENT_STATUSES,
+  REPORT_CONTRACT_VERSION,
+  REPORT_EXPORT_FORMAT_VALUES,
+  REPORT_MODALITY_FILTER_VALUES,
+  REPORT_SCAN_LIMIT,
+  REPORT_SUPPRESSION_REASON_VALUES,
+  buildAggregateReport,
+  buildCalculationNote,
+  buildReportExportFileName,
+  computeWaitTimeSummary,
+  formatAggregateCountCell,
+  formatSuppressionLabel,
+  serializeAggregateReportCsv,
+  serializeAggregateReportJson,
+  suppressMatrixWithTotals,
+  suppressSingleCount,
+  suppressVectorWithTotal,
+  validateMinimumGroupSize,
+  validateReportFilters,
+} from "./reports/report";
+export type {
+  AggregateCountCell,
+  AggregateReport,
+  AggregateReportFilters,
+  AggregateReportMetadata,
+  AppointmentMatrixRow,
+  BuildAggregateReportInput,
+  ReportAppointmentSample,
+  ReportExportFormat,
+  ReportFiltersValidationResult,
+  ReportModalityFilter,
+  ReportRequestSample,
+  ReportSuppressionReason,
+  RequestStatusReportRow,
+  ThresholdValidationResult,
+  WaitTimeSummary,
+} from "./reports/report";

@@ -1,6 +1,7 @@
 import { getRouteApi, Link, Outlet } from "@tanstack/react-router";
 import { AccessibilityProvider } from "../accessibility/AccessibilityProvider.tsx";
 import { AdminAccountsPage } from "../gestion/admin-accounts.tsx";
+import { AdminReportsPage } from "../gestion/admin-reports.tsx";
 import { AdminSpaceEditorPage } from "../gestion/admin-space-editor.tsx";
 import { OfficialRequestFormPage } from "../gestion/official-request-form.tsx";
 import {
@@ -51,6 +52,7 @@ import { toRequestListSearch } from "../gestion/paged-requests.ts";
 import { ScheduleSearchPage } from "../estudiante/schedule-search.tsx";
 import { ReservationFormPage } from "../estudiante/reservation-form.tsx";
 import { PrivacyNoticePage } from "../privacidad/privacy-notice-page.tsx";
+import { NotificationsPage } from "../avisos/notifications-page.tsx";
 import {
   StudentPrivacyPage,
   StudentPrivacyRequestDetailPage,
@@ -205,6 +207,14 @@ export function StudentAccompanimentDetailRouteComponent() {
   );
 }
 
+const studentNotificationsApi = getRouteApi("/estudiante/avisos");
+
+export function StudentNotificationsRouteComponent() {
+  useDocumentTitle("Avisos");
+  const { calendar } = studentNotificationsApi.useSearch();
+  return <NotificationsPage audience="student" calendarStatus={calendar} />;
+}
+
 const studentPrivacyDetailApi = getRouteApi("/estudiante/privacidad/$requestId");
 
 export function StudentPrivacyRouteComponent() {
@@ -228,6 +238,14 @@ export function ProfessionalLayoutRouteComponent() {
       <ProfessionalLayout />
     </RequireStaffRole>
   );
+}
+
+const professionalNotificationsApi = getRouteApi("/profesional/avisos");
+
+export function ProfessionalNotificationsRouteComponent() {
+  useDocumentTitle("Avisos");
+  const { calendar } = professionalNotificationsApi.useSearch();
+  return <NotificationsPage audience="professional" calendarStatus={calendar} />;
 }
 
 export function ProfessionalIndexRouteComponent() {
@@ -367,4 +385,9 @@ export function AdminPrivacyDetailRouteComponent() {
   useDocumentTitle("Revisar solicitud de privacidad");
   const { requestId } = adminPrivacyDetailApi.useParams();
   return <AdminPrivacyRequestDetailPage requestId={requestId} />;
+}
+
+export function AdminReportsRouteComponent() {
+  useDocumentTitle("Reportes agregados");
+  return <AdminReportsPage />;
 }

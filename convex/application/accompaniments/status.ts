@@ -135,7 +135,10 @@ async function decideStatusChange(
   to: AccompanimentStatus,
   occurredAt: number,
 ): Promise<ApiResult<{ readonly actorId: string; readonly change: AccompanimentStateChange }>> {
-  const grant = await authorizeAccompanimentStatusChange(deps.auth, input);
+  const grant = await authorizeAccompanimentStatusChange(deps.auth, {
+    ...input,
+    privacyCategory: "accompaniments",
+  });
   if (grant.status === "error") return denied();
   const outcome = transitionAccompaniment({
     from: grant.data.status,
@@ -236,13 +239,13 @@ export async function closeAccompaniment(
   if (plan === null || plan.unrecorded > 0) return conflict();
 
   for (const appointment of plan.future) {
-    const cancelled = await cancelAuthorizedAppointment(deps, appointment, {
+    const outcome = await cancelAuthorizedAppointment(deps, appointment, {
       target: "cancelled_by_cereti",
       actorId: decided.data.actorId,
       occurredAt,
       reason: ACCOMPANIMENT_CLOSURE_CANCEL_REASON,
     });
-    if (!cancelled) return conflict();
+    if (outcome !== "cancelled") return conflict();
   }
 
   await deps.accompaniments.persistStatusChange(input.accompanimentId, decided.data.change);

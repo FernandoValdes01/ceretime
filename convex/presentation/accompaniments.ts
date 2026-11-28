@@ -24,12 +24,13 @@ import {
 import { mutation, query, type MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import {
+  accompanimentAssignmentStore,
   accompanimentInternsReader,
   accompanimentNeedsAtDateReader,
   accompanimentNeedsWriter,
   accompanimentProfessionalsReader,
+  accompanimentReadStore,
   accompanimentStatusWriter,
-  authorizationReader,
 } from "../infrastructure/accompaniments/repository";
 import {
   appointmentTransitionRepository,
@@ -43,6 +44,7 @@ import { calendarSyncScheduler } from "../infrastructure/calendar/sync_scheduler
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import { accompanimentStatusUnion, assignmentRoleUnion } from "../infrastructure/validators";
 import { unwrapApiResult } from "./session";
+import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
 /**
  * Programación del vencimiento para la vía pública (TI2-140).
@@ -131,20 +133,21 @@ export const getAccompaniment = query({
   returns: accompanimentViewValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return await getAccompanimentDetail(ctx, identity, args);
+    return await getAccompanimentDetail(accompanimentReadStore(ctx), identity, args);
   },
 });
 
 /**
- * Lista los acompañamientos propios del Estudiante, paginado.
+ * Lista los acompañamientos propios del Estudiante, paginado. `status`
+ * opcional filtra antes de paginar (TI4-84); sin él no cambia nada.
  * Cualquier otro rol recibe denegación.
  */
 export const listOwnedAccompaniments = query({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { paginationOpts: paginationOptsValidator, status: v.optional(accompanimentStatusUnion) },
   returns: paginationResultValidator(accompanimentViewValidator),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return await listOwnedAccompanimentsUseCase(ctx, identity, args);
+    return await listOwnedAccompanimentsUseCase(accompanimentReadStore(ctx), identity, args);
   },
 });
 
@@ -161,7 +164,7 @@ export const listAssignedAccompaniments = query({
   returns: assignedListValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return await listAssignedAccompanimentsUseCase(ctx, identity, args);
+    return await listAssignedAccompanimentsUseCase(accompanimentReadStore(ctx), identity, args);
   },
 });
 
@@ -248,7 +251,7 @@ export const getInternalNotes = query({
   returns: paginationResultValidator(internalNoteValidator),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return await getInternalNotesUseCase(ctx, identity, args);
+    return await getInternalNotesUseCase(accompanimentReadStore(ctx), identity, args);
   },
 });
 
@@ -278,7 +281,7 @@ export const assignAccompanimentAccess = mutation({
     const schedule = schedulingFor(ctx);
     return unwrapApiResult(
       await assignAccompaniment(
-        ctx,
+        accompanimentAssignmentStore(ctx),
         identity,
         { accompanimentId, userId, assignedRole },
         { validFrom, validUntil },
@@ -312,7 +315,7 @@ export const updateAccompanimentAccess = mutation({
     const schedule = schedulingFor(ctx);
     return unwrapApiResult(
       await updateAccompanimentAssignment(
-        ctx,
+        accompanimentAssignmentStore(ctx),
         identity,
         { accompanimentId, userId, assignedRole },
         { validFrom, validUntil },
@@ -339,7 +342,9 @@ export const revokeAccompanimentAccess = mutation({
   returns: v.union(v.number(), v.null()),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await revokeAccompaniment(ctx, identity, args));
+    return unwrapApiResult(
+      await revokeAccompaniment(accompanimentAssignmentStore(ctx), identity, args),
+    );
   },
 });
 
@@ -368,7 +373,10 @@ export const pauseAccompaniment = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const result = unwrapApiResult(
       await pauseAccompanimentUseCase(
-        { auth: authorizationReader(ctx), accompaniments: accompanimentStatusWriter(ctx) },
+        {
+          auth: privacyAwareAuthorizationReader(ctx),
+          accompaniments: accompanimentStatusWriter(ctx),
+        },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
@@ -388,7 +396,10 @@ export const reactivateAccompaniment = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const result = unwrapApiResult(
       await reactivateAccompanimentUseCase(
-        { auth: authorizationReader(ctx), accompaniments: accompanimentStatusWriter(ctx) },
+        {
+          auth: privacyAwareAuthorizationReader(ctx),
+          accompaniments: accompanimentStatusWriter(ctx),
+        },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
@@ -413,7 +424,10 @@ export const getAccompanimentClosurePreview = query({
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await previewAccompanimentClosure(
-        { auth: authorizationReader(ctx), appointments: pendingAppointmentsReader(ctx) },
+        {
+          auth: privacyAwareAuthorizationReader(ctx),
+          appointments: pendingAppointmentsReader(ctx),
+        },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
@@ -442,7 +456,7 @@ export const closeAccompaniment = mutation({
     const result = unwrapApiResult(
       await closeAccompanimentUseCase(
         {
-          auth: authorizationReader(ctx),
+          auth: privacyAwareAuthorizationReader(ctx),
           accompaniments: accompanimentStatusWriter(ctx),
           appointments: pendingAppointmentsReader(ctx),
           persister: appointmentTransitionRepository(ctx).persister,
@@ -483,7 +497,7 @@ export const updateAccompanimentNeeds = mutation({
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await updateAccompanimentNeedsUseCase(
-        authorizationReader(ctx),
+        privacyAwareAuthorizationReader(ctx),
         accompanimentNeedsWriter(ctx),
         {
           tokenIdentifier: identity?.tokenIdentifier ?? null,

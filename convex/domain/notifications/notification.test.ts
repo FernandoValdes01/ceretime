@@ -11,10 +11,12 @@ import {
   NOTIFICATION_CONTRACT_VERSION,
   NOTIFICATION_EVENT_KIND_VALUES,
   NOTIFICATION_READ_STATUS_VALUES,
+  PRIVACY_NOTIFICATION_EVENT_KIND_VALUES,
   REQUEST_NOTIFICATION_EVENT_KIND_VALUES,
   isAppointmentNotificationEventKind,
   isNotificationEventKind,
   isNotificationReadStatus,
+  isPrivacyNotificationEventKind,
   isRequestNotificationEventKind,
   notificationEventsForCreation,
   notificationEventsForJustificationSubmitted,
@@ -190,11 +192,20 @@ describe("Evento de notificación para consumidores (TI2-100)", () => {
       "request_referred",
       "request_closed",
       "request_cancelled",
+      "privacy_request_granted",
+      "privacy_request_denied",
     ]);
     expect(isNotificationEventKind("appointment_reminder")).toBe(true);
     expect(isNotificationEventKind("request_received")).toBe(true);
     expect(isNotificationEventKind("appointment_deleted")).toBe(false);
     expect([...APPOINTMENT_NOTIFICATION_EVENT_KIND_VALUES]).not.toContain("request_received");
+    // Las comunicaciones de privacidad tienen clase y recurso propios.
+    expect([...PRIVACY_NOTIFICATION_EVENT_KIND_VALUES]).toEqual([
+      "privacy_request_granted",
+      "privacy_request_denied",
+    ]);
+    expect(isPrivacyNotificationEventKind("privacy_request_granted")).toBe(true);
+    expect(isPrivacyNotificationEventKind("request_received")).toBe(false);
     expect(
       REQUEST_NOTIFICATION_EVENT_KIND_VALUES.every((kind) => kind.startsWith("request_")),
     ).toBe(true);
@@ -250,6 +261,8 @@ describe("Evento de notificación para consumidores (TI2-100)", () => {
       request_referred: PENDING,
       request_closed: PENDING,
       request_cancelled: PENDING,
+      privacy_request_granted: PENDING,
+      privacy_request_denied: PENDING,
     };
     for (const kind of APPOINTMENT_NOTIFICATION_EVENT_KIND_VALUES) {
       const external = toExternalNotification(event(kind));
@@ -686,8 +699,11 @@ describe("Avisos de la solicitud (TI2-150)", () => {
     };
   }
 
-  const EXPECTED_REQUEST_TRANSITIONS: Record<string, readonly [string, string]> = {
+  /** `null`: la transición no avisa, como la liberación de la toma (TI4-84). */
+  const EXPECTED_REQUEST_TRANSITIONS: Record<string, readonly [string, string] | null> = {
     "received->under_review": ["request_under_review", STUDENT],
+    "under_review->received": null,
+    "awaiting_information_or_acceptance->received": null,
     "under_review->awaiting_information_or_acceptance": ["request_information_requested", STUDENT],
     "under_review->accepted": ["request_accepted", STUDENT],
     "awaiting_information_or_acceptance->accepted": ["request_accepted", STUDENT],
@@ -710,7 +726,9 @@ describe("Avisos de la solicitud (TI2-150)", () => {
         requestSubject,
         requestChange(transition.from, transition.to),
       );
-      expect(emitted.map((item) => [item.kind, item.recipientId])).toEqual([expected]);
+      expect(emitted.map((item) => [item.kind, item.recipientId])).toEqual(
+        expected === null ? [] : [expected],
+      );
     }
     expect(Object.keys(EXPECTED_REQUEST_TRANSITIONS)).toHaveLength(REQUEST_TRANSITIONS.length);
   });

@@ -125,25 +125,56 @@ El código de referencia (`deriveCoordinationReferenceCode`) tiene la forma `CER
 
 Los canales (`OFFICIAL_CHANNELS`, en `convex/domain/availability/official_channel.ts`) son una unión por `kind`: `inPerson` con `location` (los mismos campos de ubicación y acceso de un espacio), `email` con `address` y `phone` con `phoneNumber`; todos llevan `id`, `name` y `hours`. Son datos ficticios: la especificación deja los canales reales como pendiente de validación con CERETI, y se reemplazan en ese único archivo.
 
-Web consume el resultado en `convex-agenda-adapter.ts`: junta los cupos de todos los profesionales reservables y, si ninguno tiene, entrega `no_availability` con la `coordination` del motivo de mayor prioridad (`combineNoCompatibleSlotReasons`). La pantalla que la muestra es de TI2-163. Mobile no consume `searchSlots` y no necesita cambios. `bookAppointment` y `rescheduleAppointment` siguen respondiendo `no_availability` como error.
+Web consume el resultado en `convex-agenda-adapter.ts`: junta los cupos de todos los profesionales reservables y, si ninguno tiene, entrega `no_availability` con la `coordination` del motivo de mayor prioridad (`combineNoCompatibleSlotReasons`). La búsqueda de horarios del Estudiante la muestra desde TI2-163, con la explicación, el código y cada canal con su forma de contacto. Mobile no consume `searchSlots` y no necesita cambios. `bookAppointment` y `rescheduleAppointment` siguen respondiendo `no_availability` como error.
 
 Compatibilidad: el cambio de forma de `searchSlots` rompe a un cliente que leía `items` directamente o esperaba el error `no_availability`. El único consumidor es el adaptador Web, que se actualiza en el mismo cambio; la versión sigue siendo `v1`.
 
 Comprobación: `convex/domain/availability/official_channel.test.ts` prueba motivo, código y canales; `convex/application/availability/availability.test.ts` prueba cupo ocupado, sala incompatible (también cuando cubre solo una de dos necesidades), sala retirada (que no se atribuye a las necesidades), que todos los horarios ocupados e incompatibles responden `needs_not_met` y que el único compatible ocupado responde `slots_occupied`, que la página tras el último cupo llega vacía, que el código no lleva datos personales y es estable, y que el cupo presencial trae su sala; `convex/tests/apiBackend.test.ts` recorre la API con datos ficticios, y `calendar_event.test.ts` fija una clave literal para que mover el hash no cambie los eventos ya creados.
 
+## Horarios por acompañamiento (TI4-84)
+
+`presentation/availability.searchAccompanimentSlots({ accompanimentId, from, to, limit, cursor?, version })` reúne en el servidor a los profesionales reservables del acompañamiento, en vez de que el cliente pida todas las páginas de cada uno con `searchSlots`. Tiene la misma autorización que `searchSlots` (TI2-86) y devuelve la misma unión por `status`, con los mismos campos y la sala de cada cupo presencial. La zona horaria la fija el servidor (`AGENDA_TIME_ZONE`).
+
+- Los cupos se ordenan por `startAt`. Los equivalentes de varios profesionales, con la misma hora de inicio y de término, la misma modalidad y la misma sala, se muestran una sola vez, porque el Estudiante reserva una hora y no elige profesional.
+- Entre cupos equivalentes, el servidor elige con una regla fija: el profesional con menos atenciones no canceladas esa semana civil, de lunes a lunes en la zona de la agenda, y si empatan, el de menor identificador. Si ese cupo está ocupado, ofrece el del siguiente profesional. El resultado no depende del orden en que llegan los profesionales, así Web y Mobile ofrecen lo mismo.
+- La compatibilidad con las necesidades vigentes se evalúa en toda la ventana, pero la ocupación se comprueba solo hasta llenar la página y saber si hay más. La página siguiente empieza en el cursor y no vuelve a comprobar la anterior.
+- `nextCursor` codifica la posición del último cupo entregado (su inicio y su clave de equivalencia), no su identificador. Sigue sirviendo aunque ese cupo se ocupe entre consultas. Un cursor que esta consulta no emitió responde `conflict`.
+- Un profesional cuya disponibilidad no se puede leer o expandir se omite y los demás siguen ofreciendo sus cupos. Solo si fallan todos responde `conflict`.
+
+Sin ningún cupo compatible y libre en la primera página responde `no_compatible_slot`. El motivo sale de lo descartado entre todos los profesionales, con la misma prioridad de `decideNoCompatibleSlotReason`: `slots_occupied` si algún cupo compatible estaba ocupado, `needs_not_met` si solo hubo cupos que no cubren las necesidades, y `no_published_slots` si no hay cupos publicados o no hay profesionales reservables. Tras el último cupo, la página siguiente llega vacía.
+
+`searchSlots` sigue publicado hasta que la Web migre; retirarlo es parte de la PR Web o de una posterior. Mobile todavía no consume ninguna de las dos: TI4 construirá Horarios (TI4-81) sobre `searchAccompanimentSlots`.
+
+Comprobación: `convex/application/availability/accompaniment_slots.test.ts` cuenta las comprobaciones de ocupación de dos páginas, compara el resultado con los profesionales en otro orden, ocupa el cupo del cursor entre consultas, hace fallar a un profesional y prueba la autorización; `convex/domain/availability/accompaniment_slots.test.ts` prueba la semana civil, la clave, el cursor y el orden.
+
 ## Pendientes
 
 Siguen en otras issues, que se apoyan en lo que entrega esta:
 
-- Mostrar la explicación, el código de referencia y los canales oficiales al Estudiante: TI2-163.
 - Mostrar en la agenda los profesionales adicionales, los apoyos y qué atenciones en línea no tienen enlace: TI2-164. `getAppointment` todavía no los entrega y `Appointment` no los declara para no anunciar campos que nunca llegan.
 - Registrar en la bitácora que se agregó o reemplazó el enlace: TI2-176, porque la lista de acciones de TI2-128 no lo contempla.
 - Sacar de las atenciones futuras a un profesional que se retira del acompañamiento: TI2-152. Hoy solo sale al reagendar la atención.
 - La búsqueda de cupos comunes a varios profesionales (`searchSlots` recibe un solo `professionalId`) queda para la coordinación en Web; la reserva igual revalida la disponibilidad de cada uno.
 - El máximo de profesionales por atención y los topes de apoyos son provisionales.
 
+## TI4-84: motivo de cancelación de CERETI
+
+`cancelAppointment` exige motivo con texto cuando cancela CERETI (`cancelled_by_cereti`) y lo deja opcional para el Estudiante, como dice el MER. Desde TI4-84, el motivo ausente o en blanco de CERETI responde `appointment_fields_invalid` con el mensaje «Se requiere el motivo para cancelar la atención.», para que el cliente lo muestre junto al campo. Antes respondía `conflict`, igual que una atención que no admite cancelarse.
+
+`appointment_fields_invalid` se responde solo cuando la cancelación procedería con un motivo. Una atención en un estado que no admite cancelar, o que ya comenzó, sigue respondiendo `conflict` aunque falte el motivo. Ningún rechazo escribe, audita ni avisa.
+
+Mobile importa `convex/domain/errors/api_error.ts`: el código nuevo se suma a `API_ERROR_CODE_VALUES` y a `API_ERROR_MESSAGES`, así que `toMobileOperationError` ya muestra su mensaje. La Web exige el motivo antes de enviar y muestra el mensaje del error; marcar el campo con el código es parte de la PR Web.
+
 ## TI2-155: explicación del rechazo y cambios desde el inicio
 
 `reviewAppointmentJustification` acepta `explanation?: string`. Al rechazar una justificación entregada, la explicación es obligatoria: sin texto (o en blanco) responde `conflict` sin escribir. Al aceptar, o al cerrar una inasistencia vencida sin entrega, no se exige. La explicación se recorta y se guarda en `appointments.justificationReviewExplanation`, sin tabla nueva; la vista `full` y la vista `shared` del Estudiante la entregan, igual que `justificationExplanation`, `justificationSubmittedAt`, `justificationReview` y `supportingDocumentReceived`. Ningún aviso la copia.
 
 La política de estados rechaza cambiar una atención una vez iniciada: `occurredAt >= currentStartAt` responde `conflict` para `cancelled_by_student`, `cancelled_by_cereti` y `rescheduled`, con causa `cancel_after_start` o `reschedule_after_start`. La fila conserva su estado y su horario, no se ocupa otro cupo y no se escribe auditoría ni aviso.
+
+## TI2-163: lo que consume la Web del Estudiante
+
+La Web del Estudiante usa estas operaciones sin cambiar su contrato: `searchSlots` con la coordinación por canal oficial y la sala de cada cupo presencial (`space`), `bookAppointment`, `rescheduleAppointment` para cambiar el horario desde la misma búsqueda y la misma confirmación de la reserva, `cancelAppointment` con `reason`, `submitAppointmentJustification`, `getOnlineAccess` y la vista `shared` de `getAppointment` con la recepción y la revisión de la justificación. El motivo de la cancelación se pide como obligatorio solo cuando la transición del dominio lo exige (`requiresReason`); hoy es opcional para el Estudiante. El plazo que muestra sale de `justificationDeadlineFor`, la misma función con la que el Backend entrega, revisa y vence. Cambiar y cancelar no se ofrecen desde el inicio de la atención, igual que los rechaza el Backend. No se muestran apoyos por atención porque la atención ya no los guarda (TI2-165).
+
+## TI2-164: lo que consume la Web del Profesional
+
+La agenda del Profesional usa estas operaciones sin cambiar su contrato. Para coordinar una atención con varios profesionales, el detalle del acompañamiento busca con `searchSlots` los cupos del Profesional que coordina, que queda como responsable, y reserva con `bookAppointment` y `additionalProfessionalIds` elegidos entre los profesionales asignados de `listAccompanimentProfessionals`; el Backend confirma la disponibilidad y los cruces de cada uno. El detalle de la atención cambia el horario con `rescheduleAppointment` en un cupo del responsable, cancela con `cancelAppointment` y motivo, registra la realizada o la inasistencia con `recordAppointmentAttendance`, revisa la justificación con `reviewAppointmentJustification` (rechazar una entrega exige explicación; sin entrega y con el plazo vencido cierra la inasistencia) y agrega o reemplaza el enlace con `setOnlineAccessLink`, validado antes con `normalizeOnlineAccessLink`. Cancelar y reagendar solo se ofrecen antes del inicio, y la asistencia desde el inicio, igual que lo decide el Backend. La agenda marca con `needsCoordination` las atenciones que un cambio de sala o de disponibilidad dejó fuera de lo publicado (TI2-156) y ofrece cambiarles el horario o cancelarlas. Como los listados no traen el enlace, la agenda consulta `getOnlineAccess` de cada atención en línea vigente para señalar las que siguen sin enlace.

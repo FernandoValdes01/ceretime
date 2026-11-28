@@ -26,6 +26,7 @@ import {
   NOTIFICATION_CONTRACT_VERSION,
   NOTIFICATION_EVENT_KIND_VALUES,
   NOTIFICATION_READ_STATUS_VALUES,
+  PRIVACY_NOTIFICATION_EVENT_KIND_VALUES,
   REQUEST_NOTIFICATION_EVENT_KIND_VALUES,
 } from "../domain/notifications/notification";
 import {
@@ -37,6 +38,7 @@ import {
   ASSIGNMENT_ROLE_VALUES,
   ASSIGNMENT_STATUS_VALUES,
 } from "../domain/accompaniments/practitioner_assignment";
+import { REQUEST_TAKE_STATUS_VALUES } from "../domain/requests/take";
 import {
   PRIVACY_BLOCK_SCOPE_VALUES,
   PRIVACY_DATA_CATEGORY_VALUES,
@@ -54,6 +56,12 @@ import {
 } from "../domain/privacy/privacy_request";
 import { REQUEST_PROVENANCE_CHANNEL_VALUES } from "../domain/requests/request";
 import { REQUEST_STATES } from "../domain/requests/state";
+import {
+  REPORT_CONTRACT_VERSION,
+  REPORT_EXPORT_FORMAT_VALUES,
+  REPORT_MODALITY_FILTER_VALUES,
+  REPORT_SUPPRESSION_REASON_VALUES,
+} from "../domain/reports/report";
 import {
   ACCOUNT_STATUS_VALUES,
   INSTITUTIONAL_STATUS_VALUES,
@@ -90,6 +98,11 @@ export const assignmentRoleUnion = v.union(
 
 export const assignmentStatusUnion = v.union(
   ...ASSIGNMENT_STATUS_VALUES.map((value) => v.literal(value)),
+);
+
+/** Estado de la toma de una solicitud (TI4-84), propio y no el de las asignaciones. */
+export const requestTakeStatusUnion = v.union(
+  ...REQUEST_TAKE_STATUS_VALUES.map((value) => v.literal(value)),
 );
 
 /**
@@ -288,6 +301,10 @@ export const requestNotificationEventKindUnion = v.union(
   ...REQUEST_NOTIFICATION_EVENT_KIND_VALUES.map((value) => v.literal(value)),
 );
 
+export const privacyNotificationEventKindUnion = v.union(
+  ...PRIVACY_NOTIFICATION_EVENT_KIND_VALUES.map((value) => v.literal(value)),
+);
+
 export const notificationReadStatusUnion = v.union(
   ...NOTIFICATION_READ_STATUS_VALUES.map((value) => v.literal(value)),
 );
@@ -407,3 +424,32 @@ export const privacyResponseDeliveryReceiptValidator = v.object({
   agencyClaimDueDate: v.string(),
   agencyClaimDueAt: v.number(),
 });
+
+/**
+ * Validadores de reportes agregados, supresión y exportación registrada (TI2-175),
+ * derivados del dominio puro sin duplicar literales.
+ */
+export const reportContractVersionLiteral = v.literal(REPORT_CONTRACT_VERSION);
+
+export const reportExportFormatUnion = v.union(
+  ...REPORT_EXPORT_FORMAT_VALUES.map((value) => v.literal(value)),
+);
+
+export const reportModalityFilterUnion = v.union(
+  ...REPORT_MODALITY_FILTER_VALUES.map((value) => v.literal(value)),
+);
+
+export const reportSuppressionReasonUnion = v.union(
+  ...REPORT_SUPPRESSION_REASON_VALUES.map((value) => v.literal(value)),
+);
+
+export const aggregateCountCellValidator = v.union(
+  v.object({
+    suppressed: v.literal(false),
+    count: v.number(),
+  }),
+  v.object({
+    suppressed: v.literal(true),
+    reason: reportSuppressionReasonUnion,
+  }),
+);

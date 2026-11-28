@@ -36,7 +36,10 @@ import {
   privacyResponseRuleUnion,
   privacyRetentionDispositionUnion,
   privacyRetentionExceptionKindUnion,
+  reportExportFormatUnion,
+  reportModalityFilterUnion,
   requestStatusUnion,
+  requestTakeStatusUnion,
   requestProvenanceValidator,
   roleUnion,
 } from "./infrastructure/validators";
@@ -98,6 +101,8 @@ export default defineSchema({
     closureReason: v.optional(v.string()),
   })
     .index("by_student", ["studentId"])
+    // Filtro de estado del listado propio (TI4-84): filtra antes de paginar.
+    .index("by_student_and_status", ["studentId", "status"])
     .index("by_request", ["requestId"]),
 
   // Tabla 'accompanimentTransitions', retirada (TI2-165): el historial de
@@ -130,12 +135,14 @@ export default defineSchema({
     userId: v.id("users"),
     assignedRole: assignmentRoleUnion,
     status: assignmentStatusUnion,
-    // Trazabilidad de la vigencia: quién concede y cuándo, y quién revoca
-    // y cuándo. Solo persistencia, sin reglas de autorización.
+    // Trazabilidad de la vigencia: quién concede y cuándo, quién revoca y
+    // cuándo, y cuándo venció la ventana acordada (`expired`, TI4-84), que no
+    // tiene actor. Solo persistencia, sin reglas de autorización.
     grantedBy: v.optional(v.id("users")),
     grantedAt: v.optional(v.number()),
     revokedBy: v.optional(v.id("users")),
     revokedAt: v.optional(v.number()),
+    expiredAt: v.optional(v.number()),
     // Vigencia opcional de la asignación (TI2-138): desde y hasta cuándo vale
     // el acceso. Ausentes en las filas anteriores y cuando la asignación no
     // declara límites. La vigencia efectiva la sigue decidiendo `status`; estas
@@ -223,7 +230,9 @@ export default defineSchema({
     .index("by_student_and_status", ["studentId", "status"])
     // Solicitudes tomadas por cada profesional: base del listado
     // autorizado, una fila por solicitud.
-    .index("by_takenBy", ["takenBy"]),
+    .index("by_takenBy", ["takenBy"])
+    // Solicitudes por fecha de creación: consultas limitadas de reportes agregados (TI2-175).
+    .index("by_createdAt", ["createdAt"]),
 
   // Tabla 'requestTransitions': bitácora append-only de cambios de estado.
   // Cada transición guarda motivo, actor y fecha junto al estado resultante,
@@ -237,25 +246,46 @@ export default defineSchema({
     occurredAt: v.number(),
   }).index("by_request", ["requestId"]),
 
-  // Tabla 'requestAssignments': tomas de solicitudes por Profesionales.
-  // Relación explícita que autoriza a operar una solicitud: como máximo una
-  // fila activa por solicitud y usuario. Solo el propio Profesional toma
-  // (nadie asigna a otro); queda auditado quién y cuándo.
+  // Tabla 'accountEnablements': historial de habilitaciones y revocaciones
+  // de cuentas (HABILITACIONES_CUENTA del MER, TI4-84). Cada habilitación
+  // agrega una fila y la revocación siguiente la cierra; `users` sigue
+  // guardando solo el último estado. La habilitación automática del
+  // Estudiante y el arranque administrativo no tienen actor: `enabledBy`
+  // queda ausente. Solo se agrega o se cierra, nunca se borra.
+  accountEnablements: defineTable({
+    userId: v.id("users"),
+    role: roleUnion,
+    enabledBy: v.optional(v.id("users")),
+    enabledAt: v.number(),
+    revokedBy: v.optional(v.id("users")),
+    revokedAt: v.optional(v.number()),
+    revocationReason: v.optional(v.string()),
+  }).index("by_user_and_enabledAt", ["userId", "enabledAt"]),
+
+  // Tabla 'requestAssignments': tomas de solicitudes por Profesionales
+  // (TOMAS_SOLICITUD del MER). Relación explícita que autoriza a operar una
+  // solicitud: como máximo una fila activa por solicitud y usuario. Solo el
+  // propio Profesional toma (nadie asigna a otro); queda auditado quién y
+  // cuándo. Desde TI4-84 tiene su propia unión de estados: liberar deja
+  // `revoked` con quién y cuándo (`liberadaEn` del MER) y el fin de la
+  // solicitud deja `finished` con `finishedAt`.
   requestAssignments: defineTable({
     requestId: v.id("requests"),
     userId: v.id("users"),
     grantedBy: v.id("users"),
     grantedAt: v.number(),
-    status: assignmentStatusUnion,
+    status: requestTakeStatusUnion,
     revokedBy: v.optional(v.id("users")),
     revokedAt: v.optional(v.number()),
+    finishedAt: v.optional(v.number()),
   })
     .index("by_request_and_user_and_status", ["requestId", "userId", "status"])
     .index("by_user_and_status", ["userId", "status"])
-    // Barrido autorizado con duplicadas adyacentes: ordena por solicitud
-    // para que las filas de la misma solicitud queden contiguas y el cursor
-    // solo recuerde la última emitida (O(1)), sin historial lineal.
-    .index("by_user_and_status_and_request", ["userId", "status", "requestId"]),
+    // Barrido de «mis tomadas» con duplicadas adyacentes: ordena por
+    // solicitud para que las filas de la misma solicitud queden contiguas y
+    // el cursor solo recuerde la última emitida (O(1)). Sin estado en el
+    // índice, porque el listado trae las activas y las terminadas (TI4-84).
+    .index("by_user_and_request", ["userId", "requestId"]),
 
   // Tabla 'spaces': catálogo de espacios presenciales (TI2-83). Cada fila
   // identifica una sala por campus, edificio, piso y sala, con sus
@@ -453,7 +483,9 @@ export default defineSchema({
     .index("by_calendarSyncStatus_and_lastAttemptAt", [
       "calendarSyncStatus",
       "calendarSyncLastAttemptAt",
-    ]),
+    ])
+    // Atenciones por modalidad y fecha de inicio: consultas limitadas de reportes agregados (TI2-175).
+    .index("by_modality_and_startsAt", ["modality", "startsAt"]),
 
   // Tabla 'appointmentProfessionals': profesionales que participan en una
   // atención (TI2-138), ATENCION_PROFESIONALES del MER.
@@ -514,6 +546,9 @@ export default defineSchema({
     kind: notificationEventKindUnion,
     appointmentId: v.optional(v.id("appointments")),
     requestId: v.optional(v.id("requests")),
+    // TI2-168: comunicación de una resolución de privacidad. Su recurso es una
+    // solicitud de privacidad, no una solicitud de acompañamiento.
+    privacyRequestId: v.optional(v.id("privacyRequests")),
     recipientId: v.id("users"),
     occurredAt: v.number(),
     version: notificationContractVersionLiteral,
@@ -782,4 +817,44 @@ export default defineSchema({
     .index("by_subjectId_and_liftedAt_and_expiresAt", ["subjectId", "liftedAt", "expiresAt"])
     // Excepciones originadas por una solicitud de privacidad.
     .index("by_privacyRequestId", ["privacyRequestId"]),
+
+  // Tabla 'reportSettings': configuración única del umbral de grupo mínimo
+  // para reportes agregados (TI2-175, ADR-0004). Solo guarda una fila con
+  // `key: "default"`; si aún no existe, el sistema usa 5 por defecto.
+  reportSettings: defineTable({
+    key: v.literal("default"),
+    minimumGroupSize: v.number(),
+    updatedBy: v.id("users"),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  // Tabla 'reportThresholdChanges': historial append-only de cambios al
+  // umbral mínimo de grupo en reportes agregados (TI2-175, ADR-0004). Cada
+  // modificación queda registrada en la misma transacción del cambio, sin
+  // crear una bitácora general paralela a TI2-128.
+  reportThresholdChanges: defineTable({
+    actorId: v.id("users"),
+    previousThreshold: v.number(),
+    newThreshold: v.number(),
+    occurredAt: v.number(),
+  })
+    .index("by_occurredAt", ["occurredAt"])
+    .index("by_actorId_and_occurredAt", ["actorId", "occurredAt"]),
+
+  // Tabla 'reportExports': registro append-only de cada exportación de
+  // reportes agregados (TI2-175). Guarda solo actor, formato, periodo, filtro
+  // de modalidad, umbral vigente, bandera de tope y fecha; nunca guarda datos
+  // personales, notas ni necesidades de acceso.
+  reportExports: defineTable({
+    actorId: v.id("users"),
+    format: reportExportFormatUnion,
+    periodFrom: v.string(),
+    periodTo: v.string(),
+    modalityFilter: reportModalityFilterUnion,
+    minimumGroupSize: v.number(),
+    truncated: v.boolean(),
+    exportedAt: v.number(),
+  })
+    .index("by_exportedAt", ["exportedAt"])
+    .index("by_actorId_and_exportedAt", ["actorId", "exportedAt"]),
 });

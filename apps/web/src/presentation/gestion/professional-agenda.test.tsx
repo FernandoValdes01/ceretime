@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAppRouter } from "../routes/router.tsx";
@@ -121,6 +121,30 @@ const ESPACIO_FICTICIO = {
   version: "v1",
 } as const;
 
+/**
+ * Atención que todavía no empieza (TI2-164): admite cancelar y reagendar, y no
+ * registrar asistencia. Trae el acompañamiento y el responsable para buscar
+ * sus cupos.
+ */
+const ATENCION_FUTURA = {
+  ...ATENCION_BASE,
+  id: "aten-ficticio-futura",
+  startAt: Date.UTC(2099, 0, 5, 14, 0),
+  endAt: Date.UTC(2099, 0, 5, 15, 0),
+  accompanimentId: "acc-ficticio-1",
+  professionalId: "pro-ficticio-1",
+} as const;
+
+const CUPO_FUTURO = {
+  id: "cupo-ficticio-1",
+  professionalId: "pro-ficticio-1",
+  date: "2099-01-12",
+  startAt: Date.UTC(2099, 0, 12, 14, 0),
+  endAt: Date.UTC(2099, 0, 12, 15, 0),
+  modality: "inPerson",
+  spaceId: "esp-1",
+} as const;
+
 const ETIQUETA_ESPACIO = "Campus San Juan Pablo II · Edificio A · Piso 1 · Sala 101";
 
 function puertoAgendaBase(): AgendaPort {
@@ -134,6 +158,11 @@ function puertoAgendaBase(): AgendaPort {
       }),
     // Cancelación visible (TI2-113): la agenda del Profesional no cancela.
     cancelReservation: () => Promise.resolve({ status: "denied" }),
+    rescheduleAppointment: () => Promise.resolve({ status: "denied" }),
+    submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
+    reviewAppointmentJustification: () => Promise.resolve({ status: "reviewed" }),
+    getOnlineAccess: () => Promise.resolve({ status: "not_applicable" }),
+    setOnlineAccessLink: () => Promise.resolve({ status: "saved" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
     saveBlock: () =>
       Promise.resolve({
@@ -369,8 +398,13 @@ describe("detalle de la atención (TI2-115)", () => {
   });
 
   test("cancelación por CERETI muestra el motivo obligatorio y lo exige", async () => {
-    comoProfesional();
-    renderAt("/profesional/agenda/aten-ficticio-1");
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    port.changeAppointmentStatus = (input) =>
+      Promise.resolve({ status: "changed", appointment: { ...ATENCION_FUTURA, status: input.to } });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
 
     expect(await screen.findByRole("heading", { name: "Detalle de la atención" })).toBeDefined();
 
@@ -548,6 +582,7 @@ describe("navegación del portal con agenda (TI2-115)", () => {
       "Practicantes",
       "Agenda",
       "Disponibilidad",
+      "Avisos",
     ]);
     expect(within(nav).getByRole("link", { name: "Agenda" }).getAttribute("aria-current")).toBe(
       "page",
@@ -644,5 +679,487 @@ describe("guards de la agenda (TI2-115)", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/denegado"));
     expect(screen.queryByRole("heading", { name: "Detalle de la atención" })).toBeNull();
+  });
+});
+
+describe("asistencia, reagendar y cancelar según el inicio (TI2-164)", () => {
+  test("antes del inicio ofrece cancelar y reagendar, no registrar asistencia", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    const cambiar = await screen.findByLabelText("Cambiar a");
+    const opciones = within(cambiar)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(opciones).toEqual(["Elige un cambio", "Cancelar la atención por CERETI"]);
+    expect(screen.getByRole("button", { name: "Elegir otro horario" })).toBeDefined();
+  });
+
+  test("desde el inicio registra asistencia y no ofrece reagendar ni cancelar", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({
+        status: "ok",
+        appointment: { ...ATENCION_BASE, accompanimentId: "acc-1", professionalId: "pro-1" },
+      });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    const cambiar = await screen.findByLabelText("Cambiar a");
+    const opciones = within(cambiar)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(opciones).toEqual([
+      "Elige un cambio",
+      "Registrar atención realizada",
+      "Registrar inasistencia",
+    ]);
+    expect(screen.queryByRole("region", { name: "Reagendar" })).toBeNull();
+  });
+
+  test("cambia el horario a un cupo del responsable y vuelve a leer la atención", async () => {
+    const port = puertoAgendaBase();
+    let reagendada = false;
+    port.getAppointment = () =>
+      Promise.resolve({
+        status: "ok",
+        appointment: reagendada
+          ? {
+              ...ATENCION_FUTURA,
+              status: "rescheduled",
+              startAt: CUPO_FUTURO.startAt,
+              endAt: CUPO_FUTURO.endAt,
+              originalStartAt: ATENCION_FUTURA.startAt,
+            }
+          : { ...ATENCION_FUTURA },
+      });
+    const searchSlots = vi.fn<AgendaPort["searchSlots"]>(() =>
+      Promise.resolve({ status: "ok", slots: [CUPO_FUTURO] }),
+    );
+    const rescheduleAppointment = vi.fn<AgendaPort["rescheduleAppointment"]>(() => {
+      reagendada = true;
+      return Promise.resolve({ status: "rescheduled", appointmentId: ATENCION_FUTURA.id });
+    });
+    port.searchSlots = searchSlots;
+    port.rescheduleAppointment = rescheduleAppointment;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir otro horario" }));
+    const nuevo = await screen.findByLabelText("Nuevo horario");
+    expect(searchSlots).toHaveBeenCalledWith({
+      modality: "all",
+      context: { accompanimentId: "acc-ficticio-1", professionalIds: ["pro-ficticio-1"] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar horario" }));
+    expect(await screen.findByText("Elige el nuevo horario.")).toBeDefined();
+    expect(rescheduleAppointment).not.toHaveBeenCalled();
+
+    fireEvent.change(nuevo, { target: { value: CUPO_FUTURO.id } });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar horario" }));
+
+    expect(await screen.findByText(/Horario cambiado/)).toBeDefined();
+    expect(rescheduleAppointment).toHaveBeenCalledWith({
+      appointmentId: ATENCION_FUTURA.id,
+      slot: CUPO_FUTURO,
+    });
+    expect(await screen.findByText("Reagendada")).toBeDefined();
+    expect(screen.getByText("Fecha original conservada")).toBeDefined();
+  });
+
+  test("un cupo ocupado al reagendar se explica y conserva el horario", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    port.searchSlots = () => Promise.resolve({ status: "ok", slots: [CUPO_FUTURO] });
+    port.rescheduleAppointment = () => Promise.resolve({ status: "conflict", code: "conflict" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir otro horario" }));
+    fireEvent.change(await screen.findByLabelText("Nuevo horario"), {
+      target: { value: CUPO_FUTURO.id },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar horario" }));
+
+    expect(
+      await screen.findByText(
+        "Ese horario se cruza con otra atención o acaba de ocuparse. Elige otro.",
+      ),
+    ).toBeDefined();
+    expect(screen.getByText("Programada")).toBeDefined();
+  });
+});
+
+describe("atenciones afectadas por cambios (TI2-164)", () => {
+  test("la agenda señala y resume las atenciones que requieren coordinación", async () => {
+    const port = puertoAgendaBase();
+    port.listAppointments = () =>
+      Promise.resolve({
+        status: "ok",
+        appointments: [{ ...ATENCION_FUTURA, needsCoordination: true }, { ...ATENCION_BASE }],
+      });
+    comoProfesional(port);
+    renderAt("/profesional/agenda");
+
+    expect(await screen.findByText("Requiere coordinación")).toBeDefined();
+    expect(
+      screen.getByText(
+        "1 atención requiere coordinación por un cambio de sala o de disponibilidad.",
+      ),
+    ).toBeDefined();
+  });
+
+  test("el detalle explica el cambio y abre de inmediato la elección de horario", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({
+        status: "ok",
+        appointment: { ...ATENCION_FUTURA, needsCoordination: true },
+      });
+    port.searchSlots = () => Promise.resolve({ status: "ok", slots: [CUPO_FUTURO] });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    expect(await screen.findByText(/Requiere coordinación: un cambio de sala/)).toBeDefined();
+    expect(await screen.findByLabelText("Nuevo horario")).toBeDefined();
+  });
+});
+
+describe("revisión de la justificación (TI2-164)", () => {
+  const INASISTENCIA_CON_ENTREGA = {
+    ...ATENCION_BASE,
+    status: "no_show",
+    justificationExplanation: "Explicación ficticia del estudiante.",
+    justificationSubmittedAt: Date.UTC(2026, 4, 13, 14, 0),
+    justificationReview: "pending",
+    supportingDocumentReceived: true,
+  } as const;
+
+  test("rechazar exige explicación y la envía recortada", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...INASISTENCIA_CON_ENTREGA } });
+    const review = vi.fn<AgendaPort["reviewAppointmentJustification"]>(() =>
+      Promise.resolve({ status: "reviewed" }),
+    );
+    port.reviewAppointmentJustification = review;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    const section = await screen.findByRole("region", {
+      name: "Justificación de la inasistencia",
+    });
+    expect(within(section).getByText("Explicación ficticia del estudiante.")).toBeDefined();
+    expect(within(section).getByText("Pendiente de tu revisión")).toBeDefined();
+
+    fireEvent.click(within(section).getByRole("button", { name: "Registrar revisión" }));
+    expect(
+      await within(section).findByText("Elige si aceptas o rechazas la justificación."),
+    ).toBeDefined();
+
+    fireEvent.click(within(section).getByLabelText("Rechazar la justificación"));
+    const motivoRechazo = within(section).getByLabelText("Explicación del rechazo (obligatoria)");
+    fireEvent.click(within(section).getByRole("button", { name: "Registrar revisión" }));
+    expect(
+      await within(section).findByText(
+        "Explica al estudiante por qué se rechaza la justificación.",
+      ),
+    ).toBeDefined();
+    expect(document.activeElement).toBe(motivoRechazo);
+    expect(review).not.toHaveBeenCalled();
+
+    fireEvent.change(motivoRechazo, { target: { value: "  Falta el respaldo oficial.  " } });
+    fireEvent.click(within(section).getByRole("button", { name: "Registrar revisión" }));
+
+    await waitFor(() =>
+      expect(review).toHaveBeenCalledWith({
+        appointmentId: ATENCION_BASE.id,
+        review: "rejected",
+        explanation: "Falta el respaldo oficial.",
+      }),
+    );
+
+    const confirmation = await screen.findByRole("status");
+    expect(confirmation.textContent).toContain(
+      "Revisión registrada. El estudiante verá tu decisión.",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
+  });
+
+  test("tras registrar la inasistencia, la justificación que llega después se muestra sin recargar", async () => {
+    const port = puertoAgendaBase();
+    let emitir: ((result: Awaited<ReturnType<AgendaPort["getAppointment"]>>) => void) | undefined;
+    port.watchAppointment = (_appointmentId, onChange) => {
+      emitir = onChange;
+      onChange({ status: "ok", appointment: { ...ATENCION_BASE } });
+      return () => {};
+    };
+    port.changeAppointmentStatus = (input) =>
+      Promise.resolve({ status: "changed", appointment: { ...ATENCION_BASE, status: input.to } });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    fireEvent.change(await screen.findByLabelText("Cambiar a"), { target: { value: "no_show" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+    expect(await screen.findByRole("heading", { name: "Cambio registrado" })).toBeDefined();
+
+    act(() => emitir?.({ status: "ok", appointment: { ...INASISTENCIA_CON_ENTREGA } }));
+
+    expect(await screen.findByText("Pendiente de tu revisión")).toBeDefined();
+    expect(screen.getByText("Explicación ficticia del estudiante.")).toBeDefined();
+  });
+
+  test("aceptar no pide explicación y la revisión aceptada queda en el detalle", async () => {
+    const port = puertoAgendaBase();
+    let revisada = false;
+    port.getAppointment = () =>
+      Promise.resolve({
+        status: "ok",
+        appointment: revisada
+          ? {
+              ...INASISTENCIA_CON_ENTREGA,
+              status: "no_show_justified",
+              justificationReview: "accepted",
+            }
+          : { ...INASISTENCIA_CON_ENTREGA },
+      });
+    const review = vi.fn<AgendaPort["reviewAppointmentJustification"]>(() => {
+      revisada = true;
+      return Promise.resolve({ status: "reviewed" });
+    });
+    port.reviewAppointmentJustification = review;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    fireEvent.click(await screen.findByLabelText("Aceptar la justificación"));
+    expect(screen.queryByLabelText("Explicación del rechazo (obligatoria)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar revisión" }));
+
+    expect(await screen.findByText("Aceptada")).toBeDefined();
+    expect(review).toHaveBeenCalledWith({ appointmentId: ATENCION_BASE.id, review: "accepted" });
+    expect(screen.getByText("Inasistencia justificada")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Registrar revisión" })).toBeNull();
+
+    const confirmation = await screen.findByRole("status");
+    expect(confirmation.textContent).toContain(
+      "Revisión registrada. El estudiante verá tu decisión.",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
+  });
+
+  test("un rechazo del Backend conserva lo escrito y lo anuncia", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...INASISTENCIA_CON_ENTREGA } });
+    port.reviewAppointmentJustification = () =>
+      Promise.resolve({
+        status: "error",
+        error: { code: "conflict", message: "La justificación ya fue revisada." },
+      });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    fireEvent.click(await screen.findByLabelText("Rechazar la justificación"));
+    const motivoRechazo = screen.getByLabelText("Explicación del rechazo (obligatoria)");
+    fireEvent.change(motivoRechazo, { target: { value: "Motivo ficticio." } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar revisión" }));
+
+    expect(
+      await screen.findByText("La justificación ya fue revisada. Lo que escribiste se conserva."),
+    ).toBeDefined();
+    expect((motivoRechazo as HTMLTextAreaElement).value).toBe("Motivo ficticio.");
+  });
+
+  test("sin entrega y con el plazo vencido cierra la inasistencia como no justificada", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_BASE, status: "no_show" } });
+    const review = vi.fn<AgendaPort["reviewAppointmentJustification"]>(() =>
+      Promise.resolve({ status: "reviewed" }),
+    );
+    port.reviewAppointmentJustification = review;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    expect(await screen.findByText("El plazo venció sin una entrega.")).toBeDefined();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cerrar como inasistencia sin justificar" }),
+    );
+    await waitFor(() =>
+      expect(review).toHaveBeenCalledWith({ appointmentId: ATENCION_BASE.id, review: "rejected" }),
+    );
+
+    const confirmation = await screen.findByRole("status");
+    expect(confirmation.textContent).toContain(
+      "Revisión registrada. El estudiante verá tu decisión.",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
+  });
+
+  test("dentro del plazo sin entrega solo informa el plazo del estudiante", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({
+        status: "ok",
+        appointment: {
+          ...ATENCION_BASE,
+          status: "no_show",
+          startAt: Date.now() - 60 * 60 * 1000,
+          endAt: Date.now(),
+        },
+      });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    expect(
+      await screen.findByText(/El estudiante todavía no entrega la justificación/),
+    ).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Cerrar como inasistencia/ })).toBeNull();
+  });
+});
+
+describe("enlace de Google Meet (TI2-164)", () => {
+  const EN_LINEA = { ...ATENCION_FUTURA, modality: "online", spaceId: undefined } as const;
+
+  test("la agenda señala las atenciones en línea sin enlace", async () => {
+    const port = puertoAgendaBase();
+    port.listAppointments = () =>
+      Promise.resolve({ status: "ok", appointments: [{ ...EN_LINEA }] });
+    port.getOnlineAccess = () => Promise.resolve({ status: "pending" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda");
+
+    expect(await screen.findByText("Enlace de Meet pendiente")).toBeDefined();
+    expect(screen.getByText("1 atención en línea no tiene enlace de Google Meet.")).toBeDefined();
+  });
+
+  test("una atención que dejó de necesitar enlace no conserva la marca de la lectura anterior", async () => {
+    const port = puertoAgendaBase();
+    const OTRA_EN_LINEA = { ...EN_LINEA, id: "aten-ficticio-futura-2" } as const;
+    let emitir: ((result: Awaited<ReturnType<AgendaPort["listAppointments"]>>) => void) | undefined;
+    port.watchAppointments = (onChange) => {
+      emitir = onChange;
+      onChange({
+        status: "ok",
+        appointments: [{ ...EN_LINEA }, { ...OTRA_EN_LINEA }],
+      });
+      return () => {};
+    };
+    let hang = false;
+    port.getOnlineAccess = () =>
+      hang ? new Promise(() => {}) : Promise.resolve({ status: "pending" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda");
+
+    expect(await screen.findAllByText("Enlace de Meet pendiente")).toHaveLength(2);
+
+    // La segunda atención ya no necesita enlace, pero la lectura de acceso de la
+    // primera queda en curso: la marca vieja no debe sobrevivir en la fila.
+    hang = true;
+    act(() =>
+      emitir?.({
+        status: "ok",
+        appointments: [{ ...EN_LINEA }, { ...OTRA_EN_LINEA, status: "completed" }],
+      }),
+    );
+
+    expect(screen.getAllByText("Enlace de Meet pendiente")).toHaveLength(1);
+    expect(screen.getByText("1 atención en línea no tiene enlace de Google Meet.")).toBeDefined();
+  });
+
+  test("agrega el enlace y luego lo muestra como vigente para reemplazarlo", async () => {
+    const port = puertoAgendaBase();
+    let enlace: string | null = null;
+    port.getAppointment = () => Promise.resolve({ status: "ok", appointment: { ...EN_LINEA } });
+    port.getOnlineAccess = () =>
+      Promise.resolve(
+        enlace === null ? { status: "pending" } : { status: "available", link: enlace },
+      );
+    const setLink = vi.fn<AgendaPort["setOnlineAccessLink"]>((input) => {
+      enlace = input.link;
+      return Promise.resolve({ status: "saved" });
+    });
+    port.setOnlineAccessLink = setLink;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    expect(await screen.findByText(/Enlace pendiente/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar enlace" }));
+    expect(
+      await screen.findByText("Pega el enlace de Google Meet de esta atención."),
+    ).toBeDefined();
+    expect(setLink).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Enlace de la reunión"), {
+      target: { value: " https://meet.google.com/abc-defg-hij " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar enlace" }));
+
+    expect(await screen.findByText(/Enlace guardado/)).toBeDefined();
+    expect(setLink).toHaveBeenCalledWith({
+      appointmentId: EN_LINEA.id,
+      link: "https://meet.google.com/abc-defg-hij",
+    });
+    const vigente = await screen.findByRole("link", { name: /se abre en una pestaña nueva/ });
+    expect(vigente.getAttribute("href")).toBe("https://meet.google.com/abc-defg-hij");
+    expect(screen.getByRole("button", { name: "Reemplazar enlace" })).toBeDefined();
+  });
+
+  test("un enlace de otro dominio se explica con la regla del dominio y no se envía", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () => Promise.resolve({ status: "ok", appointment: { ...EN_LINEA } });
+    port.getOnlineAccess = () => Promise.resolve({ status: "pending" });
+    const setLink = vi.fn<AgendaPort["setOnlineAccessLink"]>(() =>
+      Promise.resolve({ status: "saved" }),
+    );
+    port.setOnlineAccessLink = setLink;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    const campo = await screen.findByLabelText("Enlace de la reunión");
+    fireEvent.change(campo, { target: { value: "https://otro.example/sala" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar enlace" }));
+
+    expect(
+      await screen.findByText("El enlace debe ser de Google Meet (meet.google.com)."),
+    ).toBeDefined();
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(campo);
+    expect(setLink).not.toHaveBeenCalled();
+  });
+
+  test("un enlace que ya usa otra atención muestra el mensaje público del Backend", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () => Promise.resolve({ status: "ok", appointment: { ...EN_LINEA } });
+    port.getOnlineAccess = () => Promise.resolve({ status: "pending" });
+    port.setOnlineAccessLink = () =>
+      Promise.resolve({
+        status: "error",
+        error: { code: "conflict", message: "Ese enlace ya está en otra atención." },
+      });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.change(await screen.findByLabelText("Enlace de la reunión"), {
+      target: { value: "https://meet.google.com/abc-defg-hij" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar enlace" }));
+
+    expect(await screen.findByText("Ese enlace ya está en otra atención.")).toBeDefined();
+  });
+
+  test("una atención presencial no muestra la sección del enlace", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    await screen.findByLabelText("Cambiar a");
+    expect(screen.queryByRole("region", { name: "Enlace de Google Meet" })).toBeNull();
   });
 });

@@ -28,6 +28,11 @@ const SEARCH_SLOTS = "presentation/availability:searchSlots";
 const LIST_BOOKABLE = "presentation/availability:listBookableProfessionals";
 const BOOK_APPOINTMENT = "presentation/appointments:bookAppointment";
 const LIST_SPACES = "presentation/spaces:listSpaces";
+const RESCHEDULE_APPOINTMENT = "presentation/appointments:rescheduleAppointment";
+const SUBMIT_JUSTIFICATION = "presentation/appointments:submitAppointmentJustification";
+const GET_ONLINE_ACCESS = "presentation/appointments:getOnlineAccess";
+const REVIEW_JUSTIFICATION = "presentation/appointments:reviewAppointmentJustification";
+const SET_ONLINE_ACCESS_LINK = "presentation/appointments:setOnlineAccessLink";
 
 /** 2026-10-31 09:00 en America/Santiago (UTC-3 en esa fecha). */
 const NOW = Date.UTC(2026, 9, 31, 12, 0);
@@ -150,6 +155,7 @@ function fullProjection(overrides: Record<string, unknown> = {}) {
     status: "scheduled",
     version: "v1",
     view: "full",
+    needsCoordination: false,
     ...overrides,
   };
 }
@@ -897,6 +903,28 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     ).resolves.toEqual(expected);
   });
 
+  test("la coordinación del Profesional envía los profesionales adicionales (TI2-164)", async () => {
+    const fake = createFakeClient({
+      mutation: { [BOOK_APPOINTMENT]: () => ({ appointmentId: "aten-10" }) },
+    });
+
+    await fake.adapter().reserveSlot({
+      slotId: "cupo-1",
+      booking: { ...BOOKING, additionalProfessionalIds: ["pro-2", "pro-3"] },
+    });
+
+    expect(fake.calls[0].args).toEqual({
+      accompanimentId: "acompanamiento-1",
+      professionalId: "pro-1",
+      modality: "inPerson",
+      spaceId: "esp-1",
+      startAt: SLOT_IN_PERSON.startAt,
+      endAt: SLOT_IN_PERSON.endAt,
+      additionalProfessionalIds: ["pro-2", "pro-3"],
+      version: "v1",
+    });
+  });
+
   test("un fallo técnico de la reserva no se presenta como conflicto", async () => {
     const fake = createFakeClient({
       mutation: {
@@ -941,6 +969,204 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
 
     await expect(fake.adapter().cancelReservation({ reservationId: "ajena" })).resolves.toEqual({
       status: "denied",
+    });
+  });
+
+  test("cancelar con motivo lo envía tal cual a la mutación (TI2-163)", async () => {
+    const fake = createFakeClient({
+      mutation: { [CANCEL_APPOINTMENT]: () => ({ appointmentId: "aten-9" }) },
+    });
+
+    await fake.adapter().cancelReservation({ reservationId: "aten-9", reason: "Viaje" });
+
+    expect(fake.calls[0]?.args).toEqual({
+      appointmentId: "aten-9",
+      reason: "Viaje",
+      version: "v1",
+    });
+  });
+
+  test("el cupo presencial trae la ubicación y el acceso de su sala (TI2-163)", async () => {
+    const LOCATION = {
+      campus: "San Juan Pablo II",
+      building: "A",
+      floor: "1",
+      room: "101",
+      accessConditions: "Rampa en la entrada.",
+      arrivalInstructions: "Primera puerta a la derecha.",
+    };
+    const fake = createFakeClient({
+      query: {
+        [SEARCH_SLOTS]: () => slotsPage([{ ...SLOT_IN_PERSON, space: LOCATION }]),
+        [LIST_SPACES]: () => page([SPACE]),
+      },
+    });
+
+    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
+
+    expect(result).toEqual({
+      status: "ok",
+      slots: [{ ...IN_PERSON, spaceLabel: expect.stringContaining("101"), space: LOCATION }],
+    });
+  });
+
+  test("reagendar envía el cupo elegido con la forma de la reserva (TI2-163)", async () => {
+    const fake = createFakeClient({
+      mutation: { [RESCHEDULE_APPOINTMENT]: () => ({ appointmentId: "aten-9" }) },
+    });
+
+    const result = await fake
+      .adapter()
+      .rescheduleAppointment({ appointmentId: "aten-9", slot: { ...SLOT_IN_PERSON } });
+
+    expect(fake.calls).toEqual([
+      {
+        name: RESCHEDULE_APPOINTMENT,
+        kind: "mutation",
+        args: {
+          appointmentId: "aten-9",
+          professionalId: "pro-1",
+          modality: "inPerson",
+          spaceId: "esp-1",
+          startAt: SLOT_IN_PERSON.startAt,
+          endAt: SLOT_IN_PERSON.endAt,
+          version: "v1",
+        },
+      },
+    ]);
+    expect(result).toEqual({ status: "rescheduled", appointmentId: "aten-9" });
+  });
+
+  test.each([
+    ["conflicto", publicError("conflict", "Conflicto"), { status: "conflict", code: "conflict" }],
+    [
+      "falta de cupo",
+      publicError("no_availability", "Sin cupo"),
+      { status: "no_availability", code: "no_availability" },
+    ],
+    ["denegación", publicError("unauthorized", "No autorizado"), { status: "denied" }],
+  ])("reagendar traduce %s (TI2-163)", async (_name, handler, expected) => {
+    const fake = createFakeClient({ mutation: { [RESCHEDULE_APPOINTMENT]: handler } });
+
+    await expect(
+      fake.adapter().rescheduleAppointment({ appointmentId: "aten-9", slot: { ...SLOT_ONLINE } }),
+    ).resolves.toEqual(expected);
+  });
+
+  test("un fallo técnico al reagendar usa un mensaje seguro (TI2-163)", async () => {
+    const fake = createFakeClient({
+      mutation: {
+        [RESCHEDULE_APPOINTMENT]: () => {
+          throw new Error("detalle interno");
+        },
+      },
+    });
+
+    const result = await fake
+      .adapter()
+      .rescheduleAppointment({ appointmentId: "aten-9", slot: { ...SLOT_ONLINE } });
+
+    expect(result).toMatchObject({
+      status: "error",
+      error: { message: "No pudimos cambiar el horario. Inténtalo de nuevo." },
+    });
+    expect(JSON.stringify(result)).not.toContain("detalle interno");
+  });
+
+  test("la justificación envía la explicación y la recepción del respaldo (TI2-163)", async () => {
+    const fake = createFakeClient({
+      mutation: { [SUBMIT_JUSTIFICATION]: () => ({ appointmentId: "aten-9" }) },
+    });
+
+    const result = await fake.adapter().submitAppointmentJustification({
+      appointmentId: "aten-9",
+      explanation: "Se suspendió el transporte.",
+      supportingDocumentReceived: true,
+    });
+
+    expect(result).toEqual({ status: "submitted" });
+    expect(fake.calls[0]?.args).toEqual({
+      appointmentId: "aten-9",
+      explanation: "Se suspendió el transporte.",
+      supportingDocumentReceived: true,
+      version: "v1",
+    });
+  });
+
+  test("una justificación fuera de plazo conserva el error público (TI2-163)", async () => {
+    const fake = createFakeClient({
+      mutation: { [SUBMIT_JUSTIFICATION]: publicError("conflict", "Conflicto público") },
+    });
+
+    await expect(
+      fake.adapter().submitAppointmentJustification({
+        appointmentId: "aten-9",
+        explanation: "Tarde",
+        supportingDocumentReceived: false,
+      }),
+    ).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "Conflicto público" },
+    });
+  });
+
+  test.each([
+    [{ status: "pending", version: "v1" }, { status: "pending" }],
+    [
+      { status: "available", link: "https://meet.google.com/sol-casa-pan", version: "v1" },
+      { status: "available", link: "https://meet.google.com/sol-casa-pan" },
+    ],
+    [{ status: "not_applicable", version: "v1" }, { status: "not_applicable" }],
+  ])("el acceso en línea traduce %o (TI2-163)", async (view, expected) => {
+    const fake = createFakeClient({ query: { [GET_ONLINE_ACCESS]: () => view } });
+
+    await expect(fake.adapter().getOnlineAccess("aten-9")).resolves.toEqual(expected);
+    expect(fake.calls[0]?.args).toEqual({ appointmentId: "aten-9", version: "v1" });
+  });
+
+  test("el acceso en línea de quien no participa responde denegación (TI2-163)", async () => {
+    const fake = createFakeClient({
+      query: { [GET_ONLINE_ACCESS]: publicError("unauthorized", "No autorizado") },
+    });
+
+    await expect(fake.adapter().getOnlineAccess("ajena")).resolves.toEqual({ status: "denied" });
+  });
+});
+
+describe("vista del Estudiante con justificación (TI2-163)", () => {
+  test("el detalle compartido trae el acompañamiento y la revisión, sin motivo profesional", async () => {
+    const shared = {
+      ...fullProjection(),
+      status: "no_show",
+      justificationExplanation: "Se suspendió el transporte.",
+      justificationSubmittedAt: Date.UTC(2026, 4, 13, 12, 0),
+      justificationReview: "rejected",
+      justificationReviewExplanation: "Falta el respaldo.",
+      supportingDocumentReceived: false,
+      view: "shared",
+    };
+    const fake = createFakeClient({ query: { [GET_APPOINTMENT]: () => shared } });
+
+    const result = await fake.adapter().getAppointment("aten-1");
+
+    expect(result).toEqual({
+      status: "ok",
+      appointment: {
+        id: "aten-1",
+        accompanimentId: "acompanamiento-1",
+        professionalId: "pro-1",
+        needsCoordination: false,
+        status: "no_show",
+        modality: "inPerson",
+        spaceId: "esp-1",
+        startAt: shared.startAt,
+        endAt: shared.endAt,
+        justificationExplanation: "Se suspendió el transporte.",
+        justificationSubmittedAt: shared.justificationSubmittedAt,
+        justificationReview: "rejected",
+        justificationReviewExplanation: "Falta el respaldo.",
+        supportingDocumentReceived: false,
+      },
     });
   });
 });
@@ -1068,5 +1294,130 @@ describe("escritura real del catálogo (TI2-169)", () => {
     await expect(
       fakeActive.adapter().setSpaceActive({ spaceId: "esp-1", isActive: false }),
     ).resolves.toEqual({ status: "denied" });
+  });
+});
+
+describe("revisión de la justificación y enlace en línea del Profesional (TI2-164)", () => {
+  const publicError = (code: string, message: string) => () => {
+    throw new ConvexError({ code, message });
+  };
+
+  test("la agenda trae el responsable y si la atención requiere coordinación", async () => {
+    const fake = createFakeClient({
+      query: { [GET_APPOINTMENT]: () => fullProjection({ needsCoordination: true }) },
+    });
+
+    const result = await fake.adapter().getAppointment("aten-1");
+
+    expect(result).toMatchObject({
+      status: "ok",
+      appointment: { professionalId: "pro-1", needsCoordination: true },
+    });
+  });
+
+  test("rechazar envía la explicación y aceptar no la envía", async () => {
+    const fake = createFakeClient({
+      mutation: { [REVIEW_JUSTIFICATION]: () => ({ appointmentId: "aten-1" }) },
+    });
+    const adapter = fake.adapter();
+
+    await expect(
+      adapter.reviewAppointmentJustification({
+        appointmentId: "aten-1",
+        review: "rejected",
+        explanation: "Falta el respaldo.",
+      }),
+    ).resolves.toEqual({ status: "reviewed" });
+    await adapter.reviewAppointmentJustification({ appointmentId: "aten-1", review: "accepted" });
+
+    expect(fake.calls.map((call) => call.args)).toEqual([
+      {
+        appointmentId: "aten-1",
+        review: "rejected",
+        explanation: "Falta el respaldo.",
+        version: "v1",
+      },
+      { appointmentId: "aten-1", review: "accepted", version: "v1" },
+    ]);
+  });
+
+  test.each([
+    ["denegación", publicError("unauthorized", "No autorizado"), { status: "denied" }],
+    [
+      "conflicto público",
+      publicError("conflict", "La justificación ya fue revisada."),
+      {
+        status: "error",
+        error: { code: "conflict", message: "La justificación ya fue revisada." },
+      },
+    ],
+    [
+      "fallo técnico",
+      () => {
+        throw new Error("detalle interno");
+      },
+      {
+        status: "error",
+        error: {
+          code: "conflict",
+          message: "No pudimos registrar la revisión. Inténtalo de nuevo.",
+        },
+      },
+    ],
+  ])("la revisión traduce %s", async (_name, handler, expected) => {
+    const fake = createFakeClient({ mutation: { [REVIEW_JUSTIFICATION]: handler } });
+
+    await expect(
+      fake
+        .adapter()
+        .reviewAppointmentJustification({ appointmentId: "aten-1", review: "accepted" }),
+    ).resolves.toEqual(expected);
+  });
+
+  test("guarda el enlace de Meet con la versión del contrato", async () => {
+    const fake = createFakeClient({
+      mutation: { [SET_ONLINE_ACCESS_LINK]: () => ({ appointmentId: "aten-1" }) },
+    });
+
+    await expect(
+      fake.adapter().setOnlineAccessLink({
+        appointmentId: "aten-1",
+        link: "https://meet.google.com/abc-defg-hij",
+      }),
+    ).resolves.toEqual({ status: "saved" });
+    expect(fake.calls[0]).toEqual({
+      name: SET_ONLINE_ACCESS_LINK,
+      kind: "mutation",
+      args: {
+        appointmentId: "aten-1",
+        link: "https://meet.google.com/abc-defg-hij",
+        version: "v1",
+      },
+    });
+  });
+
+  test("un enlace inválido conserva el mensaje público y un fallo técnico usa uno propio", async () => {
+    const invalid = createFakeClient({
+      mutation: {
+        [SET_ONLINE_ACCESS_LINK]: publicError("conflict", "El enlace debe ser de Google Meet."),
+      },
+    });
+    const broken = createFakeClient({
+      mutation: {
+        [SET_ONLINE_ACCESS_LINK]: () => {
+          throw new Error("detalle interno");
+        },
+      },
+    });
+    const input = { appointmentId: "aten-1", link: "https://otro.example/sala" };
+
+    await expect(invalid.adapter().setOnlineAccessLink(input)).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "El enlace debe ser de Google Meet." },
+    });
+    await expect(broken.adapter().setOnlineAccessLink(input)).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "No pudimos guardar el enlace. Inténtalo de nuevo." },
+    });
   });
 });
