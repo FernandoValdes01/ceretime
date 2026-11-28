@@ -31,6 +31,7 @@ export function CancelAppointmentForm({
   cancellation,
   triggerLabel,
   headingLevel,
+  framed = true,
   onCancelled,
 }: {
   appointmentId: string;
@@ -38,6 +39,11 @@ export function CancelAppointmentForm({
   triggerLabel: string;
   /** Nivel de los títulos del formulario, según la sección que lo contiene. */
   headingLevel: "h2" | "h3";
+  /**
+   * Falso cuando el formulario se abre dentro de una tarjeta: se separa con una
+   * línea en vez de anidar otra caja.
+   */
+  framed?: boolean;
   onCancelled: () => void;
 }) {
   const Heading = headingLevel;
@@ -133,7 +139,11 @@ export function CancelAppointmentForm({
       aria-labelledby={titleId}
       onSubmit={handleSubmit}
       noValidate
-      className="flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-5 text-left"
+      className={
+        framed
+          ? "flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-5 text-left"
+          : "flex w-full flex-col gap-4 border-t border-border-low pt-4 text-left"
+      }
     >
       <Heading id={titleId} ref={titleRef} tabIndex={-1} className="m-0! text-lg! font-semibold!">
         ¿Cancelar esta atención?

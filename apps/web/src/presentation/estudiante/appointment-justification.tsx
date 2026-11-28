@@ -3,7 +3,12 @@ import { formatCivilDateWithYear } from "../shared/date-format.ts";
 import { formatAppointmentInstant } from "./agenda-labels.ts";
 import type { JustificationSituation } from "./student-appointment-changes.ts";
 import { getAgendaPort } from "./schedule-search-data.ts";
-import { PRIMARY_BUTTON_CLASS, SECTION_TITLE_CLASS, fieldClass } from "./student-page-classes.ts";
+import {
+  CARD_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECTION_TITLE_CLASS,
+  fieldClass,
+} from "./student-page-classes.ts";
 
 /**
  * Justificación de una inasistencia propia (TI2-119, TI2-147, TI2-163).
@@ -38,7 +43,7 @@ export function AppointmentJustification({
   onSubmitted: () => void;
 }) {
   return (
-    <section aria-labelledby="justification-title" className="mt-6 flex flex-col gap-3 text-left">
+    <section aria-labelledby="justification-title" className={CARD_CLASS}>
       <h2 id="justification-title" className={SECTION_TITLE_CLASS}>
         Justificación de la inasistencia
       </h2>

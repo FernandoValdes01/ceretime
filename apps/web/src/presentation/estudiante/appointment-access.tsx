@@ -4,7 +4,7 @@ import type { AgendaAppointment } from "../../application/agenda/agenda-port.ts"
 import { ErrorState, LoadingState } from "../shared/view-states.tsx";
 import { SpaceAccessDetails } from "./space-access-details.tsx";
 import { useOnlineAccess } from "./student-appointments-page-data.ts";
-import { PRIMARY_LINK_CLASS, SECTION_TITLE_CLASS } from "./student-page-classes.ts";
+import { CARD_CLASS, PRIMARY_LINK_CLASS, SECTION_TITLE_CLASS } from "./student-page-classes.ts";
 
 /**
  * Cómo llegar a la atención (TI2-163).
@@ -40,7 +40,7 @@ export function AppointmentAccess({
     return null;
   }
   return (
-    <section aria-labelledby="appointment-access-title" className="mt-6 flex flex-col gap-3">
+    <section aria-labelledby="appointment-access-title" className={CARD_CLASS}>
       <h2 id="appointment-access-title" className={SECTION_TITLE_CLASS}>
         Cómo llegar
       </h2>
@@ -54,7 +54,7 @@ function OnlineAccess({ appointmentId }: { appointmentId: string }) {
   const access = useOnlineAccess(appointmentId, attempt);
 
   return (
-    <section aria-labelledby="appointment-online-title" className="mt-6 flex flex-col gap-3">
+    <section aria-labelledby="appointment-online-title" className={CARD_CLASS}>
       <h2 id="appointment-online-title" className={SECTION_TITLE_CLASS}>
         Acceso en línea
       </h2>

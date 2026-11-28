@@ -28,7 +28,7 @@ import {
   studentAppointmentChanges,
   type StudentAppointmentChanges,
 } from "./student-appointment-changes.ts";
-import { PRIMARY_LINK_CLASS, SECTION_TITLE_CLASS } from "./student-page-classes.ts";
+import { CARD_CLASS, PRIMARY_LINK_CLASS, SECTION_TITLE_CLASS } from "./student-page-classes.ts";
 import { useNow } from "../shared/use-now.ts";
 
 /**
@@ -54,6 +54,10 @@ const ATENCION_ITEM =
   "rounded-lg border border-border-low bg-surface-container-lowest transition-colors hover:border-outline";
 
 const ATENCION_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-4 text-left text-base text-on-surface no-underline ${ATENCIONES_FOCUS_VISIBLE}`;
+
+/** Resumen del detalle: la misma tarjeta de nivel 1, en dos columnas desde tablet. */
+const SUMMARY_CARD_CLASS =
+  "m-0 grid gap-x-6 gap-y-4 rounded-lg border border-border-low bg-surface-container-lowest p-5 sm:grid-cols-2";
 
 /**
  * Período que cubre la lista, en días civiles. La lectura real pide una
@@ -351,25 +355,35 @@ function AppointmentDetailBody({
   return (
     // DESIGN.md: texto alineado a la izquierda; el bloque de compatibilidad de
     // `index.css` centra `#root` y las instrucciones de llegada son párrafos largos.
-    <div className="text-left">
+    <div className="flex flex-col gap-4 text-left">
       {notice === null ? null : (
         <p
           ref={noticeRef}
           tabIndex={-1}
-          className="rounded-lg border-t-4 border-primary bg-surface-container-low p-4"
+          className="m-0 rounded-lg border-t-4 border-primary bg-surface-container-low p-4"
         >
           {notice}
         </p>
       )}
-      <dl className="m-0 divide-y divide-(--ct-line)">
-        <DetailRow label="Estado">{appointmentStatusLabel(shown.status)}</DetailRow>
-        <DetailRow label="Fecha y hora">
-          {formatAppointmentDateTime(shown.startAt, shown.endAt)}
+      <dl className={SUMMARY_CARD_CLASS}>
+        <DetailRow label="Fecha y hora" wide>
+          <span className="text-lg font-semibold">
+            {formatAppointmentDateTime(shown.startAt, shown.endAt)}
+          </span>
+        </DetailRow>
+        <DetailRow label="Estado">
+          <span className="inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold">
+            {appointmentStatusLabel(shown.status)}
+          </span>
         </DetailRow>
         <DetailRow label="Modalidad">{modalityLabel(shown.modality)}</DetailRow>
-        {spaceLabel === undefined ? null : <DetailRow label="Espacio">{spaceLabel}</DetailRow>}
+        {spaceLabel === undefined ? null : (
+          <DetailRow label="Espacio" wide>
+            {spaceLabel}
+          </DetailRow>
+        )}
         {shown.originalStartAt === undefined ? null : (
-          <DetailRow label="Fecha original conservada">
+          <DetailRow label="Fecha original conservada" wide>
             {formatAppointmentInstant(shown.originalStartAt)}
           </DetailRow>
         )}
@@ -418,12 +432,13 @@ function AppointmentChangeActions({
     return null;
   }
   return (
-    <section aria-labelledby="appointment-changes-title" className="mt-6 flex flex-col gap-3">
+    <section aria-labelledby="appointment-changes-title" className={CARD_CLASS}>
       <h2 id="appointment-changes-title" className={SECTION_TITLE_CLASS}>
         Cambiar o cancelar
       </h2>
       <p className="m-0">Puedes hacerlo hasta antes del inicio de la atención.</p>
-      <div className="flex flex-col gap-3">
+      {/* Las dos acciones en la misma fila; el formulario de cancelación se abre debajo. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {canReschedule ? (
           <Link
             to="/estudiante/horarios"
@@ -442,6 +457,7 @@ function AppointmentChangeActions({
             cancellation={changes.cancellation}
             triggerLabel="Cancelar la atención"
             headingLevel="h3"
+            framed={false}
             onCancelled={onCancelled}
           />
         )}
@@ -451,13 +467,21 @@ function AppointmentChangeActions({
 }
 
 /**
- * Dato del detalle con su etiqueta en negrita arriba y una línea suave entre
- * renglones, como el detalle de la agenda.
+ * Dato del resumen con su etiqueta arriba. En escritorio los datos breves
+ * comparten fila y los largos (`wide`) ocupan el ancho completo.
  */
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+function DetailRow({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="py-3">
-      <dt className="text-sm font-semibold text-on-surface">{label}</dt>
+    <div className={`flex flex-col gap-1 ${wide ? "sm:col-span-2" : ""}`}>
+      <dt className="text-sm font-semibold text-on-surface-variant">{label}</dt>
       <dd className="m-0 text-base text-on-surface">{children}</dd>
     </div>
   );
