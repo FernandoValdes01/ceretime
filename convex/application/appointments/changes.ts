@@ -283,25 +283,21 @@ export async function cancelAuthorizedAppointment(
     readonly reason?: string;
   },
 ): Promise<AuthorizedCancellationOutcome> {
-  const attempt = (reason: string | undefined) =>
-    transitionAppointment({
-      from: stored.status,
-      to: cancellation.target,
-      actorId: cancellation.actorId,
-      occurredAt: cancellation.occurredAt,
-      ...(reason === undefined ? {} : { reason }),
-      currentStartAt: stored.startAt,
-      ...(stored.originalStartAt === undefined
-        ? {}
-        : { currentOriginalStartAt: stored.originalStartAt }),
-    });
-  const outcome = attempt(cancellation.reason);
+  const outcome = transitionAppointment({
+    from: stored.status,
+    to: cancellation.target,
+    actorId: cancellation.actorId,
+    occurredAt: cancellation.occurredAt,
+    ...(cancellation.reason === undefined ? {} : { reason: cancellation.reason }),
+    currentStartAt: stored.startAt,
+    ...(stored.originalStartAt === undefined
+      ? {}
+      : { currentOriginalStartAt: stored.originalStartAt }),
+  });
+  // La política revisa el motivo al final, así `reason_required` es solo la
+  // falta del motivo (TI4-84).
   if (outcome.status === "rejected") {
-    // La política revisa el motivo antes que el inicio de la atención: solo
-    // es «falta el motivo» si con un motivo la cancelación procedería.
-    const onlyReasonMissing =
-      outcome.cause === "reason_required" && attempt("motivo").status === "applied";
-    return onlyReasonMissing ? "reason_required" : "rejected";
+    return outcome.cause === "reason_required" ? "reason_required" : "rejected";
   }
 
   await deps.persister.persistAppointmentTransition(stored.id, {

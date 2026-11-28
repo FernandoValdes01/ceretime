@@ -322,11 +322,6 @@ export function transitionAppointment(
     return { status: "rejected", cause: "current_start_invalid" };
   }
 
-  const reason = attempt.reason?.trim();
-  if (transition.requiresReason && !reason) {
-    return { status: "rejected", cause: "reason_required" };
-  }
-
   if (PAST_EVENT_TARGETS.has(transition.to) && attempt.occurredAt < attempt.currentStartAt) {
     return { status: "rejected", cause: "occurred_before_start" };
   }
@@ -339,6 +334,14 @@ export function transitionAppointment(
 
   if (transition.requiresReschedule && attempt.occurredAt >= attempt.currentStartAt) {
     return { status: "rejected", cause: "reschedule_after_start" };
+  }
+
+  // El motivo se revisa después de que el estado y el momento admiten el
+  // cambio (TI4-84): `reason_required` significa solo que falta el motivo, y
+  // una atención que ya no admite el cambio responde su propia causa.
+  const reason = attempt.reason?.trim();
+  if (transition.requiresReason && !reason) {
+    return { status: "rejected", cause: "reason_required" };
   }
 
   const change: AppointmentStateChange = {
