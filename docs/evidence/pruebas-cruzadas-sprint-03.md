@@ -244,6 +244,24 @@ Evidencia automatizada de apoyo, que no sustituye el recorrido con tecnología d
 
 Barreras encontradas: ninguna, porque no hubo exploración manual. Esto no es una constancia de ausencia de barreras. Cuando se ejecute, registrar cada hallazgo con severidad y dueño según el registro de arriba.
 
+### Resultados de TI4-89: persistencia y permisos
+
+Corte: 28/11/2026, sobre `main` más las PR apiladas de TI4-86, TI4-81 y TI4-88. Responsable: Vicente Rivera (TI4).
+
+No se ejecutó ningún cruce entre Web y Mobile (solicitud creada en un cliente y revisada en el otro, ni usuarios distintos en dispositivos reales), ni se usaron identidades de prueba que permitan iniciar sesión. Por eso ningún caso de esta matriz queda aprobado: aprobar exige observar ambos clientes, y un test automatizado aislado no acredita ese recorrido. Este registro **no cierra el alcance completo de TI4-89**.
+
+| Caso                                    | Estado      | Lo que se observó                                                                                                     | Bloqueo o seguimiento                                                                      |
+| --------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ES-01 a ES-06, PR-01 a PR-04 (cruces)   | No evaluado | Sin ejecución entre clientes.                                                                                          | Requiere identidades E1, P1 y P2 con ingreso real y una build Android. TI4 y TI2.          |
+| AD-01 a AD-03 (cruces)                  | No evaluado | La pantalla de administración está conectada al backend real en la PR de TI4-86, pero no se probó contra Web.          | Mismo requisito, con A0 y P3. TI4.                                                         |
+| ES-07, PR-05, AD-04, AD-05 (permisos)   | No evaluado | Sin llamadas autenticadas a la API pública ni recorrido en pantalla; solo existe la evidencia automatizada de abajo.   | Ejecutar con sesiones reales de cada rol y registrar la respuesta de la API. TI2 y TI4.    |
+| PE-01 a PE-04 (practicante revocado)    | Bloqueado   | La consulta del Practicante depende de TI4-72, fuera del sprint.                                                       | Resolver TI4-72. No se certifica un módulo ausente.                                        |
+| HO-01 (horarios)                        | No evaluado | La vista usa el adaptador de demostración hasta conectar la disponibilidad real.                                       | Repetir con la build que la conecte. TI4.                                                  |
+
+Evidencia automatizada de apoyo, que no aprueba ningún caso de la matriz: el 28/11/2026 pasaron las 145 pruebas de Vitest de `convex/tests/accounts_admin.test.ts`, `accountEnablements.test.ts`, `authorization.test.ts`, `authorizationIntern.test.ts`, `internAccess.test.ts`, `role_permissions.test.ts` y `requests.test.ts`, que ejercen permisos de cuentas, practicantes y solicitudes en el backend. En Mobile, la suite de Jest del commit de cierre de TI4-81 (460 pruebas) cubre el rechazo del servidor sin éxito ficticio en administración y solicitudes. Ninguna de las dos sustituye la observación de los dos clientes.
+
+Hallazgos: ninguno registrado, porque no hubo ejecución manual. Esto no es una constancia de ausencia de fallos. Al ejecutar, registrar cada hallazgo con severidad y dueño según el registro de arriba.
+
 ### Resultados
 
 Sin ejecuciones registradas. Quedan pendientes las identidades que permitan iniciar sesión, la asociación de casos de la línea base S1 y la comprobación de las entregas habilitantes en el entorno de S4. El cierre documental de TI4-90 no aprueba las funciones ni resuelve el bloqueo de TI4-72.
