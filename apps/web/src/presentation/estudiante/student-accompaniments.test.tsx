@@ -263,6 +263,14 @@ describe("detalle del acompañamiento propio (TI2-90)", () => {
     expect(screen.getByRole("link", { name: "Volver al inicio" })).toBeDefined();
   });
 
+  test("TI4-70: la denegación con código de #219 también es permanente y sin reintento", async () => {
+    detailThrows = new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    renderAt("/estudiante/acompanamientos/acc-ajeno");
+
+    expect(await screen.findByText("No tienes acceso a este acompañamiento.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
   test("el acompañamiento cerrado conserva su vista en solo lectura", async () => {
     mockedDetail = detallePropio({ _id: "acc-1", status: "closed" });
     renderAt("/estudiante/acompanamientos/acc-1");
