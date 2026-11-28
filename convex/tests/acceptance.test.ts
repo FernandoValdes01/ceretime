@@ -3731,9 +3731,9 @@ const TI179_INTERNAL_NOTE = "Nota interna ficticia del proceso completo";
 const TI179_NEED = "Sala con acceso sin escaleras.";
 
 /**
- * Código del rechazo público. Las consultas de acompañamientos todavía niegan
- * con el mensaje genérico de Sprint 1 en vez del contrato `{ code, message }`,
- * así que ese mensaje cuenta como `unauthorized`.
+ * Código del rechazo público. Desde TI4-84 también las consultas de
+ * acompañamientos responden el contrato `{ code, message }`, así que un
+ * rechazo con otra forma no cuenta como código.
  */
 async function ti179ErrorCode(promise: Promise<unknown>): Promise<unknown> {
   return await promise.then(
@@ -3742,7 +3742,6 @@ async function ti179ErrorCode(promise: Promise<unknown>): Promise<unknown> {
     },
     (error: unknown) => {
       if (error instanceof ConvexError && typeof error.data === "object") return error.data.code;
-      if (error instanceof Error && /No autorizado/.test(error.message)) return "unauthorized";
       return error;
     },
   );
