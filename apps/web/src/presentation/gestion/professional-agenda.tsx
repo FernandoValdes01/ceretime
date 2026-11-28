@@ -152,9 +152,16 @@ function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void
   const toCoordinate = result.appointments.filter(
     (appointment) => appointment.needsCoordination === true,
   ).length;
-  const withoutLink = result.appointments.filter(
-    (appointment) => pendingLinks.has(appointment.id) && needsOnlineLinkCheck(appointment, now),
-  ).length;
+  // El resumen y las filas usan la misma condición: un identificador que quedó
+  // en la lectura anterior no debe marcar una atención que ya no la necesita.
+  const pendingLinkIds = new Set(
+    result.appointments
+      .filter(
+        (appointment) => pendingLinks.has(appointment.id) && needsOnlineLinkCheck(appointment, now),
+      )
+      .map((appointment) => appointment.id),
+  );
+  const withoutLink = pendingLinkIds.size;
 
   return (
     <>
@@ -170,7 +177,7 @@ function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void
               <AppointmentRowContent
                 appointment={appointment}
                 spaceLabel={spaceLabelOf(appointment, spaceLabels)}
-                linkPending={pendingLinks.has(appointment.id)}
+                linkPending={pendingLinkIds.has(appointment.id)}
               />
             </Link>
           </li>

@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Id } from "../../../../../convex/_generated/dataModel";
-import type { AccompanimentStatus } from "../../../../../convex/domain/index.ts";
+import {
+  MAX_APPOINTMENT_PROFESSIONALS,
+  normalizeAppointmentProfessionals,
+  type AccompanimentStatus,
+} from "../../../../../convex/domain/index.ts";
 import { PRIMARY_BUTTON_CLASS } from "../estudiante/student-page-classes.ts";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { DeniedState, LoadingState } from "../shared/view-states.tsx";
@@ -28,6 +32,13 @@ import { selectedSlotOf, slotCommandFailureMessage } from "./professional-slots.
 
 const SLOT_REQUIRED_MESSAGE = "Elige el horario de la atención.";
 const BOOK_FALLBACK = "No pudimos coordinar la atención. Inténtalo de nuevo.";
+/**
+ * El responsable ocupa uno de los lugares de `MAX_APPOINTMENT_PROFESSIONALS`;
+ * los demás quedan para los adicionales. La selección se detiene en ese tope
+ * para no enviar una reserva que el Backend rechazaría como conflicto.
+ */
+const MAX_ADDITIONAL_PROFESSIONALS = MAX_APPOINTMENT_PROFESSIONALS - 1;
+const TOO_MANY_PROFESSIONALS_MESSAGE = `Puedes sumar hasta ${MAX_ADDITIONAL_PROFESSIONALS} profesionales adicionales.`;
 
 export function CoordinationSection({
   accompanimentId,
@@ -103,6 +114,7 @@ function CoordinationForm({
   const confirmationRef = useRef<HTMLParagraphElement>(null);
   const ids = useId();
   const search = useProfessionalSlots({ accompanimentId, professionalIds: [callerId] }, attempt);
+  const additionalAtLimit = additional.size >= MAX_ADDITIONAL_PROFESSIONALS;
 
   useEffect(() => {
     if (confirmed !== null) {
@@ -136,6 +148,18 @@ function CoordinationForm({
       return;
     }
     setSlotError(null);
+    const professionals = normalizeAppointmentProfessionals({
+      professionalId: slot.professionalId,
+      additionalProfessionalIds: [...additional],
+    });
+    if (professionals.status === "rejected") {
+      setResultError(
+        professionals.cause === "too_many_professionals"
+          ? TOO_MANY_PROFESSIONALS_MESSAGE
+          : BOOK_FALLBACK,
+      );
+      return;
+    }
     setPending(true);
     try {
       const outcome = await getAgendaPort().reserveSlot({
@@ -143,7 +167,7 @@ function CoordinationForm({
         booking: {
           accompanimentId,
           slot,
-          additionalProfessionalIds: [...additional],
+          additionalProfessionalIds: professionals.additionalProfessionalIds,
         },
       });
       if (outcome.status === "confirmed") {
@@ -208,14 +232,17 @@ function CoordinationForm({
         ) : (
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className={GESTION_LABEL}>Profesionales adicionales (opcional)</legend>
-            <p className={GESTION_HINT}>Tú atiendes como responsable.</p>
+            <p className={GESTION_HINT}>
+              Tú atiendes como responsable. Puedes sumar hasta {MAX_ADDITIONAL_PROFESSIONALS}{" "}
+              profesionales adicionales.
+            </p>
             {others.map((professional) => (
               <label key={professional.userId} className="flex min-h-[44px] items-center gap-3">
                 <input
                   type="checkbox"
                   className="size-5"
                   checked={additional.has(professional.userId)}
-                  disabled={pending}
+                  disabled={pending || (additionalAtLimit && !additional.has(professional.userId))}
                   onChange={(event) => toggle(professional.userId, event.target.checked)}
                 />
                 <span>{professional.fullName}</span>

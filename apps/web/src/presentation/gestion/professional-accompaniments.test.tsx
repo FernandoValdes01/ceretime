@@ -717,6 +717,53 @@ describe("coordinar una atención con varios profesionales (TI2-164)", () => {
     ).toBe("/profesional/agenda/apt-nueva");
   });
 
+  test("no permite sumar más profesionales que el máximo de la atención", async () => {
+    setAgendaPortForTests(
+      puertoAgenda({
+        searchSlots: () => Promise.resolve({ status: "ok", slots: [CUPO] }),
+      }),
+    );
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
+    store.team = {
+      ...EQUIPO,
+      assigned: [
+        ...EQUIPO.assigned,
+        {
+          userId: "pro-3",
+          fullName: "Profesional Tres Ficticio",
+          isCaller: false,
+          removable: true,
+        },
+        {
+          userId: "pro-4",
+          fullName: "Profesional Cuatro Ficticio",
+          isCaller: false,
+          removable: true,
+        },
+      ],
+    };
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Coordinar una atención" });
+    expect(
+      within(section).getByText(/Puedes sumar hasta 2 profesionales adicionales/),
+    ).toBeDefined();
+    const dos = within(section).getByLabelText("Profesional Dos Ficticio") as HTMLInputElement;
+    const tres = within(section).getByLabelText("Profesional Tres Ficticio") as HTMLInputElement;
+    const cuatro = within(section).getByLabelText(
+      "Profesional Cuatro Ficticio",
+    ) as HTMLInputElement;
+
+    fireEvent.click(dos);
+    fireEvent.click(tres);
+    expect(dos.disabled).toBe(false);
+    expect(tres.disabled).toBe(false);
+    expect(cuatro.disabled).toBe(true);
+
+    fireEvent.click(dos);
+    expect(cuatro.disabled).toBe(false);
+  });
+
   test("si un adicional no tiene disponibilidad se explica y no se confirma", async () => {
     setAgendaPortForTests(
       puertoAgenda({

@@ -49,6 +49,18 @@ export function JustificationReviewSection({
   onReviewed: () => void;
 }) {
   const situation = justificationSituationOf(appointment, nowMs);
+  // La confirmación vive en la sección: al registrar la revisión el formulario
+  // se desmonta y el foco se perdería; este aviso lo recibe con `role="status"`.
+  const [reviewedId, setReviewedId] = useState<string | null>(null);
+  const confirmationRef = useRef<HTMLParagraphElement>(null);
+  const reviewed = reviewedId === appointment.id;
+
+  useEffect(() => {
+    if (reviewed) {
+      confirmationRef.current?.focus();
+    }
+  }, [reviewed]);
+
   if (situation.kind === "none") {
     return null;
   }
@@ -57,10 +69,19 @@ export function JustificationReviewSection({
       <div className="student-portal__section-head">
         <h2 id="justification-review-title">Justificación de la inasistencia</h2>
       </div>
+      {reviewed ? (
+        <p ref={confirmationRef} tabIndex={-1} role="status">
+          Revisión registrada. El estudiante verá tu decisión.
+        </p>
+      ) : null}
       <JustificationReviewBody
         appointment={appointment}
         situation={situation}
-        onReviewed={onReviewed}
+        reviewed={reviewed}
+        onReviewed={() => {
+          setReviewedId(appointment.id);
+          onReviewed();
+        }}
       />
     </section>
   );
@@ -69,10 +90,12 @@ export function JustificationReviewSection({
 function JustificationReviewBody({
   appointment,
   situation,
+  reviewed,
   onReviewed,
 }: {
   appointment: AgendaAppointment;
   situation: Exclude<JustificationSituation, { kind: "none" }>;
+  reviewed: boolean;
   onReviewed: () => void;
 }) {
   if (situation.kind === "closed") {
@@ -102,7 +125,9 @@ function JustificationReviewBody({
       <>
         {deadline}
         <p className="m-0">El plazo venció sin una entrega.</p>
-        <ReviewForm appointmentId={appointment.id} mode="close_expired" onReviewed={onReviewed} />
+        {reviewed ? null : (
+          <ReviewForm appointmentId={appointment.id} mode="close_expired" onReviewed={onReviewed} />
+        )}
       </>
     );
   }
@@ -134,7 +159,7 @@ function JustificationReviewBody({
           <ReviewRow label="Explicación del rechazo">{situation.reviewExplanation}</ReviewRow>
         ) : null}
       </dl>
-      {situation.review === "pending" ? (
+      {situation.review === "pending" && !reviewed ? (
         <ReviewForm appointmentId={appointment.id} mode="decide" onReviewed={onReviewed} />
       ) : null}
     </>

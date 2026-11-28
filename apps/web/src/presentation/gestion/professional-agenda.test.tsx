@@ -937,6 +937,12 @@ describe("revisión de la justificación (TI2-164)", () => {
     expect(review).toHaveBeenCalledWith({ appointmentId: ATENCION_BASE.id, review: "accepted" });
     expect(screen.getByText("Inasistencia justificada")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Registrar revisión" })).toBeNull();
+
+    const confirmation = await screen.findByRole("status");
+    expect(confirmation.textContent).toContain(
+      "Revisión registrada. El estudiante verá tu decisión.",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
   });
 
   test("un rechazo del Backend conserva lo escrito y lo anuncia", async () => {
@@ -1016,6 +1022,40 @@ describe("enlace de Google Meet (TI2-164)", () => {
     renderAt("/profesional/agenda");
 
     expect(await screen.findByText("Enlace de Meet pendiente")).toBeDefined();
+    expect(screen.getByText("1 atención en línea no tiene enlace de Google Meet.")).toBeDefined();
+  });
+
+  test("una atención que dejó de necesitar enlace no conserva la marca de la lectura anterior", async () => {
+    const port = puertoAgendaBase();
+    const OTRA_EN_LINEA = { ...EN_LINEA, id: "aten-ficticio-futura-2" } as const;
+    let emitir: ((result: Awaited<ReturnType<AgendaPort["listAppointments"]>>) => void) | undefined;
+    port.watchAppointments = (onChange) => {
+      emitir = onChange;
+      onChange({
+        status: "ok",
+        appointments: [{ ...EN_LINEA }, { ...OTRA_EN_LINEA }],
+      });
+      return () => {};
+    };
+    let hang = false;
+    port.getOnlineAccess = () =>
+      hang ? new Promise(() => {}) : Promise.resolve({ status: "pending" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda");
+
+    expect(await screen.findAllByText("Enlace de Meet pendiente")).toHaveLength(2);
+
+    // La segunda atención ya no necesita enlace, pero la lectura de acceso de la
+    // primera queda en curso: la marca vieja no debe sobrevivir en la fila.
+    hang = true;
+    act(() =>
+      emitir?.({
+        status: "ok",
+        appointments: [{ ...EN_LINEA }, { ...OTRA_EN_LINEA, status: "completed" }],
+      }),
+    );
+
+    expect(screen.getAllByText("Enlace de Meet pendiente")).toHaveLength(1);
     expect(screen.getByText("1 atención en línea no tiene enlace de Google Meet.")).toBeDefined();
   });
 
