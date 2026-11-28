@@ -60,6 +60,7 @@ export const API_ERROR_CODE_VALUES = [
   "privacy_request_fields_invalid",
   "appointment_fields_invalid",
   "account_fields_invalid",
+  "report_filters_invalid",
 ] as const;
 
 /** Código estable de un error público del contrato común. */
@@ -108,6 +109,9 @@ export const APPOINTMENT_FIELDS_INVALID_ERROR_CODE = "appointment_fields_invalid
 /** Campos de la revocación de una cuenta inválidos, como un motivo demasiado largo (TI4-84). */
 export const ACCOUNT_FIELDS_INVALID_ERROR_CODE = "account_fields_invalid" as const;
 
+/** Filtros o umbral de reporte agregado inválidos (TI2-175). */
+export const REPORT_FILTERS_INVALID_ERROR_CODE = "report_filters_invalid" as const;
+
 /** Conflicto con el estado actual, sin filtrar la existencia del recurso. */
 export const CONFLICT_ERROR_CODE = "conflict" as const;
 
@@ -148,6 +152,10 @@ export const APPOINTMENT_FIELDS_INVALID_ERROR_MESSAGE =
 /** Mensaje genérico para campos de la cuenta inválidos; el detalle va en el error. */
 export const ACCOUNT_FIELDS_INVALID_ERROR_MESSAGE = "Los datos de la cuenta no son válidos.";
 
+/** Mensaje genérico para filtros o umbral de reporte inválidos. */
+export const REPORT_FILTERS_INVALID_ERROR_MESSAGE =
+  "Los parámetros del reporte agregado no son válidos.";
+
 /** Mensaje comprensible para conflicto, sin detalles sensibles. */
 export const CONFLICT_ERROR_MESSAGE = "La solicitud entra en conflicto con el estado actual.";
 
@@ -174,6 +182,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   privacy_request_fields_invalid: PRIVACY_REQUEST_FIELDS_INVALID_ERROR_MESSAGE,
   appointment_fields_invalid: APPOINTMENT_FIELDS_INVALID_ERROR_MESSAGE,
   account_fields_invalid: ACCOUNT_FIELDS_INVALID_ERROR_MESSAGE,
+  report_filters_invalid: REPORT_FILTERS_INVALID_ERROR_MESSAGE,
 };
 
 /** Verdadero cuando el código pertenece al contrato público estable. */
