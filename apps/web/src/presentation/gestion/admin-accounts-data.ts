@@ -51,6 +51,22 @@ export function useRevokeStaffAccount() {
   return useMutation(api.presentation.accounts.revokeAccount);
 }
 
+/** Eventos del historial que se muestran de una vez, del más reciente al más antiguo. */
+export const ENABLEMENT_HISTORY_LIMIT = 20;
+
+/** Historial de habilitaciones y revocaciones de una cuenta (TI4-84). */
+export function useAccountEnablements(userId: Id<"users">) {
+  return useQuery(api.presentation.accounts.listAccountEnablements, {
+    userId,
+    paginationOpts: { numItems: ENABLEMENT_HISTORY_LIMIT, cursor: null },
+  });
+}
+
+/** Ciclo de habilitación tal como lo entrega el Backend, con el nombre de cada actor. */
+export type AccountEnablementEvent = NonNullable<
+  FunctionReturnType<typeof api.presentation.accounts.listAccountEnablements>
+>["page"][number];
+
 /** Página paginada de cuentas, derivada del contrato generado (sin duplicar formas). */
 export type StaffAccountsPage = NonNullable<
   FunctionReturnType<typeof api.presentation.accounts.listAccounts>

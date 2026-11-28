@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -34,6 +34,7 @@ let mockedBackendConfigured = true;
 let professionalPage: StaffAccountsPage | undefined;
 let adminPage: StaffAccountsPage | undefined;
 let listThrows: Error | null = null;
+let historialPage: unknown = undefined;
 
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
@@ -54,6 +55,7 @@ vi.mock("./admin-accounts-data.ts", async (importOriginal) => {
     },
     useEnableStaffAccount: () => enableMock,
     useRevokeStaffAccount: () => revokeMock,
+    useAccountEnablements: () => historialPage,
   };
 });
 
@@ -143,6 +145,7 @@ beforeEach(() => {
   professionalPage = undefined;
   adminPage = undefined;
   listThrows = null;
+  historialPage = undefined;
   enableMock.mockReset();
   revokeMock.mockReset();
   enableMock.mockResolvedValue({ userId: "user-1" });
@@ -236,6 +239,97 @@ describe("cuentas de personal (TI2-169)", () => {
 
     expect(await screen.findByText("Cuenta de Profesional Uno revocada.")).toBeDefined();
     expect(revokeMock).toHaveBeenCalledWith({ userId: "user-1" });
+  });
+
+  test("TI4-70: revocar envía el motivo recortado; uno demasiado largo se marca en su campo", async () => {
+    comoAdministrador();
+    professionalPage = pagina([cuenta({ _id: "user-1", institutionalStatus: "enabled" })]);
+    adminPage = pagina([]);
+    renderAt("/administrador/cuentas");
+
+    fireEvent.click(await openRowMenu("Profesional Uno", "Revocar cuenta"));
+    const motivo = await screen.findByLabelText("Motivo (opcional)");
+
+    fireEvent.change(motivo, { target: { value: "x".repeat(501) } });
+    fireEvent.click(screen.getByRole("button", { name: "Revocar cuenta" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "El motivo no puede superar 500 caracteres.",
+    );
+    expect(motivo.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(motivo);
+    expect(revokeMock).not.toHaveBeenCalled();
+
+    fireEvent.change(motivo, { target: { value: "  Término de contrato ficticio.  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Revocar cuenta" }));
+
+    expect(await screen.findByText("Cuenta de Profesional Uno revocada.")).toBeDefined();
+    expect(revokeMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      reason: "Término de contrato ficticio.",
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  test("TI4-70: el rechazo del motivo por el Backend queda junto al campo, con el diálogo abierto", async () => {
+    comoAdministrador();
+    professionalPage = pagina([cuenta({ _id: "user-1", institutionalStatus: "enabled" })]);
+    adminPage = pagina([]);
+    revokeMock.mockRejectedValueOnce(
+      new ConvexError({
+        code: "account_fields_invalid",
+        message: "El motivo de revocación es demasiado largo.",
+      }),
+    );
+    renderAt("/administrador/cuentas");
+
+    fireEvent.click(await openRowMenu("Profesional Uno", "Revocar cuenta"));
+    fireEvent.change(await screen.findByLabelText("Motivo (opcional)"), {
+      target: { value: "Motivo ficticio" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Revocar cuenta" }));
+
+    const dialogo = await screen.findByRole("dialog", { name: "Revocar cuenta" });
+    expect((await within(dialogo).findByRole("alert")).textContent).toBe(
+      "El motivo de revocación es demasiado largo.",
+    );
+    expect(screen.queryByText(/revocada\./)).toBeNull();
+  });
+
+  test("TI4-70: el historial muestra cada ciclo con actor, fecha y motivo", async () => {
+    comoAdministrador();
+    professionalPage = pagina([cuenta({ _id: "user-1", institutionalStatus: "enabled" })]);
+    adminPage = pagina([]);
+    historialPage = {
+      page: [
+        {
+          _id: "hab-2",
+          role: "professional",
+          enabledAt: Date.UTC(2026, 10, 20, 13, 0),
+          enabledByName: "Administración Ficticia",
+        },
+        {
+          _id: "hab-1",
+          role: "professional",
+          enabledAt: Date.UTC(2026, 9, 1, 13, 0),
+          enabledByName: "Administración Ficticia",
+          revokedAt: Date.UTC(2026, 10, 2, 13, 0),
+          revokedByName: "Administración Ficticia",
+          revocationReason: "Pausa de contrato ficticia.",
+        },
+      ],
+      isDone: true,
+      continueCursor: "",
+    };
+    renderAt("/administrador/cuentas");
+
+    fireEvent.click(await openRowMenu("Profesional Uno", "Ver historial"));
+    const dialogo = await screen.findByRole("dialog", { name: "Historial de Profesional Uno" });
+    const ciclos = within(dialogo).getAllByRole("listitem");
+    expect(ciclos).toHaveLength(2);
+    expect(ciclos[0].textContent).toContain("Sigue vigente.");
+    expect(ciclos[1].textContent).toContain("Revocada el");
+    expect(ciclos[1].textContent).toContain("por Administración Ficticia");
+    expect(ciclos[1].textContent).toContain("Motivo: Pausa de contrato ficticia.");
   });
 
   test("cancelar la revocación cierra el diálogo sin escribir", async () => {
