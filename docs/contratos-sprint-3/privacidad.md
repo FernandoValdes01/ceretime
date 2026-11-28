@@ -134,6 +134,35 @@ function mensajeDeError(error: unknown): string {
 }
 ```
 
+## Exportación de datos personales (TI2-173)
+
+Superficie pública versionada para que el titular descargue sus datos personales en formato estructurado (JSON), protegida por titularidad y por el guardia de bloqueo temporal. Opera con datos ficticios y no se presenta como política aprobada por la UCT.
+
+### Operaciones públicas
+
+| Operación | Argumentos | Devuelve | Quién | Denegación |
+| --- | --- | --- | --- | --- |
+| `presentation.privacy.exportPersonalData` (mutation) | `version?` | `{ exportId, exportedAt, format, fileName, content }` | Titular con cuenta vigente | `unauthorized` sin sesión, perfil o vigencia; `conflict` si un bloqueo vigente suspende el tratamiento |
+| `presentation.privacy.downloadPersonalData` (mutation) | `exportId`, `version?` | `{ exportId, exportedAt, format, fileName, content }` | El titular que generó la exportación | `unauthorized` si no es el titular o la exportación no existe; `conflict` si un bloqueo vigente suspende el tratamiento |
+
+### Claves del JSON
+
+El campo `content` es un JSON con las claves exactas:
+
+- `profile`: `{ fullName, email, role, institutionalStatus, accountStatus }`.
+- `privacyRequests`: arreglo de `{ id, kind, status, receivedAt, dueAt, effect? }`, donde `effect` solo aparece cuando hay respuesta (`"authorized"` o `"preserved"`).
+- `exportedAt`: instante epoch de la generación.
+
+El JSON no incluye notas internas ni datos de terceros. Todas las solicitudes del titular se leen sin tope silencioso.
+
+### Errores
+
+Los mismos códigos del contrato común (`unauthorized`, `conflict`). `exportId` es obligatorio para la descarga; su ausencia la rechaza el validador de Convex antes de llegar al caso de uso.
+
+### Transmisión directa
+
+Se evaluó la transmisión directa del archivo al titular. En este prototipo la descarga se entrega como contenido estructurado en la respuesta de la mutación, que el cliente guarda como archivo; no se genera un enlace firmado ni un archivo en almacenamiento externo, porque Convex no ofrece URLs firmadas estables para contenido generado en la misma transacción sin una tabla paralela. La protección se garantiza por titularidad y por el guardia de bloqueo, y cada operación queda registrada en `personalDataExports`.
+
 ## Fuera de este contrato
 
 - Bloqueo temporal y oposición: siguiente tarea del módulo.

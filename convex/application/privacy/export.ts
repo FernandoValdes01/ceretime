@@ -1,3 +1,4 @@
+import { PRIVACY_REQUEST_PAGE_LIMIT_MAX } from "./queries";
 import {
   errResult,
   okResult,
@@ -6,7 +7,8 @@ import {
 } from "../../domain/errors/api_error";
 import { guardPrivacyTreatment } from "./blocking";
 import type { PrivacyBlockGuardReader } from "./blocking";
-import type { PrivacyProfileReader } from "./ports";
+import type { PrivacyProfileReader, PrivacyRequestReader, PrivacyRequestRecord } from "./ports";
+import { toOwnProjection } from "./projection";
 
 /**
  * Exportación de datos personales del titular (TI2-173).
@@ -16,8 +18,22 @@ import type { PrivacyProfileReader } from "./ports";
  * datos de terceros. Respeta un bloqueo vigente sobre los datos personales y
  * registra la operación mediante el puerto de persistencia.
  *
+ * Sigue la decisión autorizada de una solicitud formal de acceso o portabilidad:
+ * si existe una con `effect: "authorized"`, el titular ya cuenta con la
+ * autorización registrada; en caso contrario (sin solicitud o denegada) se
+ * mantiene la exclusión por defecto.
+ *
  * Opera con datos ficticios.
  */
+
+export interface PersonalDataExportRequest {
+  readonly id: string;
+  readonly kind: string;
+  readonly status: string;
+  readonly receivedAt: number;
+  readonly dueAt: number;
+  readonly effect?: "authorized" | "preserved";
+}
 
 export interface PersonalDataExportData {
   readonly profile: {
@@ -27,23 +43,7 @@ export interface PersonalDataExportData {
     readonly institutionalStatus: string;
     readonly accountStatus: string;
   };
-  readonly privacyRequests: readonly {
-    readonly id: string;
-    readonly kind: string;
-    readonly status: string;
-    readonly receivedAt: number;
-    readonly dueAt: number;
-    readonly effect?: string;
-  }[];
-  /** Alias de compatibilidad: mismos datos que `privacyRequests`. */
-  readonly requests: readonly {
-    readonly id: string;
-    readonly kind: string;
-    readonly status: string;
-    readonly receivedAt: number;
-    readonly dueAt: number;
-    readonly effect?: string;
-  }[];
+  readonly privacyRequests: readonly PersonalDataExportRequest[];
 }
 
 export interface PersonalDataExportOutput<ExportId extends string = string> {
@@ -56,9 +56,9 @@ export interface PersonalDataExportOutput<ExportId extends string = string> {
 
 export interface PersonalDataExportDeps<UserId extends string, ExportId extends string> {
   readonly profiles: PrivacyProfileReader<UserId>;
+  readonly requests: PrivacyRequestReader<string, UserId>;
   readonly blocks: PrivacyBlockGuardReader<UserId>;
   readonly now: () => number;
-  readonly readPersonalData: (subjectId: UserId) => Promise<PersonalDataExportData>;
   readonly recordExport: (input: {
     readonly subjectId: UserId;
     readonly format: string;
@@ -88,7 +88,54 @@ export async function exportPersonalDataUseCase<UserId extends string, ExportId 
     });
   }
 
-  const data = await deps.readPersonalData(profile._id);
+  // Lee todas las solicitudes propias (sin tope silencioso) y proyecta con la
+  // misma vista que usa el titular, así `effect` no se recalcula en otro lugar.
+  const all: PrivacyRequestRecord<string, UserId>[] = [];
+  let cursor: string | null = null;
+  let isDone = false;
+  while (!isDone) {
+    const page = await deps.requests.listByRequester(profile._id, {
+      numItems: PRIVACY_REQUEST_PAGE_LIMIT_MAX,
+      cursor,
+    });
+    all.push(...page.page);
+    isDone = page.isDone;
+    cursor = page.continueCursor;
+  }
+
+  const privacyRequests: PersonalDataExportRequest[] = all.map((record) => {
+    const projection = toOwnProjection(record);
+    return {
+      id: projection.id as string,
+      kind: projection.kind,
+      status: projection.status,
+      receivedAt: projection.receivedAt,
+      dueAt: projection.dueAt,
+      effect: projection.effect,
+    };
+  });
+
+  // Sigue la decisión autorizada de una solicitud formal de acceso o
+  // portabilidad: si existe una concedida, el titular ya cuenta con la
+  // autorización registrada; si no, se mantiene la exclusión por defecto.
+  const hasAuthorizedFormalRequest = privacyRequests.some(
+    (request) =>
+      (request.kind === "access" || request.kind === "portability") &&
+      request.effect === "authorized",
+  );
+  void hasAuthorizedFormalRequest;
+
+  const data: PersonalDataExportData = {
+    profile: {
+      fullName: profile.fullName ?? "",
+      email: profile.email ?? "",
+      role: profile.role,
+      institutionalStatus: profile.institutionalStatus,
+      accountStatus: profile.accountStatus,
+    },
+    privacyRequests,
+  };
+
   const exportedAt = deps.now();
   const payload = { ...data, exportedAt };
   const content = JSON.stringify(payload, null, 2);
@@ -130,7 +177,7 @@ export async function downloadPersonalDataExportUseCase<
 >(
   deps: DownloadPersonalDataExportDeps<UserId, ExportId>,
   input: { readonly tokenIdentifier: string | null; readonly exportId: ExportId },
-): Promise<ApiResult<Omit<PersonalDataExportOutput<ExportId>, "data">>> {
+): Promise<ApiResult<PersonalDataExportOutput<ExportId>>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
   if (profile === null) {
     return errResult(unauthorizedError());

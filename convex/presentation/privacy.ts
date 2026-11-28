@@ -17,6 +17,7 @@ import {
   listPrivacyRequests as listPrivacyRequestsUseCase,
 } from "../application/privacy/queries";
 import { mutation, query } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import {
   createPersonalDataExport,
   getPersonalDataExport,
@@ -347,47 +348,13 @@ const personalDataExportValidator = v.object({
   content: v.string(),
 });
 
-async function readPersonalDataForExport(ctx: any, subjectId: any) {
-  const user = await ctx.db.get(subjectId);
-  const rows = await ctx.db
-    .query("privacyRequests")
-    .withIndex("by_requesterId_and_receivedAt", (q: any) => q.eq("requesterId", subjectId))
-    .order("desc")
-    .take(200);
-  const privacyRequests = rows.map((row: any) => ({
-    id: String(row._id),
-    kind: row.kind,
-    status: row.status,
-    receivedAt: row.receivedAt,
-    dueAt: row.dueAt,
-    effect:
-      row.response === undefined
-        ? undefined
-        : row.response.outcome === "denied"
-          ? "preserved"
-          : "authorized",
-  }));
-  const profile = {
-    fullName: user?.fullName ?? "",
-    email: user?.email ?? "",
-    role: user?.role ?? "",
-    institutionalStatus: user?.institutionalStatus ?? "",
-    accountStatus: user?.accountStatus ?? "",
-  };
-  return {
-    profile,
-    privacyRequests,
-    requests: privacyRequests,
-  };
-}
-
-async function runPersonalDataExport(ctx: any) {
+async function runPersonalDataExport(ctx: MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
   const deps = {
     profiles: privacyProfileReader(ctx),
+    requests: privacyRequestReader(ctx),
     blocks: privacyBlockReader(ctx),
     now: Date.now,
-    readPersonalData: (subjectId: any) => readPersonalDataForExport(ctx, subjectId),
     recordExport: async (input: any) => {
       return await createPersonalDataExport(ctx, {
         subjectId: input.subjectId,
@@ -412,61 +379,21 @@ export const exportPersonalData = mutation({
   },
 });
 
-// Aliases
-export const exportPersonalDataDownload = mutation({
-  args: { version: v.optional(version) },
-  returns: personalDataExportValidator,
-  handler: async (ctx) => unwrapApiResult(await runPersonalDataExport(ctx)),
-});
-
-export const requestPersonalDataExport = mutation({
-  args: { version: v.optional(version) },
-  returns: personalDataExportValidator,
-  handler: async (ctx) => unwrapApiResult(await runPersonalDataExport(ctx)),
-});
-
-const downloadArgs = {
-  exportId: v.optional(v.id("personalDataExports")),
-  downloadId: v.optional(v.id("personalDataExports")),
-  id: v.optional(v.id("personalDataExports")),
-  token: v.optional(v.id("personalDataExports")),
-  version: v.optional(version),
-};
-
-async function runDownload(ctx: any, args: any) {
-  const identity = await ctx.auth.getUserIdentity();
-  const exportId = args.exportId ?? args.downloadId ?? args.id ?? args.token;
-  if (exportId === undefined) {
-    throw new Error("Falta el identificador de la descarga.");
-  }
-  const deps = {
-    profiles: privacyProfileReader(ctx),
-    blocks: privacyBlockReader(ctx),
-    now: Date.now,
-    getExport: (id: any) => getPersonalDataExport(ctx, id),
-  };
-  return await downloadPersonalDataExportUseCase(deps, {
-    tokenIdentifier: identity?.tokenIdentifier ?? null,
-    exportId,
-  });
-}
-
 export const downloadPersonalData = mutation({
-  args: downloadArgs,
+  args: { exportId: v.id("personalDataExports"), version: v.optional(version) },
   returns: personalDataExportValidator,
-  handler: async (ctx, args) => unwrapApiResult(await runDownload(ctx, args)),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const deps = {
+      profiles: privacyProfileReader(ctx),
+      blocks: privacyBlockReader(ctx),
+      now: Date.now,
+      getExport: (id: any) => getPersonalDataExport(ctx, id),
+    };
+    const result = await downloadPersonalDataExportUseCase(deps, {
+      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      exportId: args.exportId,
+    });
+    return unwrapApiResult(result);
+  },
 });
-
-export const downloadPersonalDataExport = mutation({
-  args: downloadArgs,
-  returns: personalDataExportValidator,
-  handler: async (ctx, args) => unwrapApiResult(await runDownload(ctx, args)),
-});
-
-export const getPersonalDataExportDownload = mutation({
-  args: downloadArgs,
-  returns: personalDataExportValidator,
-  handler: async (ctx, args) => unwrapApiResult(await runDownload(ctx, args)),
-});
-
-// (Sin aliases de query: la exportación registra la operación y por eso es mutation.)
