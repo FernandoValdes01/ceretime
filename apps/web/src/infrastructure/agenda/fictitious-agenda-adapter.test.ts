@@ -147,9 +147,45 @@ describe("editor ficticio de disponibilidad (TI2-103)", () => {
     if (bloque.status !== "saved" || excepción.status !== "saved") {
       throw new Error("Se esperaba guardado ficticio del editor");
     }
-    expect(bloque.block.version).toBe("v1");
-    expect(bloque.block.professionalId).toBe("pro-ficticio-1");
-    expect(excepción.exception.version).toBe("v1");
+    const lista = await adapter.listAvailability();
+    if (lista.status !== "ok") {
+      throw new Error("Se esperaba la disponibilidad ficticia");
+    }
+    const guardado = lista.blocks.find((block) => block.id === bloque.blockId);
+    expect(guardado?.professionalId).toBe("pro-ficticio-1");
+    expect(guardado?.version).toBe("v1");
+    expect(lista.exceptions.some((item) => item.id === excepción.exceptionId)).toBe(true);
+  });
+
+  test("TI4-70: editar, desactivar y retirar cambian la disponibilidad leída después", async () => {
+    const adapter = createFictitiousAgendaAdapter();
+
+    expect(
+      await adapter.updateBlock({
+        blockId: "bloque-ficticio-2",
+        weekday: 4,
+        startMinute: 600,
+        endMinute: 720,
+        slotMinutes: 60,
+        modality: "online",
+      }),
+    ).toEqual({ status: "saved" });
+    expect(await adapter.setBlockActive({ blockId: "bloque-ficticio-1", isActive: false })).toEqual(
+      { status: "saved" },
+    );
+    expect(await adapter.removeException({ exceptionId: "excepcion-ficticia-1" })).toEqual({
+      status: "saved",
+    });
+
+    const lista = await adapter.listAvailability();
+    if (lista.status !== "ok") {
+      throw new Error("Se esperaba la disponibilidad ficticia");
+    }
+    expect(lista.blocks.map((block) => [block.id, block.weekday])).toEqual([
+      ["bloque-ficticio-2", 4],
+    ]);
+    expect(lista.exceptions.map((item) => item.id)).not.toContain("excepcion-ficticia-1");
+    expect(await adapter.removeException({ exceptionId: "ajena" })).toEqual({ status: "denied" });
   });
 });
 

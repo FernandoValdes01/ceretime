@@ -14,6 +14,7 @@ import {
   EMPTY_BLOCK_FORM,
   EMPTY_EXCEPTION_FORM,
   getAgendaPort,
+  toBlockFormState,
   toSaveBlockInput,
   useActiveSpaceOptions,
   toSaveExceptionInput,
@@ -27,6 +28,11 @@ import type {
   AvailabilityBlock,
   AvailabilityException,
 } from "../../../../../convex/domain/index.ts";
+import type {
+  AvailabilityChangeResult,
+  EditorAvailabilityException,
+  SaveExceptionInput,
+} from "../../application/agenda/agenda-port.ts";
 
 /**
  * Clases Tailwind de las filas de gestión (TI2-91, migrado por TI2-130):
@@ -106,55 +112,98 @@ export function ProfessionalAvailabilityPage() {
   );
 }
 
-type OpenForm = "block" | "exception" | null;
+/** Diálogo abierto: crear, editar, desactivar un bloque o retirar una excepción. */
+type OpenDialog =
+  | { readonly kind: "newBlock" }
+  | { readonly kind: "editBlock"; readonly block: AvailabilityBlock }
+  | { readonly kind: "deactivateBlock"; readonly block: AvailabilityBlock }
+  | { readonly kind: "newException" }
+  | { readonly kind: "removeException"; readonly exception: EditorAvailabilityException };
 
+/** Qué confirmó el Backend, para anunciarlo tras cerrar el diálogo. */
 type SavedConfirmation =
-  | { readonly kind: "block"; readonly id: string }
-  | { readonly kind: "exception"; readonly exception: AvailabilityException };
+  | { readonly kind: "blockCreated"; readonly id: string }
+  | { readonly kind: "blockUpdated" }
+  | { readonly kind: "blockDeactivated" }
+  | { readonly kind: "exceptionCreated"; readonly exception: SaveExceptionInput }
+  | { readonly kind: "exceptionRemoved" };
 
+const CONFIRMATION_TITLES: Record<SavedConfirmation["kind"], string> = {
+  blockCreated: "Bloque guardado",
+  blockUpdated: "Bloque actualizado",
+  blockDeactivated: "Bloque desactivado",
+  exceptionCreated: "Excepción guardada",
+  exceptionRemoved: "Excepción retirada",
+};
+
+/**
+ * Listado y acciones del editor (TI2-103, TI4-70).
+ *
+ * El listado siempre viene del Backend: después de cada escritura se vuelve a
+ * leer, sin copias locales que oculten lo que quedó guardado. El guardado se
+ * confirma con la respuesta de la mutación; si la relectura falla, se conserva
+ * el último listado con un aviso propio y «Actualizar» solo vuelve a leer,
+ * nunca repite la escritura.
+ */
 function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () => void }) {
-  const result = useProfessionalAvailability(attempt);
-  const [extraBlocks, setExtraBlocks] = useState<ReadonlyArray<AvailabilityBlock>>([]);
-  const [extraExceptions, setExtraExceptions] = useState<ReadonlyArray<AvailabilityException>>([]);
-  const [openForm, setOpenForm] = useState<OpenForm>(null);
+  const [refresh, setRefresh] = useState(0);
+  const { current: result, lastLoaded } = useProfessionalAvailability(attempt + refresh);
+  const spaceLabels = useSpaceLabelLookup();
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [confirmation, setConfirmation] = useState<SavedConfirmation | null>(null);
-  const newBlockRef = useRef<HTMLButtonElement>(null);
-  const newExceptionRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
 
   // Al cerrar, el foco va a la confirmación si se guardó y, si se canceló, al
-  // botón que abrió el diálogo. Se resuelve tras el commit porque hasta
+  // control que abrió el diálogo. Se resuelve tras el commit porque hasta
   // entonces ni la confirmación existe ni el diálogo soltó el foco.
-  const previousForm = useRef<OpenForm>(null);
+  const previousDialog = useRef<OpenDialog | null>(null);
   useEffect(() => {
-    const closed = previousForm.current;
-    previousForm.current = openForm;
-    if (openForm !== null || closed === null) {
+    const closed = previousDialog.current;
+    previousDialog.current = dialog;
+    if (dialog !== null || closed === null) {
       return;
     }
     if (confirmationRef.current !== null) {
       confirmationRef.current.focus();
-    } else if (closed === "block") {
-      newBlockRef.current?.focus();
     } else {
-      newExceptionRef.current?.focus();
+      returnFocus.current?.focus();
     }
-  }, [openForm]);
+  }, [dialog]);
 
-  function openFormDialog(form: Exclude<OpenForm, null>) {
+  function open(next: OpenDialog, trigger: HTMLElement) {
+    returnFocus.current = trigger;
     setConfirmation(null);
-    setOpenForm(form);
+    setDialog(next);
   }
 
-  if (result === undefined) {
-    return (
-      <p role="status" className="student-portal__loading">
-        Cargando la disponibilidad…
-      </p>
-    );
+  function saved(next: SavedConfirmation) {
+    setConfirmation(next);
+    setDialog(null);
+    setRefresh((value) => value + 1);
   }
 
-  if (result.status === "error") {
+  const loaded =
+    result !== undefined && (result.status === "ok" || result.status === "empty")
+      ? result
+      : lastLoaded;
+  const refreshFailed = loaded !== null && result?.status === "error";
+
+  if (loaded === null) {
+    if (result === undefined) {
+      return (
+        <p role="status" className="student-portal__loading">
+          Cargando la disponibilidad…
+        </p>
+      );
+    }
+    if (result.status === "denied") {
+      return (
+        <p role="alert" className="student-portal__error">
+          No autorizado. Pide acceso por el canal oficial si corresponde.
+        </p>
+      );
+    }
     return (
       <div>
         <p role="alert" className="student-portal__error">
@@ -173,35 +222,23 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
     );
   }
 
-  if (result.status === "denied") {
-    return (
-      <p role="alert" className="student-portal__error">
-        No autorizado. Pide acceso por el canal oficial si corresponde.
-      </p>
-    );
-  }
-
-  const blocks = [...(result.status === "ok" ? result.blocks : []), ...extraBlocks];
-  const exceptions = [...(result.status === "ok" ? result.exceptions : []), ...extraExceptions];
-  const isEmpty =
-    result.status === "empty" && extraBlocks.length === 0 && extraExceptions.length === 0;
+  const blocks = loaded.status === "ok" ? loaded.blocks : [];
+  const exceptions = loaded.status === "ok" ? loaded.exceptions : [];
 
   return (
     <>
       <div className="mt-4 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
         <button
-          ref={newBlockRef}
           type="button"
           className="student-portal__btn student-portal__btn--primary"
-          onClick={() => openFormDialog("block")}
+          onClick={(event) => open({ kind: "newBlock" }, event.currentTarget)}
         >
           Nuevo bloque
         </button>
         <button
-          ref={newExceptionRef}
           type="button"
           className="student-portal__btn student-portal__btn--primary"
-          onClick={() => openFormDialog("exception")}
+          onClick={(event) => open({ kind: "newException" }, event.currentTarget)}
         >
           Nueva excepción
         </button>
@@ -209,19 +246,43 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
       {confirmation !== null ? (
         <div className="student-portal__empty student-portal__empty--green" role="status">
           <h2 ref={confirmationRef} tabIndex={-1}>
-            {confirmation.kind === "block" ? "Bloque guardado" : "Excepción guardada"}
+            {CONFIRMATION_TITLES[confirmation.kind]}
           </h2>
-          {confirmation.kind === "block" ? (
+          {confirmation.kind === "blockCreated" ? (
             <p>Código {confirmation.id}. Guardado confirmado por el Backend.</p>
-          ) : (
+          ) : confirmation.kind === "exceptionCreated" ? (
             <>
-              <ExceptionDetails exception={confirmation.exception} />
+              <ExceptionDetails
+                exception={confirmation.exception}
+                blocks={blocks}
+                spaceLabel={spaceLabels}
+              />
               <p>Guardado confirmado por el Backend.</p>
             </>
+          ) : (
+            <p>Cambio confirmado por el Backend.</p>
           )}
         </div>
       ) : null}
-      {isEmpty ? (
+      {refreshFailed ? (
+        <div role="alert" className="student-portal__empty">
+          <p className="student-portal__empty-title">No pudimos actualizar la lista.</p>
+          <p>
+            Lo que guardaste quedó registrado. La lista puede no mostrar el último cambio hasta que
+            la actualices.
+          </p>
+          <div className="student-portal__cta">
+            <button
+              type="button"
+              className="student-portal__btn student-portal__btn--primary"
+              onClick={() => setRefresh((value) => value + 1)}
+            >
+              Actualizar
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {loaded.status === "empty" ? (
         <div className="student-portal__empty">
           <p className="student-portal__empty-title">Sin bloques ni excepciones.</p>
           <p>Cuando registres un bloque recurrente, aparecerá aquí.</p>
@@ -232,7 +293,7 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
           <h2 id="availability-blocks-title">Bloques recurrentes</h2>
         </div>
         {blocks.length === 0 ? (
-          <p>No hay bloques registrados.</p>
+          <p>No hay bloques vigentes.</p>
         ) : (
           <ul className="student-portal__list">
             {blocks.map((block) => (
@@ -241,6 +302,27 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
                   <span>{weekdayLabel(block.weekday)}</span>
                   <span>{formatWindowRange(block.startMinute, block.endMinute)}</span>
                   <span>{availabilityModalityLabel(block.modality)}</span>
+                  {block.spaceId === undefined ? null : <span>{spaceLabels(block.spaceId)}</span>}
+                </span>
+                <span className="flex flex-wrap gap-2 px-3 pb-2">
+                  <button
+                    type="button"
+                    className="student-portal__btn student-portal__btn--ghost"
+                    aria-label={`Editar el bloque del ${blockOptionLabel(block)}`}
+                    onClick={(event) => open({ kind: "editBlock", block }, event.currentTarget)}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="student-portal__btn student-portal__btn--ghost"
+                    aria-label={`Desactivar el bloque del ${blockOptionLabel(block)}`}
+                    onClick={(event) =>
+                      open({ kind: "deactivateBlock", block }, event.currentTarget)
+                    }
+                  >
+                    Desactivar
+                  </button>
                 </span>
               </li>
             ))}
@@ -255,33 +337,60 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
           <p>No hay excepciones registradas.</p>
         ) : (
           <ul className="student-portal__list">
-            {exceptions.map((exception, index) => (
-              <li key={`${exception.date}-${index}`} className="student-portal__item">
-                <ExceptionDetails exception={exception} />
+            {exceptions.map((exception) => (
+              <li key={exception.id} className="student-portal__item">
+                <ExceptionDetails exception={exception} blocks={blocks} spaceLabel={spaceLabels} />
+                <span className="flex flex-wrap gap-2 px-3 pb-2">
+                  <button
+                    type="button"
+                    className="student-portal__btn student-portal__btn--ghost"
+                    aria-label={`Retirar la excepción del ${exception.date}`}
+                    onClick={(event) =>
+                      open({ kind: "removeException", exception }, event.currentTarget)
+                    }
+                  >
+                    Retirar
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
         )}
       </section>
-      {openForm === "block" ? (
+      {dialog?.kind === "newBlock" || dialog?.kind === "editBlock" ? (
         <BlockFormDialog
-          onCancel={() => setOpenForm(null)}
-          onSaved={(block) => {
-            setExtraBlocks((prev) => [...prev, block]);
-            setConfirmation({ kind: "block", id: block.id });
-            setOpenForm(null);
-          }}
+          block={dialog.kind === "editBlock" ? dialog.block : undefined}
+          onCancel={() => setDialog(null)}
+          onSaved={saved}
         />
       ) : null}
-      {openForm === "exception" ? (
+      {dialog?.kind === "newException" ? (
         <ExceptionFormDialog
           blocks={blocks}
-          onCancel={() => setOpenForm(null)}
-          onSaved={(exception) => {
-            setExtraExceptions((prev) => [...prev, exception]);
-            setConfirmation({ kind: "exception", exception });
-            setOpenForm(null);
-          }}
+          onCancel={() => setDialog(null)}
+          onSaved={(exception) => saved({ kind: "exceptionCreated", exception })}
+        />
+      ) : null}
+      {dialog?.kind === "deactivateBlock" ? (
+        <ConfirmChangeDialog
+          titleId="deactivate-block-title"
+          title="Desactivar bloque"
+          description={`El bloque del ${blockOptionLabel(dialog.block)} deja de ofrecer cupos nuevos. Las atenciones ya reservadas no cambian.`}
+          confirmLabel="Desactivar bloque"
+          run={() => getAgendaPort().setBlockActive({ blockId: dialog.block.id, isActive: false })}
+          onCancel={() => setDialog(null)}
+          onDone={() => saved({ kind: "blockDeactivated" })}
+        />
+      ) : null}
+      {dialog?.kind === "removeException" ? (
+        <ConfirmChangeDialog
+          titleId="remove-exception-title"
+          title="Retirar excepción"
+          description={`La excepción del ${dialog.exception.date} deja de aplicarse y ese día vuelve a seguir tus bloques recurrentes.`}
+          confirmLabel="Retirar excepción"
+          run={() => getAgendaPort().removeException({ exceptionId: dialog.exception.id })}
+          onCancel={() => setDialog(null)}
+          onDone={() => saved({ kind: "exceptionRemoved" })}
         />
       ) : null}
     </>
@@ -291,17 +400,34 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
 /**
  * Detalle visible de una excepción (TI2-103): fecha, clase y alcance de la
  * cancelación (día completo o bloque concreto) o ventanas del agregado con
- * horario, duración, modalidad y espacio. Sin el alcance, una cancelación
- * del día y otra de un bloque son indistinguibles, y el agregado pierde sus
- * detalles al limpiarse el formulario.
+ * horario, duración, modalidad y sala. El bloque y la sala se nombran, no se
+ * muestran sus identificadores (TI4-70).
  */
-function ExceptionDetails({ exception }: { exception: AvailabilityException }) {
+function ExceptionDetails({
+  exception,
+  blocks,
+  spaceLabel,
+}: {
+  exception: Pick<AvailabilityException, "date" | "kind" | "blockId" | "windows">;
+  blocks: ReadonlyArray<AvailabilityBlock>;
+  spaceLabel: (spaceId: string) => string;
+}) {
+  const block =
+    exception.blockId === undefined
+      ? undefined
+      : blocks.find((candidate) => candidate.id === exception.blockId);
+  const scope =
+    exception.kind === "cancelled" && exception.blockId !== undefined
+      ? block === undefined
+        ? "Un bloque que ya no está vigente"
+        : `Bloque del ${blockOptionLabel(block)}`
+      : exceptionScopeLabel(exception);
   return (
     <div>
       <span className={GESTION_ROW}>
         <span>{exception.date}</span>
         <span>{exceptionKindLabel(exception.kind)}</span>
-        <span>{exceptionScopeLabel(exception)}</span>
+        <span>{scope}</span>
       </span>
       {exception.kind === "added" ? (
         <ul className="student-portal__list">
@@ -310,12 +436,89 @@ function ExceptionDetails({ exception }: { exception: AvailabilityException }) {
               {formatWindowRange(window.startMinute, window.endMinute)} ·{" "}
               {formatSlotDuration(window.slotMinutes)} ·{" "}
               {availabilityModalityLabel(window.modality)}
-              {window.spaceId === undefined ? null : <> · Espacio {window.spaceId}</>}
+              {window.spaceId === undefined ? null : <> · {spaceLabel(window.spaceId)}</>}
             </li>
           ))}
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Nombre de una sala por su identificador, con el catálogo vigente. Una sala
+ * que ya no está vigente no figura en el catálogo y se dice así, sin mostrar
+ * el identificador.
+ */
+function useSpaceLabelLookup(): (spaceId: string) => string {
+  const spaces = useActiveSpaceOptions();
+  const labels = new Map(
+    (spaces?.status === "ok" ? spaces.options : []).map((option) => [option.id, option.label]),
+  );
+  return (spaceId) =>
+    labels.get(spaceId) ?? (spaces === undefined ? "Sala" : "Sala que ya no está vigente");
+}
+
+/**
+ * Confirmación de un cambio sin formulario (desactivar o retirar): dice qué
+ * pasará, ejecuta el cambio una sola vez y muestra el rechazo sin cerrar.
+ */
+function ConfirmChangeDialog({
+  titleId,
+  title,
+  description,
+  confirmLabel,
+  run,
+  onCancel,
+  onDone,
+}: {
+  titleId: string;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  run: () => Promise<AvailabilityChangeResult>;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending) {
+      return;
+    }
+    setPending(true);
+    setFailure(null);
+    try {
+      const result = await run();
+      if (result.status === "saved") {
+        onDone();
+        return;
+      }
+      setFailure(
+        result.status === "denied"
+          ? "No autorizado. Pide acceso por el canal oficial si corresponde."
+          : result.error.message,
+      );
+    } catch {
+      setFailure("No pudimos guardar el cambio. Inténtalo de nuevo.");
+    }
+    setPending(false);
+  }
+
+  return (
+    <FormDialog titleId={titleId} title={title} onClose={pending ? ignoreClose : onCancel}>
+      <form className={GESTION_FORM} onSubmit={handleSubmit} noValidate>
+        <p>{description}</p>
+        {failure !== null ? (
+          <p role="alert" className="student-portal__error">
+            {failure}
+          </p>
+        ) : null}
+        <FormDialogActions pending={pending} saveLabel={confirmLabel} onCancel={onCancel} />
+      </form>
+    </FormDialog>
   );
 }
 
@@ -513,13 +716,18 @@ function useFocusFirstInvalid(fieldErrors: Record<string, string>) {
 }
 
 function BlockFormDialog({
+  block,
   onSaved,
   onCancel,
 }: {
-  onSaved: (block: AvailabilityBlock) => void;
+  /** Bloque que se edita; sin él, el diálogo crea uno nuevo. */
+  block?: AvailabilityBlock;
+  onSaved: (confirmation: SavedConfirmation) => void;
   onCancel: () => void;
 }) {
-  const [form, setForm] = useState<BlockFormState>(EMPTY_BLOCK_FORM);
+  const [form, setForm] = useState<BlockFormState>(() =>
+    block === undefined ? EMPTY_BLOCK_FORM : toBlockFormState(block),
+  );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -549,9 +757,17 @@ function BlockFormDialog({
     }
     setPending(true);
     try {
-      const result = await getAgendaPort().saveBlock(toSaveBlockInput(form));
+      const input = toSaveBlockInput(form);
+      const result =
+        block === undefined
+          ? await getAgendaPort().saveBlock(input)
+          : await getAgendaPort().updateBlock({ ...input, blockId: block.id });
       if (result.status === "saved") {
-        onSaved(result.block);
+        onSaved(
+          block === undefined && "blockId" in result
+            ? { kind: "blockCreated", id: String(result.blockId) }
+            : { kind: "blockUpdated" },
+        );
       } else if (result.status === "denied") {
         setDenied(true);
       } else {
@@ -567,7 +783,7 @@ function BlockFormDialog({
   return (
     <FormDialog
       titleId="block-form-title"
-      title="Nuevo bloque recurrente"
+      title={block === undefined ? "Nuevo bloque recurrente" : "Editar bloque recurrente"}
       onClose={pending ? ignoreClose : onCancel}
     >
       <form ref={formRef} className={GESTION_FORM} onSubmit={handleSubmit} noValidate>
@@ -701,7 +917,11 @@ function BlockFormDialog({
             {saveError}
           </p>
         ) : null}
-        <FormDialogActions pending={pending} saveLabel="Guardar bloque" onCancel={onCancel} />
+        <FormDialogActions
+          pending={pending}
+          saveLabel={block === undefined ? "Guardar bloque" : "Guardar cambios"}
+          onCancel={onCancel}
+        />
       </form>
     </FormDialog>
   );
@@ -714,7 +934,7 @@ function ExceptionFormDialog({
 }: {
   /** Bloques propios vigentes: la cancelación puntual elige uno de ellos. */
   blocks: ReadonlyArray<AvailabilityBlock>;
-  onSaved: (exception: AvailabilityException) => void;
+  onSaved: (exception: SaveExceptionInput) => void;
   onCancel: () => void;
 }) {
   const [form, setForm] = useState<ExceptionFormState>(EMPTY_EXCEPTION_FORM);
@@ -748,9 +968,10 @@ function ExceptionFormDialog({
     }
     setPending(true);
     try {
-      const result = await getAgendaPort().saveException(toSaveExceptionInput(form));
+      const input = toSaveExceptionInput(form);
+      const result = await getAgendaPort().saveException(input);
       if (result.status === "saved") {
-        onSaved(result.exception);
+        onSaved(input);
       } else if (result.status === "denied") {
         setDenied(true);
       } else {

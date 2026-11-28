@@ -20,6 +20,9 @@ import { createConvexAgendaAdapter, type ConvexAgendaClient } from "./convex-age
 const LIST_AVAILABILITY = "presentation/availability:listOwnAvailability";
 const PUBLISH_BLOCK = "presentation/availability:publishBlock";
 const PUBLISH_EXCEPTION = "presentation/availability:publishException";
+const UPDATE_BLOCK = "presentation/availability:updateBlock";
+const SET_BLOCK_ACTIVE = "presentation/availability:setBlockActive";
+const REMOVE_EXCEPTION = "presentation/availability:removeException";
 const LIST_APPOINTMENTS = "presentation/appointments:listAppointments";
 const GET_APPOINTMENT = "presentation/appointments:getAppointment";
 const CANCEL_APPOINTMENT = "presentation/appointments:cancelAppointment";
@@ -221,10 +224,14 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     });
   });
 
-  test("guardar un bloque publica y relee la entidad real por identificador", async () => {
+  test("TI4-70: guardar un bloque se confirma con la mutación, aunque una lectura posterior fallara", async () => {
     const fake = createFakeClient({
       mutation: { [PUBLISH_BLOCK]: () => ({ blockId: "bloque-9" }) },
-      query: { [LIST_AVAILABILITY]: () => ({ blocks: [BLOCK], exceptions: [], version: "v1" }) },
+      query: {
+        [LIST_AVAILABILITY]: () => {
+          throw new Error("Lectura caída");
+        },
+      },
     });
 
     const result = await fake.adapter().saveBlock({
@@ -236,8 +243,9 @@ describe("disponibilidad contra la API (TI2-125)", () => {
       spaceId: "esp-1",
     });
 
-    expect(result).toEqual({ status: "saved", block: BLOCK });
-    expect(fake.calls.map((call) => call.name)).toEqual([PUBLISH_BLOCK, LIST_AVAILABILITY]);
+    expect(result).toEqual({ status: "saved", blockId: "bloque-9" });
+    // No relee: la vista vuelve a leer aparte y su fallo no se vuelve error de guardado.
+    expect(fake.calls.map((call) => call.name)).toEqual([PUBLISH_BLOCK]);
     expect(fake.calls[0].args).toEqual({
       weekday: 1,
       startMinute: 540,
@@ -249,12 +257,9 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     });
   });
 
-  test("guardar una excepción la relee en su propia fecha", async () => {
+  test("TI4-70: guardar una excepción se confirma con la mutación", async () => {
     const fake = createFakeClient({
       mutation: { [PUBLISH_EXCEPTION]: () => ({ exceptionId: "excepcion-9" }) },
-      query: {
-        [LIST_AVAILABILITY]: () => ({ blocks: [], exceptions: [EXCEPTION], version: "v1" }),
-      },
     });
 
     const result = await fake.adapter().saveException({
@@ -262,12 +267,76 @@ describe("disponibilidad contra la API (TI2-125)", () => {
       kind: "cancelled",
     });
 
-    expect(result).toEqual({ status: "saved", exception: EXCEPTION });
+    expect(result).toEqual({ status: "saved", exceptionId: "excepcion-9" });
+    expect(fake.calls.map((call) => call.name)).toEqual([PUBLISH_EXCEPTION]);
     expect(fake.calls[0].args).toEqual({ date: "2026-12-24", kind: "cancelled", version: "v1" });
-    expect(fake.calls[1].args).toEqual({
-      from: "2026-12-24",
-      to: "2026-12-24",
-      version: "v1",
+  });
+
+  test("TI4-70: editar, desactivar y retirar llaman a sus mutaciones con el contrato vigente", async () => {
+    const fake = createFakeClient({
+      mutation: {
+        [UPDATE_BLOCK]: () => null,
+        [SET_BLOCK_ACTIVE]: () => null,
+        [REMOVE_EXCEPTION]: () => null,
+      },
+    });
+    const adapter = fake.adapter();
+
+    await expect(
+      adapter.updateBlock({
+        blockId: "bloque-1",
+        weekday: 2,
+        startMinute: 600,
+        endMinute: 720,
+        slotMinutes: 60,
+        modality: "inPerson",
+        spaceId: "esp-2",
+      }),
+    ).resolves.toEqual({ status: "saved" });
+    await expect(adapter.setBlockActive({ blockId: "bloque-1", isActive: false })).resolves.toEqual(
+      { status: "saved" },
+    );
+    await expect(adapter.removeException({ exceptionId: "excepcion-1" })).resolves.toEqual({
+      status: "saved",
+    });
+
+    expect(fake.calls.map((call) => [call.name, call.args])).toEqual([
+      [
+        UPDATE_BLOCK,
+        {
+          blockId: "bloque-1",
+          weekday: 2,
+          startMinute: 600,
+          endMinute: 720,
+          slotMinutes: 60,
+          modality: "inPerson",
+          spaceId: "esp-2",
+          version: "v1",
+        },
+      ],
+      [SET_BLOCK_ACTIVE, { blockId: "bloque-1", isActive: false, version: "v1" }],
+      [REMOVE_EXCEPTION, { exceptionId: "excepcion-1", version: "v1" }],
+    ]);
+  });
+
+  test("TI4-70: un cambio rechazado conserva su código y la denegación no se vuelve éxito", async () => {
+    const fake = createFakeClient({
+      mutation: {
+        [SET_BLOCK_ACTIVE]: () => {
+          throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+        },
+        [REMOVE_EXCEPTION]: () => {
+          throw new ConvexError({ code: "conflict", message: "La excepción ya no existe." });
+        },
+      },
+    });
+
+    await expect(
+      fake.adapter().setBlockActive({ blockId: "ajeno", isActive: false }),
+    ).resolves.toEqual({ status: "denied" });
+    await expect(fake.adapter().removeException({ exceptionId: "x" })).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "La excepción ya no existe." },
     });
   });
 

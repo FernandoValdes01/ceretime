@@ -121,21 +121,11 @@ function puertoOk(): AgendaPort {
     submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
     getOnlineAccess: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
-    saveBlock: (input) =>
-      Promise.resolve({
-        status: "saved",
-        block: {
-          id: "bloque-ficticio-9",
-          professionalId: "pro-ficticio-1",
-          ...input,
-          version: "v1",
-        },
-      }),
-    saveException: (input) =>
-      Promise.resolve({
-        status: "saved",
-        exception: { ...input, version: "v1" },
-      }),
+    saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-9" }),
+    saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-9" }),
+    updateBlock: () => Promise.resolve({ status: "saved" }),
+    setBlockActive: () => Promise.resolve({ status: "saved" }),
+    removeException: () => Promise.resolve({ status: "saved" }),
     listSpaces: () => Promise.resolve({ status: "ok", spaces: ESPACIOS_FICTICIOS }),
     saveSpace: (input) =>
       Promise.resolve({

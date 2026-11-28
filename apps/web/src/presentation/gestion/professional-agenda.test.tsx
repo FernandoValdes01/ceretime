@@ -138,25 +138,11 @@ function puertoAgendaBase(): AgendaPort {
     submitAppointmentJustification: () => Promise.resolve({ status: "denied" }),
     getOnlineAccess: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
-    saveBlock: () =>
-      Promise.resolve({
-        status: "saved",
-        block: {
-          id: "bloque-ficticio-1",
-          professionalId: "pro-ficticio-1",
-          weekday: 1,
-          startMinute: 540,
-          endMinute: 600,
-          slotMinutes: 30,
-          modality: "online",
-          version: "v1",
-        },
-      }),
-    saveException: () =>
-      Promise.resolve({
-        status: "saved",
-        exception: { date: "2026-05-04", kind: "cancelled", version: "v1" },
-      }),
+    saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-1" }),
+    saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-1" }),
+    updateBlock: () => Promise.resolve({ status: "saved" }),
+    setBlockActive: () => Promise.resolve({ status: "saved" }),
+    removeException: () => Promise.resolve({ status: "saved" }),
     listAppointments: () => Promise.resolve({ status: "ok", appointments: [{ ...ATENCION_BASE }] }),
     getAppointment: () => Promise.resolve({ status: "ok", appointment: { ...ATENCION_BASE } }),
     changeAppointmentStatus: (input) =>

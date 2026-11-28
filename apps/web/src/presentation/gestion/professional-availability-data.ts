@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { toSpaceLabel } from "../../../../../convex/domain/index.ts";
+import { toSpaceLabel, type AvailabilityBlock } from "../../../../../convex/domain/index.ts";
+import { formatMinuteOfDay } from "./professional-availability-labels.ts";
 import type {
   AgendaPort,
   ListAvailabilityResult,
@@ -41,34 +42,46 @@ export function setAgendaPortForTests(next: AgendaPort | null): void {
   agendaPort = next;
 }
 
-export function useProfessionalAvailability(attempt: number) {
-  const [result, setResult] = useState<ListAvailabilityResult | undefined>(undefined);
+/** Último listado entregado y estado de la lectura más reciente. */
+export type AvailabilityReading = {
+  /** `undefined` mientras la lectura en curso no responde. */
+  readonly current: ListAvailabilityResult | undefined;
+  /** Último listado que entregó el Backend; se conserva si una relectura falla (TI4-70). */
+  readonly lastLoaded: Extract<ListAvailabilityResult, { status: "ok" | "empty" }> | null;
+};
+
+export function useProfessionalAvailability(attempt: number): AvailabilityReading {
+  const [reading, setReading] = useState<AvailabilityReading>({
+    current: undefined,
+    lastLoaded: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
     getAgendaPort()
       .listAvailability()
       .then(
-        (next) => {
-          if (!cancelled) {
-            setResult(next);
-          }
-        },
-        () => {
-          if (!cancelled) {
-            setResult({
-              status: "error",
-              message: "No pudimos cargar la disponibilidad. Inténtalo de nuevo.",
-            });
-          }
-        },
-      );
+        (next) => next,
+        (): ListAvailabilityResult => ({
+          status: "error",
+          message: "No pudimos cargar la disponibilidad. Inténtalo de nuevo.",
+        }),
+      )
+      .then((next) => {
+        if (!cancelled) {
+          setReading((previous) => ({
+            current: next,
+            lastLoaded:
+              next.status === "ok" || next.status === "empty" ? next : previous.lastLoaded,
+          }));
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [attempt]);
 
-  return result;
+  return reading;
 }
 
 /** Sala vigente que se puede elegir en el editor, con su nombre legible. */
@@ -252,6 +265,18 @@ export function validateBlockForm(form: BlockFormState): Record<string, string> 
     ...(window.errors.spaceId !== undefined ? { spaceId: window.errors.spaceId } : {}),
   });
   return errors;
+}
+
+/** Formulario de edición que parte de los datos de un bloque guardado. */
+export function toBlockFormState(block: AvailabilityBlock): BlockFormState {
+  return {
+    weekday: String(block.weekday),
+    startTime: formatMinuteOfDay(block.startMinute),
+    endTime: formatMinuteOfDay(block.endMinute),
+    slotMinutes: String(block.slotMinutes),
+    modality: block.modality,
+    spaceId: block.spaceId ?? "",
+  };
 }
 
 /** Convierte el formulario válido a la entrada tipada del puerto. */

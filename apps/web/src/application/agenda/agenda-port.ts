@@ -230,26 +230,52 @@ export type SaveExceptionInput = Pick<AvailabilityException, "date" | "kind"> & 
   readonly windows?: ReadonlyArray<AvailabilityWindow>;
 };
 
-/** Lectura del editor: bloques y excepciones del profesional vigente. */
+/**
+ * Excepción tal como la lee el editor: con el identificador que la retira
+ * (`removeException`). El contrato del dominio no lo trae porque las demás
+ * lecturas no lo necesitan.
+ */
+export type EditorAvailabilityException = AvailabilityException & { readonly id: string };
+
+/** Lectura del editor: bloques vigentes y excepciones del profesional vigente. */
 export type ListAvailabilityResult =
   | {
       readonly status: "ok";
       readonly blocks: ReadonlyArray<AvailabilityBlock>;
-      readonly exceptions: ReadonlyArray<AvailabilityException>;
+      readonly exceptions: ReadonlyArray<EditorAvailabilityException>;
     }
   | { readonly status: "empty" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly message: string };
 
-/** Guardado de un bloque: éxito tipado o error público compartido. */
+/**
+ * Guardado de un bloque nuevo. El éxito se confirma con la respuesta de la
+ * mutación (TI4-70): una lectura posterior que falle no convierte el guardado
+ * en error ni invita a escribir de nuevo; la vista se relee aparte.
+ */
 export type SaveBlockResult =
-  | { readonly status: "saved"; readonly block: AvailabilityBlock }
+  | { readonly status: "saved"; readonly blockId: string }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };
 
-/** Guardado de una excepción: éxito tipado o error público compartido. */
+/** Guardado de una excepción nueva, con el mismo criterio que los bloques. */
 export type SaveExceptionResult =
-  | { readonly status: "saved"; readonly exception: AvailabilityException }
+  | { readonly status: "saved"; readonly exceptionId: string }
+  | { readonly status: "denied" }
+  | { readonly status: "error"; readonly error: PublicApiError };
+
+/** Edición de un bloque propio: los mismos campos que al crearlo. */
+export type UpdateBlockInput = SaveBlockInput & { readonly blockId: string };
+
+/** Activa o desactiva un bloque propio sin borrar su historial. */
+export type SetBlockActiveInput = { readonly blockId: string; readonly isActive: boolean };
+
+/** Retira una excepción propia. */
+export type RemoveExceptionInput = { readonly exceptionId: string };
+
+/** Resultado de editar, desactivar o retirar: la mutación no devuelve datos. */
+export type AvailabilityChangeResult =
+  | { readonly status: "saved" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };
 
@@ -400,6 +426,9 @@ export interface AgendaPort {
   listAvailability(): Promise<ListAvailabilityResult>;
   saveBlock(input: SaveBlockInput): Promise<SaveBlockResult>;
   saveException(input: SaveExceptionInput): Promise<SaveExceptionResult>;
+  updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult>;
+  setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult>;
+  removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult>;
   listAppointments(): Promise<ListAppointmentsResult>;
   getAppointment(appointmentId: string): Promise<AgendaAppointmentResult>;
   changeAppointmentStatus(

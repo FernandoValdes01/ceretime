@@ -12,7 +12,6 @@ import {
   combineNoCompatibleSlotReasons,
   toSpaceLabel,
   type AvailabilityBlock,
-  type AvailabilityException,
   type OfficialChannelCoordination,
   type PublicApiError,
   type Space,
@@ -23,15 +22,18 @@ import type {
   AgendaPort,
   AgendaSlot,
   AgendaUnsubscribe,
+  AvailabilityChangeResult,
   BookingProfessionalsResult,
   CancelReservationInput,
   CancelReservationResult,
   ChangeAppointmentStatusInput,
   ChangeAppointmentStatusResult,
+  EditorAvailabilityException,
   ListAppointmentsResult,
   ListAvailabilityResult,
   ListSpacesResult,
   OnlineAccessResult,
+  RemoveExceptionInput,
   RescheduleAppointmentInput,
   RescheduleAppointmentResult,
   ReserveSlotInput,
@@ -42,12 +44,14 @@ import type {
   SaveExceptionResult,
   SaveSpaceInput,
   SaveSpaceResult,
+  SetBlockActiveInput,
   SetSpaceActiveInput,
   SetSpaceActiveResult,
   SlotSearchFilter,
   SlotSearchResult,
   SubmitAppointmentJustificationInput,
   SubmitAppointmentJustificationResult,
+  UpdateBlockInput,
 } from "../../application/agenda/agenda-port.ts";
 import { publicErrorOf } from "../convex/public-error.ts";
 
@@ -129,6 +133,9 @@ const LOAD_APPOINTMENT_FALLBACK = "No pudimos cargar la atención. Inténtalo de
 const LOAD_SPACES_FALLBACK = "No pudimos cargar el catálogo de espacios. Inténtalo de nuevo.";
 const SAVE_BLOCK_FALLBACK = "No pudimos guardar el bloque. Inténtalo de nuevo.";
 const SAVE_EXCEPTION_FALLBACK = "No pudimos guardar la excepción. Inténtalo de nuevo.";
+const UPDATE_BLOCK_FALLBACK = "No pudimos guardar los cambios del bloque. Inténtalo de nuevo.";
+const SET_BLOCK_ACTIVE_FALLBACK = "No pudimos desactivar el bloque. Inténtalo de nuevo.";
+const REMOVE_EXCEPTION_FALLBACK = "No pudimos retirar la excepción. Inténtalo de nuevo.";
 const SAVE_SPACE_FALLBACK = "No pudimos guardar el espacio. Inténtalo de nuevo.";
 const SET_SPACE_ACTIVE_FALLBACK = "No pudimos cambiar la vigencia del espacio. Inténtalo de nuevo.";
 const CHANGE_STATUS_FALLBACK = "No pudimos registrar el cambio. Inténtalo de nuevo.";
@@ -639,7 +646,7 @@ export function createConvexAgendaAdapter(
       return {
         status: "ok",
         blocks: [...own.blocks] as ReadonlyArray<AvailabilityBlock>,
-        exceptions: [...own.exceptions] as ReadonlyArray<AvailabilityException>,
+        exceptions: [...own.exceptions] as ReadonlyArray<EditorAvailabilityException>,
       };
     } catch (error) {
       return mapAvailabilityError(error);
@@ -657,25 +664,66 @@ export function createConvexAgendaAdapter(
         ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
         version: AVAILABILITY_CONTRACT_VERSION,
       });
-      // La mutación solo devuelve el identificador: se relee la disponibilidad
-      // para responder la entidad real y no fabricar una copia local.
-      const own = await readOwnAvailability();
-      const block = own.blocks.find((item) => item.id === blockId);
-      if (block === undefined) {
-        return {
-          status: "error",
-          error: {
-            code: CONFLICT_ERROR_CODE,
-            message: "No pudimos confirmar el bloque guardado. Vuelve a cargar la disponibilidad.",
-          },
-        };
-      }
-      return { status: "saved", block };
+      // El guardado se confirma con la respuesta de la mutación (TI4-70): la
+      // vista relee la disponibilidad aparte, y si esa lectura falla no
+      // invita a publicar el bloque otra vez.
+      return { status: "saved", blockId };
     } catch (error) {
       const classified = classifyError(error, SAVE_BLOCK_FALLBACK);
       return "denied" in classified
         ? { status: "denied" }
         : { status: "error", error: classified.error };
+    }
+  }
+
+  /** Traduce el rechazo de una edición de disponibilidad al resultado del puerto. */
+  function availabilityChangeFailure(error: unknown, fallback: string): AvailabilityChangeResult {
+    const classified = classifyError(error, fallback);
+    return "denied" in classified
+      ? { status: "denied" }
+      : { status: "error", error: classified.error };
+  }
+
+  async function updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult> {
+    try {
+      await client.mutation(api.presentation.availability.updateBlock, {
+        blockId: input.blockId,
+        weekday: input.weekday,
+        startMinute: input.startMinute,
+        endMinute: input.endMinute,
+        slotMinutes: input.slotMinutes,
+        modality: input.modality,
+        ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      return availabilityChangeFailure(error, UPDATE_BLOCK_FALLBACK);
+    }
+  }
+
+  async function setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult> {
+    try {
+      await client.mutation(api.presentation.availability.setBlockActive, {
+        blockId: input.blockId,
+        isActive: input.isActive,
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      return availabilityChangeFailure(error, SET_BLOCK_ACTIVE_FALLBACK);
+    }
+  }
+
+  async function removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult> {
+    try {
+      await client.mutation(api.presentation.availability.removeException, {
+        exceptionId: input.exceptionId,
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      return availabilityChangeFailure(error, REMOVE_EXCEPTION_FALLBACK);
     }
   }
 
@@ -691,25 +739,8 @@ export function createConvexAgendaAdapter(
           version: AVAILABILITY_CONTRACT_VERSION,
         },
       );
-      // La excepción se relee en su propia fecha: la lista solo trae el rango
-      // consultado y la fecha elegida puede quedar fuera de la ventana del editor.
-      const own = await client.query(api.presentation.availability.listOwnAvailability, {
-        from: input.date,
-        to: input.date,
-        version: AVAILABILITY_CONTRACT_VERSION,
-      });
-      const exception = own.exceptions.find((item) => item.id === exceptionId);
-      if (exception === undefined) {
-        return {
-          status: "error",
-          error: {
-            code: CONFLICT_ERROR_CODE,
-            message:
-              "No pudimos confirmar la excepción guardada. Vuelve a cargar la disponibilidad.",
-          },
-        };
-      }
-      return { status: "saved", exception };
+      // Confirmada por la mutación, igual que el bloque (TI4-70).
+      return { status: "saved", exceptionId };
     } catch (error) {
       const classified = classifyError(error, SAVE_EXCEPTION_FALLBACK);
       return "denied" in classified
@@ -1058,6 +1089,9 @@ export function createConvexAgendaAdapter(
     listAvailability: readAvailability,
     saveBlock,
     saveException,
+    updateBlock,
+    setBlockActive,
+    removeException,
     listAppointments,
     getAppointment: readAppointment,
     changeAppointmentStatus,
