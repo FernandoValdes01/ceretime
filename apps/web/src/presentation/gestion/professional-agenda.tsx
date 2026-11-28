@@ -19,19 +19,37 @@ import {
 } from "../shared/view-states.tsx";
 import { availabilityModalityLabel } from "./professional-availability-labels.ts";
 import {
+  canProfessionalReschedule,
   getAgendaPort,
+  isFinalAppointmentStatus,
+  needsOnlineLinkCheck,
   statusChangeOptions,
   useAgendaAppointment,
+  usePendingOnlineLinks,
   useProfessionalAgenda,
   useSpaceLabels,
   type StatusChangeOption,
 } from "./professional-agenda-data.ts";
-import type { AgendaAppointment } from "../../application/agenda/agenda-port.ts";
+import type {
+  AgendaAppointment,
+  AgendaAppointmentResult,
+} from "../../application/agenda/agenda-port.ts";
 import { AppointmentFollowUpSection } from "./follow-up-form.tsx";
-
-/** Foco visible de 3px según DESIGN.md, compartido por enlaces y campos. */
-const GESTION_FOCUS_VISIBLE =
-  "focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-[2px]";
+import {
+  GESTION_ATTENTION_CHIP,
+  GESTION_CHIP,
+  GESTION_FIELD_CLASS,
+  GESTION_FOCUS_VISIBLE,
+  GESTION_LABEL,
+  GESTION_TEXTAREA_CLASS,
+  GESTION_TEXTAREA_ERROR_CLASS,
+} from "./gestion-form-classes.ts";
+import { JustificationReviewSection } from "./professional-justification-review.tsx";
+import { OnlineLinkSection } from "./professional-online-link.tsx";
+import { RescheduleSection } from "./professional-reschedule.tsx";
+import { useNow } from "../shared/use-now.ts";
+import { isAppointmentUpcoming } from "../estudiante/student-appointment-changes.ts";
+import { NO_SHOW_PENDING_STATE } from "../../../../../convex/domain/index.ts";
 
 /**
  * El título fija su interlineado: el heredado de `:root` ya viene calculado
@@ -48,27 +66,13 @@ const AGENDA_TITLE = "leading-[1.2]";
 const AGENDA_BACK_LINK = `flex min-h-[44px] w-fit items-center gap-1 rounded-[0.5rem] text-base font-semibold text-primary underline ${GESTION_FOCUS_VISIBLE}`;
 
 /**
- * Campos de gestión según DESIGN.md: etiqueta visible arriba, borde de 1px
- * en el tono `outline` para que el campo se reconozca antes del foco, radio
- * de 0.5rem, fondo blanco, alto táctil mínimo de 44px y foco visible. El
- * error suma borde rojo al mensaje de texto, sin depender solo del color.
- */
-const GESTION_LABEL = "mb-2 block text-sm font-semibold text-on-surface";
-const GESTION_FIELD = `min-h-[44px] w-full min-w-0 box-border rounded-[0.5rem] border bg-surface-container-lowest px-3 py-2 text-base text-on-surface ${GESTION_FOCUS_VISIBLE}`;
-// El color del borde va solo en una clase: dos en el mismo elemento compiten
-// por el orden del CSS generado y el rojo del error podría no aplicarse.
-const GESTION_FIELD_CLASS = `${GESTION_FIELD} border-outline`;
-const GESTION_TEXTAREA = `${GESTION_FIELD} min-h-32 resize-y`;
-const GESTION_TEXTAREA_CLASS = `${GESTION_TEXTAREA} border-outline`;
-const GESTION_TEXTAREA_ERROR_CLASS = `${GESTION_TEXTAREA} border-error`;
-
-/**
  * Fila de atención como tarjeta enlazada: la fecha encabeza en negrita, el
  * estado va como etiqueta de texto y "Ver detalle" deja claro que abre la
  * atención. El área completa es el enlace, con foco visible.
  */
 const AGENDA_ITEM =
   "rounded-lg border border-border-low bg-surface-container-lowest transition-colors hover:border-outline";
+const AGENDA_INLINE_LINK = `font-semibold text-primary underline ${GESTION_FOCUS_VISIBLE}`;
 const AGENDA_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-4 text-left text-on-surface no-underline ${GESTION_FOCUS_VISIBLE}`;
 
 /**
@@ -81,6 +85,10 @@ const AGENDA_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-4 
  * otros profesionales: solo las atenciones del Profesional vigente, y la
  * autorización efectiva sigue viva en el Backend. El detalle compone la misma
  * representación: cambios de estado visibles en la página de la atención.
+ *
+ * TI2-164 señala en cada fila las atenciones que requieren coordinación por
+ * un cambio de sala o de disponibilidad y las en línea sin enlace de Meet, y
+ * resume cuántas hay arriba de la lista para que no se pierdan.
  */
 export function ProfessionalAgendaPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -98,6 +106,13 @@ export function ProfessionalAgendaPage() {
       <p>Tus atenciones reservadas con la fecha vigente y su estado.</p>
       <p>Agenda consultada a la API; la autorización la decide el Backend.</p>
       <p>Horarios en {AGENDA_TIME_ZONE_LABEL}.</p>
+      <p>
+        Para coordinar una atención nueva con otros profesionales, abre el acompañamiento desde{" "}
+        <Link to="/profesional/acompanamientos" className={AGENDA_INLINE_LINK}>
+          Acompañamientos
+        </Link>
+        .
+      </p>
       <StudentPanelErrorBoundary subject="la agenda" level="section">
         <AgendaBody attempt={attempt} onRetry={() => setAttempt((value) => value + 1)} />
       </StudentPanelErrorBoundary>
@@ -108,6 +123,11 @@ export function ProfessionalAgendaPage() {
 function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void }) {
   const result = useProfessionalAgenda(attempt);
   const spaceLabels = useSpaceLabels();
+  const now = useNow();
+  const pendingLinks = usePendingOnlineLinks(
+    result?.status === "ok" ? result.appointments : NO_APPOINTMENTS,
+    now,
+  );
 
   if (result === undefined) {
     return <LoadingState label="Cargando la agenda…" />;
@@ -129,23 +149,73 @@ function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void
     );
   }
 
+  const toCoordinate = result.appointments.filter(
+    (appointment) => appointment.needsCoordination === true,
+  ).length;
+  const withoutLink = result.appointments.filter(
+    (appointment) => pendingLinks.has(appointment.id) && needsOnlineLinkCheck(appointment, now),
+  ).length;
+
   return (
-    <ul className="mt-4 grid list-none gap-3 p-0">
-      {result.appointments.map((appointment) => (
-        <li key={appointment.id} className={AGENDA_ITEM}>
-          <Link
-            to="/profesional/agenda/$appointmentId"
-            params={{ appointmentId: appointment.id }}
-            className={AGENDA_ITEM_LINK}
-          >
-            <AppointmentRowContent
-              appointment={appointment}
-              spaceLabel={spaceLabelOf(appointment, spaceLabels)}
-            />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <AgendaPendingSummary toCoordinate={toCoordinate} withoutLink={withoutLink} />
+      <ul className="mt-4 grid list-none gap-3 p-0">
+        {result.appointments.map((appointment) => (
+          <li key={appointment.id} className={AGENDA_ITEM}>
+            <Link
+              to="/profesional/agenda/$appointmentId"
+              params={{ appointmentId: appointment.id }}
+              className={AGENDA_ITEM_LINK}
+            >
+              <AppointmentRowContent
+                appointment={appointment}
+                spaceLabel={spaceLabelOf(appointment, spaceLabels)}
+                linkPending={pendingLinks.has(appointment.id)}
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const NO_APPOINTMENTS: ReadonlyArray<AgendaAppointment> = [];
+
+/**
+ * Resumen de lo que espera al Profesional (TI2-164): atenciones afectadas por
+ * un cambio y atenciones en línea sin enlace. Sin pendientes no se muestra.
+ */
+function AgendaPendingSummary({
+  toCoordinate,
+  withoutLink,
+}: {
+  toCoordinate: number;
+  withoutLink: number;
+}) {
+  if (toCoordinate === 0 && withoutLink === 0) {
+    return null;
+  }
+  return (
+    <div className="mt-4 rounded-lg border border-error bg-surface-container-lowest px-5 py-4 text-left">
+      <p className="m-0 font-semibold">Pendientes de tu agenda</p>
+      <ul className="m-0 mt-2 pl-5">
+        {toCoordinate === 0 ? null : (
+          <li>
+            {toCoordinate === 1
+              ? "1 atención requiere coordinación por un cambio de sala o de disponibilidad."
+              : `${toCoordinate} atenciones requieren coordinación por un cambio de sala o de disponibilidad.`}
+          </li>
+        )}
+        {withoutLink === 0 ? null : (
+          <li>
+            {withoutLink === 1
+              ? "1 atención en línea no tiene enlace de Google Meet."
+              : `${withoutLink} atenciones en línea no tienen enlace de Google Meet.`}
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 
@@ -163,9 +233,11 @@ function spaceLabelOf(
 function AppointmentRowContent({
   appointment,
   spaceLabel,
+  linkPending,
 }: {
   appointment: AgendaAppointment;
   spaceLabel: string | undefined;
+  linkPending: boolean;
 }) {
   return (
     <>
@@ -176,8 +248,14 @@ function AppointmentRowContent({
             {formatAppointmentTimeRange(appointment.startAt, appointment.endAt)}
           </span>
         </span>
-        <span className="inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold">
-          {appointmentStatusLabel(appointment.status)}
+        <span className="flex flex-wrap gap-2">
+          <span className={GESTION_CHIP}>{appointmentStatusLabel(appointment.status)}</span>
+          {appointment.needsCoordination === true ? (
+            <span className={GESTION_ATTENTION_CHIP}>Requiere coordinación</span>
+          ) : null}
+          {linkPending ? (
+            <span className={GESTION_ATTENTION_CHIP}>Enlace de Meet pendiente</span>
+          ) : null}
         </span>
       </span>
       <span className="flex flex-col text-base text-on-surface-variant sm:flex-row sm:flex-wrap sm:gap-x-2">
@@ -218,7 +296,9 @@ export function ProfessionalAgendaDetailPage({ appointmentId }: { appointmentId:
   }, []);
 
   return (
-    <section aria-labelledby="professional-agenda-detail-title">
+    // `#root` centra el texto de toda la Web: el detalle se alinea a la
+    // izquierda (DESIGN.md) para que formularios y textos largos se lean bien.
+    <section aria-labelledby="professional-agenda-detail-title" className="text-left">
       <h1
         id="professional-agenda-detail-title"
         ref={headingRef}
@@ -258,11 +338,23 @@ function AppointmentDetailBody({
 }) {
   const result = useAgendaAppointment(appointmentId, attempt);
   const spaceLabels = useSpaceLabels();
-  // El estado local mantiene el detalle vigente tras un cambio: la respuesta
-  // del puerto ya trae la atención actualizada.
-  const [current, setCurrent] = useState<AgendaAppointment | undefined>(undefined);
+  const now = useNow();
+  // Tras un cambio de estado se muestra la atención que devuelve el puerto,
+  // pero solo mientras no llegue otra lectura: la suscripción del Backend trae
+  // después cambios ajenos, como la justificación que entrega el Estudiante, y
+  // una copia local no debe taparlos.
+  const [changed, setChanged] = useState<{
+    readonly basedOn: AgendaAppointmentResult;
+    readonly appointment: AgendaAppointment;
+  } | null>(null);
+  // Reagendar y revisar solo devuelven el identificador: se vuelve a leer la
+  // atención. La lectura anterior sigue visible mientras llega la nueva.
+  const refresh = () => {
+    setChanged(null);
+    onRetry();
+  };
   const appointment = result?.status === "ok" ? result.appointment : undefined;
-  const shown = current ?? appointment;
+  const shown = changed !== null && changed.basedOn === result ? changed.appointment : appointment;
 
   if (result === undefined) {
     return <LoadingState label="Cargando la atención…" />;
@@ -299,7 +391,18 @@ function AppointmentDetailBody({
           <DetailRow label="Motivo de cancelación">{shown.cancelReason}</DetailRow>
         )}
       </dl>
-      <StatusChangeSection appointment={shown} onChanged={setCurrent} />
+      <StatusChangeSection
+        appointment={shown}
+        nowMs={now}
+        onChanged={(next) => setChanged({ basedOn: result, appointment: next })}
+      />
+      {canProfessionalReschedule(shown, now) ? (
+        <RescheduleSection appointment={shown} onRescheduled={refresh} />
+      ) : null}
+      <JustificationReviewSection appointment={shown} nowMs={now} onReviewed={refresh} />
+      {shown.modality === "online" && isAppointmentUpcoming(shown.status) ? (
+        <OnlineLinkSection appointmentId={shown.id} />
+      ) : null}
       <StudentPanelErrorBoundary subject="el seguimiento de la atención" level="section">
         <AppointmentFollowUpSection appointmentId={shown.id} appointmentStatus={shown.status} />
       </StudentPanelErrorBoundary>
@@ -331,12 +434,14 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
  */
 function StatusChangeSection({
   appointment,
+  nowMs,
   onChanged,
 }: {
   appointment: AgendaAppointment;
+  nowMs: number;
   onChanged: (appointment: AgendaAppointment) => void;
 }) {
-  const options = statusChangeOptions(appointment.status);
+  const options = statusChangeOptions(appointment, nowMs);
   const [selectedTo, setSelectedTo] = useState("");
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -418,10 +523,7 @@ function StatusChangeSection({
         </div>
       ) : null}
       {options.length === 0 ? (
-        <p>
-          No hay cambios disponibles desde {appointmentStatusLabel(appointment.status)}: este estado
-          es final.
-        </p>
+        <p>{noStatusChangeMessage(appointment)}</p>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-4">
           <div>
@@ -494,4 +596,16 @@ function StatusChangeSection({
       )}
     </section>
   );
+}
+
+/** Por qué no hay cambios de estado que registrar en este momento. */
+function noStatusChangeMessage(appointment: AgendaAppointment): string {
+  const status = appointmentStatusLabel(appointment.status);
+  if (isFinalAppointmentStatus(appointment.status)) {
+    return `No hay cambios disponibles desde ${status}: este estado es final.`;
+  }
+  if (appointment.status === NO_SHOW_PENDING_STATE) {
+    return "La inasistencia se resuelve al revisar la justificación.";
+  }
+  return "La asistencia se registra desde el inicio de la atención.";
 }

@@ -17,6 +17,9 @@ import type {
 } from "../shared/follow-up/follow-up-data.ts";
 import type { ClosurePreviewState } from "./professional-accompaniments-data.ts";
 import { accompanimentActions } from "./professional-accompaniments-data.ts";
+import type { AgendaPort, AgendaSlot } from "../../application/agenda/agenda-port.ts";
+import { createFictitiousAgendaAdapter } from "../../infrastructure/agenda/fictitious-agenda-adapter.ts";
+import { setAgendaPortForTests } from "./professional-agenda-data.ts";
 
 /**
  * Pruebas de los acompañamientos del Profesional (TI2-165).
@@ -265,8 +268,31 @@ function statusSection() {
   return screen.getByRole("region", { name: "Estado del acompañamiento" });
 }
 
+/** Cupo ficticio del profesional que coordina (pro-1). */
+const CUPO: AgendaSlot = {
+  id: "cupo-1",
+  professionalId: "pro-1",
+  date: "2099-01-05",
+  startAt: Date.UTC(2099, 0, 5, 13),
+  endAt: Date.UTC(2099, 0, 5, 14),
+  modality: "online",
+};
+
+/**
+ * Puerto de agenda de la coordinación (TI2-164): sin cupos salvo que la
+ * prueba los fije, para que el resto del detalle no dependa de la búsqueda.
+ */
+function puertoAgenda(overrides: Partial<AgendaPort> = {}): AgendaPort {
+  return {
+    ...createFictitiousAgendaAdapter(),
+    searchSlots: () => Promise.resolve({ status: "empty" }),
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   store.reset();
+  setAgendaPortForTests(puertoAgenda());
   mutations.pause.mockReset();
   mutations.reactivate.mockReset();
   mutations.close.mockReset();
@@ -279,6 +305,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setAgendaPortForTests(null);
   vi.restoreAllMocks();
 });
 
@@ -636,5 +663,97 @@ describe("cambio de profesionales (TI2-165)", () => {
       "sus asignaciones cambiaron",
     );
     expect(document.body.textContent).not.toContain("texto interno ficticio");
+  });
+});
+
+describe("coordinar una atención con varios profesionales (TI2-164)", () => {
+  test("busca los cupos del responsable y reserva con los profesionales adicionales", async () => {
+    const searchSlots = vi.fn<AgendaPort["searchSlots"]>(() =>
+      Promise.resolve({ status: "ok", slots: [CUPO] }),
+    );
+    const reserveSlot = vi.fn<AgendaPort["reserveSlot"]>(() =>
+      Promise.resolve({
+        status: "confirmed",
+        reservation: {
+          id: "apt-nueva",
+          slotId: CUPO.id,
+          professionalId: "pro-1",
+          modality: "online",
+          startAt: CUPO.startAt,
+          endAt: CUPO.endAt,
+        },
+      }),
+    );
+    setAgendaPortForTests(puertoAgenda({ searchSlots, reserveSlot }));
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Coordinar una atención" });
+    const horario = await within(section).findByLabelText("Horario");
+    expect(searchSlots).toHaveBeenCalledWith({
+      modality: "all",
+      context: { accompanimentId: "acc-1", professionalIds: ["pro-1"] },
+    });
+    // Quien coordina no aparece como adicional: atiende como responsable.
+    expect(within(section).queryByLabelText("Profesional Uno Ficticio")).toBeNull();
+
+    fireEvent.click(within(section).getByRole("button", { name: "Coordinar atención" }));
+    expect(await within(section).findByText("Elige el horario de la atención.")).toBeDefined();
+    expect(reserveSlot).not.toHaveBeenCalled();
+
+    fireEvent.change(horario, { target: { value: CUPO.id } });
+    fireEvent.click(within(section).getByLabelText("Profesional Dos Ficticio"));
+    fireEvent.click(within(section).getByRole("button", { name: "Coordinar atención" }));
+
+    expect(await within(section).findByText(/Atención coordinada para el/)).toBeDefined();
+    expect(reserveSlot).toHaveBeenCalledWith({
+      slotId: CUPO.id,
+      booking: { accompanimentId: "acc-1", slot: CUPO, additionalProfessionalIds: ["pro-2"] },
+    });
+    expect(
+      within(section)
+        .getByRole("link", { name: "Ver la atención en la agenda" })
+        .getAttribute("href"),
+    ).toBe("/profesional/agenda/apt-nueva");
+  });
+
+  test("si un adicional no tiene disponibilidad se explica y no se confirma", async () => {
+    setAgendaPortForTests(
+      puertoAgenda({
+        searchSlots: () => Promise.resolve({ status: "ok", slots: [CUPO] }),
+        reserveSlot: () => Promise.resolve({ status: "no_availability", code: "no_availability" }),
+      }),
+    );
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Coordinar una atención" });
+    fireEvent.change(await within(section).findByLabelText("Horario"), {
+      target: { value: CUPO.id },
+    });
+    fireEvent.click(within(section).getByLabelText("Profesional Dos Ficticio"));
+    fireEvent.click(within(section).getByRole("button", { name: "Coordinar atención" }));
+
+    expect((await within(section).findByRole("alert")).textContent).toBe(
+      "Ese horario ya no está disponible para todos los participantes. Elige otro.",
+    );
+    expect(within(section).queryByText(/Atención coordinada/)).toBeNull();
+  });
+
+  test("sin cupos publicados lo explica y no ofrece coordinar", async () => {
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Coordinar una atención" });
+    expect(await within(section).findByText(/No hay horarios disponibles/)).toBeDefined();
+    expect(within(section).queryByRole("button", { name: "Coordinar atención" })).toBeNull();
+  });
+
+  test("un acompañamiento pausado no ofrece coordinar atenciones", async () => {
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1, "paused"));
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    await screen.findByText(OBJETIVO_1);
+    expect(screen.queryByRole("region", { name: "Coordinar una atención" })).toBeNull();
   });
 });
