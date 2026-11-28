@@ -15,6 +15,7 @@ import {
   EMPTY_EXCEPTION_FORM,
   getAgendaPort,
   toSaveBlockInput,
+  useActiveSpaceOptions,
   toSaveExceptionInput,
   useProfessionalAvailability,
   validateBlockForm,
@@ -274,6 +275,7 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
       ) : null}
       {openForm === "exception" ? (
         <ExceptionFormDialog
+          blocks={blocks}
           onCancel={() => setOpenForm(null)}
           onSaved={(exception) => {
             setExtraExceptions((prev) => [...prev, exception]);
@@ -393,6 +395,77 @@ function FormDialog({
   );
 }
 
+/**
+ * Selector de sala de una ventana presencial (TI4-70): ofrece solo las salas
+ * vigentes del catálogo de Administración, con su nombre, en vez de pedir un
+ * identificador escrito a mano.
+ */
+function SpaceSelect({
+  id,
+  value,
+  error,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  error: string | undefined;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const spaces = useActiveSpaceOptions();
+  const errorId = `${id}-error`;
+  const statusId = `${id}-status`;
+  const options = spaces?.status === "ok" ? spaces.options : [];
+  const statusText =
+    spaces === undefined
+      ? "Cargando las salas…"
+      : spaces.status === "empty"
+        ? "No hay salas vigentes. Pide a Administración que registre una."
+        : spaces.status === "unavailable"
+          ? "No pudimos cargar las salas. Cierra el formulario e inténtalo de nuevo."
+          : null;
+  const describedBy = [statusText === null ? null : statusId, error === undefined ? null : errorId]
+    .filter((part) => part !== null)
+    .join(" ");
+  return (
+    <div>
+      <label htmlFor={id}>Sala</label>
+      <select
+        className={fieldClass(error)}
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error !== undefined}
+        aria-describedby={describedBy === "" ? undefined : describedBy}
+        disabled={disabled || options.length === 0}
+      >
+        <option value="">Elige una sala</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {statusText === null ? null : (
+        <p id={statusId} role="status" className="student-portal__item-meta">
+          {statusText}
+        </p>
+      )}
+      {error !== undefined ? (
+        <p id={errorId} role="alert" className="student-portal__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Nombre de un bloque propio en el selector de la cancelación puntual. */
+function blockOptionLabel(block: AvailabilityBlock): string {
+  return `${weekdayLabel(block.weekday)}, ${formatWindowRange(block.startMinute, block.endMinute)}, ${availabilityModalityLabel(block.modality).toLowerCase()}`;
+}
+
 /** Mientras se guarda, Escape no cierra: el resultado aún no se conoce. */
 function ignoreClose() {}
 
@@ -454,7 +527,12 @@ function BlockFormDialog({
   const formRef = useFocusFirstInvalid(fieldErrors);
 
   function setField<Key extends keyof BlockFormState>(key: Key, value: string) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    // La sala solo aplica a la modalidad presencial: se descarta al cambiarla.
+    setForm((prev) => ({
+      ...prev,
+      [key]: value,
+      ...(key === "modality" && value !== "inPerson" ? { spaceId: "" } : {}),
+    }));
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -604,25 +682,15 @@ function BlockFormDialog({
             </p>
           ) : null}
         </div>
-        <div>
-          <label htmlFor="block-space">Referencia al espacio (solo presencial)</label>
-          <input
-            className={fieldClass(fieldErrors.spaceId)}
+        {form.modality === "inPerson" ? (
+          <SpaceSelect
             id="block-space"
-            type="text"
-            placeholder="esp-1"
             value={form.spaceId}
-            onChange={(event) => setField("spaceId", event.target.value)}
-            aria-invalid={fieldErrors.spaceId !== undefined}
-            aria-describedby={fieldErrors.spaceId !== undefined ? "block-space-error" : undefined}
+            error={fieldErrors.spaceId}
             disabled={pending}
+            onChange={(value) => setField("spaceId", value)}
           />
-          {fieldErrors.spaceId !== undefined ? (
-            <p id="block-space-error" role="alert" className="student-portal__error">
-              {fieldErrors.spaceId}
-            </p>
-          ) : null}
-        </div>
+        ) : null}
         {denied ? (
           <p role="alert" className="student-portal__error">
             No autorizado. Pide acceso por el canal oficial si corresponde.
@@ -640,9 +708,12 @@ function BlockFormDialog({
 }
 
 function ExceptionFormDialog({
+  blocks,
   onSaved,
   onCancel,
 }: {
+  /** Bloques propios vigentes: la cancelación puntual elige uno de ellos. */
+  blocks: ReadonlyArray<AvailabilityBlock>;
   onSaved: (exception: AvailabilityException) => void;
   onCancel: () => void;
 }) {
@@ -654,7 +725,13 @@ function ExceptionFormDialog({
   const formRef = useFocusFirstInvalid(fieldErrors);
 
   function setField<Key extends keyof ExceptionFormState>(key: Key, value: string) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    // El bloque solo aplica a la cancelación y la sala a la ventana presencial.
+    setForm((prev) => ({
+      ...prev,
+      [key]: value,
+      ...(key === "kind" && value !== "cancelled" ? { blockId: "" } : {}),
+      ...(key === "modality" && value !== "inPerson" ? { spaceId: "" } : {}),
+    }));
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -736,27 +813,34 @@ function ExceptionFormDialog({
             </p>
           ) : null}
         </div>
-        <div>
-          <label htmlFor="exception-block">Bloque afectado (solo cancelación puntual)</label>
-          <input
-            className={fieldClass(fieldErrors.blockId)}
-            id="exception-block"
-            type="text"
-            placeholder="bloque-ficticio-1"
-            value={form.blockId}
-            onChange={(event) => setField("blockId", event.target.value)}
-            aria-invalid={fieldErrors.blockId !== undefined}
-            aria-describedby={
-              fieldErrors.blockId !== undefined ? "exception-block-error" : undefined
-            }
-            disabled={pending}
-          />
-          {fieldErrors.blockId !== undefined ? (
-            <p id="exception-block-error" role="alert" className="student-portal__error">
-              {fieldErrors.blockId}
-            </p>
-          ) : null}
-        </div>
+        {form.kind === "cancelled" ? (
+          <div>
+            <label htmlFor="exception-block">Qué se cancela</label>
+            <select
+              className={fieldClass(fieldErrors.blockId)}
+              id="exception-block"
+              value={form.blockId}
+              onChange={(event) => setField("blockId", event.target.value)}
+              aria-invalid={fieldErrors.blockId !== undefined}
+              aria-describedby={
+                fieldErrors.blockId !== undefined ? "exception-block-error" : undefined
+              }
+              disabled={pending}
+            >
+              <option value="">Todo el día</option>
+              {blocks.map((block) => (
+                <option key={block.id} value={block.id}>
+                  {blockOptionLabel(block)}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.blockId !== undefined ? (
+              <p id="exception-block-error" role="alert" className="student-portal__error">
+                {fieldErrors.blockId}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {isAdded ? (
           <>
             <div>
@@ -848,27 +932,15 @@ function ExceptionFormDialog({
                 </p>
               ) : null}
             </div>
-            <div>
-              <label htmlFor="exception-space">Referencia al espacio (solo presencial)</label>
-              <input
-                className={fieldClass(fieldErrors.spaceId)}
+            {form.modality === "inPerson" ? (
+              <SpaceSelect
                 id="exception-space"
-                type="text"
-                placeholder="esp-1"
                 value={form.spaceId}
-                onChange={(event) => setField("spaceId", event.target.value)}
-                aria-invalid={fieldErrors.spaceId !== undefined}
-                aria-describedby={
-                  fieldErrors.spaceId !== undefined ? "exception-space-error" : undefined
-                }
+                error={fieldErrors.spaceId}
                 disabled={pending}
+                onChange={(value) => setField("spaceId", value)}
               />
-              {fieldErrors.spaceId !== undefined ? (
-                <p id="exception-space-error" role="alert" className="student-portal__error">
-                  {fieldErrors.spaceId}
-                </p>
-              ) : null}
-            </div>
+            ) : null}
           </>
         ) : null}
         {denied ? (

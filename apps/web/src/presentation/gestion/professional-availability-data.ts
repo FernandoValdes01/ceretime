@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toSpaceLabel } from "../../../../../convex/domain/index.ts";
 import type {
   AgendaPort,
   ListAvailabilityResult,
@@ -66,6 +67,55 @@ export function useProfessionalAvailability(attempt: number) {
       cancelled = true;
     };
   }, [attempt]);
+
+  return result;
+}
+
+/** Sala vigente que se puede elegir en el editor, con su nombre legible. */
+export type SpaceOption = { readonly id: string; readonly label: string };
+
+/**
+ * Salas que ofrece el selector del editor (TI4-70): el mismo catálogo que
+ * edita Administración, que `listSpaces` entrega solo con las vigentes. Así el
+ * Profesional elige una sala en vez de escribir su identificador. `undefined`
+ * mientras carga.
+ */
+export type SpaceOptionsResult =
+  | { readonly status: "ok"; readonly options: ReadonlyArray<SpaceOption> }
+  | { readonly status: "empty" }
+  | { readonly status: "unavailable" };
+
+export function useActiveSpaceOptions(): SpaceOptionsResult | undefined {
+  const [result, setResult] = useState<SpaceOptionsResult | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAgendaPort()
+      .listSpaces()
+      .then(
+        (spaces): SpaceOptionsResult =>
+          spaces.status === "ok"
+            ? {
+                status: "ok",
+                options: spaces.spaces.map((space) => ({
+                  id: space.id,
+                  label: toSpaceLabel(space),
+                })),
+              }
+            : spaces.status === "empty"
+              ? { status: "empty" }
+              : { status: "unavailable" },
+        (): SpaceOptionsResult => ({ status: "unavailable" }),
+      )
+      .then((next) => {
+        if (!cancelled) {
+          setResult(next);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return result;
 }
@@ -170,10 +220,10 @@ function validateWindowFields(
     errors[`${prefix}modality`] = "Elige presencial o en línea.";
   }
   if (modality === "inPerson" && spaceId.trim() === "") {
-    errors[`${prefix}spaceId`] = "La atención presencial requiere referencia al espacio.";
+    errors[`${prefix}spaceId`] = "Elige la sala de la atención presencial.";
   }
   if (modality === "online" && spaceId.trim() !== "") {
-    errors[`${prefix}spaceId`] = "La atención en línea no lleva referencia a espacio.";
+    errors[`${prefix}spaceId`] = "La atención en línea no lleva sala.";
   }
   return { errors, startMinute, endMinute };
 }
