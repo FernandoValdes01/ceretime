@@ -94,8 +94,9 @@ function ScheduleSearchBody({ context }: { context: SlotSearchContext }) {
 
   return (
     <>
-      <fieldset>
-        <legend>Modalidad</legend>
+      {/* El filtro se separa de los resultados y alinea su leyenda con las opciones (DESIGN.md). */}
+      <fieldset className="m-0 mb-6 border-0 p-0 text-left">
+        <legend className="mb-2 p-0 font-semibold">Modalidad</legend>
         <div className="flex flex-wrap gap-2">
           {modalityFilterOptions().map((option) => (
             <label
