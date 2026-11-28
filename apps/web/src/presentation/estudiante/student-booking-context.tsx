@@ -21,10 +21,13 @@ import { getAgendaPort } from "./schedule-search-data.ts";
 const OWNED_ACCOMPANIMENTS_LIMIT = 50;
 
 function useOwnActiveAccompaniments() {
+  // El Backend filtra por estado antes de paginar (TI4-84): los cerrados no
+  // ocupan la página y un activo nunca queda fuera del tope.
   const owned = useQuery(api.presentation.accompaniments.listOwnedAccompaniments, {
     paginationOpts: { numItems: OWNED_ACCOMPANIMENTS_LIMIT, cursor: null },
+    status: "active",
   });
-  return owned?.page.filter((accompaniment) => accompaniment.status === "active");
+  return owned?.page;
 }
 
 function useBookingProfessionals(accompanimentId: string | undefined, attempt: number) {
