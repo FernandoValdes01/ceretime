@@ -401,13 +401,17 @@ describe("límites de navegación por rol (TI2-20)", () => {
         href === "/administrador" ||
           href === "/administrador/cuentas" ||
           href === "/administrador/espacios" ||
-          href === "/administrador/privacidad",
+          href === "/administrador/privacidad" ||
+          href === "/administrador/reportes",
       ).toBe(true);
     }
-    // El editor de espacios (TI2-04), las cuentas (TI2-169) y las solicitudes
-    // de privacidad (TI2-171) son las vistas propias del Administrador.
+    // El editor de espacios (TI2-04), las cuentas (TI2-169), las solicitudes
+    // de privacidad (TI2-171) y los reportes agregados (TI2-175) son las
+    // vistas propias del Administrador.
     expect(hrefs).toContain("/administrador/espacios");
     expect(hrefs).toContain("/administrador/cuentas");
+    expect(hrefs).toContain("/administrador/privacidad");
+    expect(hrefs).toContain("/administrador/reportes");
   });
 
   test("la Administración usa menú lateral con la navegación y el cierre de sesión abajo", async () => {
@@ -427,7 +431,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent?.trim()),
-    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad"]);
+    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad", "Reportes"]);
     expect(
       within(sidebar as HTMLElement).getByRole("button", { name: "Cerrar sesión" }),
     ).toBeDefined();
