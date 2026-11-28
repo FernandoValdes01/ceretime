@@ -415,6 +415,12 @@ export type AgendaAppointment = Pick<
 
 /** Lista de las atenciones propias del rol vigente (Profesional en TI2-115, Estudiante en TI2-114); el Backend resuelve el rol. */
 /**
+ * Período de lectura de la agenda en fechas civiles `AAAA-MM-DD`, ambos
+ * extremos incluidos. Sin período, el adaptador usa su ventana vigente.
+ */
+export type AgendaRange = { readonly from: string; readonly to: string };
+
+/**
  * Lectura de la agenda. `loadingMore` marca una lista parcial (TI4-70): la
  * suscripción entrega la primera página apenas llega y agrega las siguientes.
  */
@@ -491,7 +497,7 @@ export interface AgendaPort {
   updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult>;
   setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult>;
   removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult>;
-  listAppointments(): Promise<ListAppointmentsResult>;
+  listAppointments(range?: AgendaRange): Promise<ListAppointmentsResult>;
   getAppointment(appointmentId: string): Promise<AgendaAppointmentResult>;
   changeAppointmentStatus(
     input: ChangeAppointmentStatusInput,
@@ -504,7 +510,10 @@ export interface AgendaPort {
    * cambios sin recargar la vista; el adaptador ficticio puede omitirla y las
    * páginas caen a la lectura puntual.
    */
-  watchAppointments?(onChange: (result: ListAppointmentsResult) => void): AgendaUnsubscribe;
+  watchAppointments?(
+    onChange: (result: ListAppointmentsResult) => void,
+    range?: AgendaRange,
+  ): AgendaUnsubscribe;
   /** Suscripción opcional al detalle de una atención. */
   watchAppointment?(
     appointmentId: string,

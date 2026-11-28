@@ -4,16 +4,14 @@ import type { Space } from "../../../../../convex/domain/index.ts";
 import type {
   AgendaAppointment,
   AgendaAppointmentResult,
+  AgendaRange,
   ListAppointmentsResult,
   OnlineAccessResult,
 } from "../../application/agenda/agenda-port.ts";
 import { getAgendaPort } from "./schedule-search-data.ts";
 
-/** Ventana de la lista según el adaptador, para declararla en pantalla. */
-export {
-  AGENDA_DAYS_AFTER,
-  AGENDA_DAYS_BEFORE,
-} from "../../infrastructure/agenda/convex-agenda-adapter.ts";
+/** Períodos de la lista según el adaptador, para declararlos en pantalla. */
+export { agendaRangeAt } from "../../infrastructure/agenda/convex-agenda-adapter.ts";
 
 /**
  * Lectura de las atenciones propias del Estudiante (TI2-114).
@@ -41,22 +39,27 @@ function sharedViewOf(appointment: AgendaAppointment): AgendaAppointment {
     : { ...appointment, cancelReason: undefined };
 }
 
-/** Lista de las atenciones propias, con la vista `shared` aplicada. */
-export function useStudentAppointments(attempt: number): ListAppointmentsResult | undefined {
-  // El resultado recuerda a qué intento pertenece: al reintentar se deriva la
-  // carga en el render, sin conservar el error anterior mientras llega la
-  // respuesta nueva.
+/** Lista de las atenciones propias del período, con la vista `shared` aplicada. */
+export function useStudentAppointments(
+  attempt: number,
+  range: AgendaRange,
+): ListAppointmentsResult | undefined {
+  // El resultado recuerda a qué intento y período pertenece: al reintentar o
+  // cambiar de período se deriva la carga en el render, sin conservar la
+  // respuesta anterior mientras llega la nueva.
+  const { from, to } = range;
+  const key = `${attempt}:${from}:${to}`;
   const [entry, setEntry] = useState<{
-    attempt: number;
+    key: string;
     result?: ListAppointmentsResult;
-  }>({ attempt });
+  }>({ key });
 
   useEffect(() => {
     let cancelled = false;
     const apply = (next: ListAppointmentsResult) => {
       if (!cancelled) {
         setEntry({
-          attempt,
+          key,
           result:
             next.status === "ok"
               ? { ...next, appointments: next.appointments.map(sharedViewOf) }
@@ -66,13 +69,13 @@ export function useStudentAppointments(attempt: number): ListAppointmentsResult 
     };
     const port = getAgendaPort();
     if (port.watchAppointments !== undefined) {
-      const unsubscribe = port.watchAppointments(apply);
+      const unsubscribe = port.watchAppointments(apply, { from, to });
       return () => {
         cancelled = true;
         unsubscribe();
       };
     }
-    port.listAppointments().then(apply, () => {
+    port.listAppointments({ from, to }).then(apply, () => {
       if (!cancelled) {
         apply({
           status: "error",
@@ -83,9 +86,9 @@ export function useStudentAppointments(attempt: number): ListAppointmentsResult 
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [key, from, to]);
 
-  return entry.attempt === attempt ? entry.result : undefined;
+  return entry.key === key ? entry.result : undefined;
 }
 
 /**

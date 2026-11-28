@@ -9,8 +9,7 @@ import {
   modalityLabel,
 } from "./agenda-labels.ts";
 import {
-  AGENDA_DAYS_AFTER,
-  AGENDA_DAYS_BEFORE,
+  agendaRangeAt,
   useSpaceLabels,
   useStudentAppointment,
   useStudentAppointments,
@@ -18,7 +17,7 @@ import {
 } from "./student-appointments-page-data.ts";
 import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import { StudentAppointmentFollowUp } from "./student-follow-up.tsx";
-import type { AgendaAppointment } from "../../application/agenda/agenda-port.ts";
+import type { AgendaAppointment, AgendaRange } from "../../application/agenda/agenda-port.ts";
 import { AppointmentAccess } from "./appointment-access.tsx";
 import { AppointmentJustification } from "./appointment-justification.tsx";
 import { CancelAppointmentForm } from "./cancel-appointment-form.tsx";
@@ -32,9 +31,11 @@ import {
   CARD_CLASS,
   CARD_SURFACE_CLASS,
   PRIMARY_LINK_CLASS,
+  SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from "./student-page-classes.ts";
 import { useNow } from "../shared/use-now.ts";
+import { formatCivilDateWithYear } from "../shared/date-format.ts";
 
 /**
  * Foco visible de 3px según DESIGN.md, compartido por enlaces y acciones.
@@ -68,11 +69,13 @@ const STATUS_CHIP_CLASS =
   "inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold";
 
 /**
- * Período que cubre la lista, en días civiles. La lectura real pide una
- * ventana acotada: lo dice en pantalla para que el vacío no se lea como
- * "nunca tuviste atenciones".
+ * Período que cubre la lista con su fecha de inicio y de término (TI4-70).
+ * La lectura real pide una ventana acotada: lo dice en pantalla para que el
+ * vacío no se lea como "nunca tuviste atenciones".
  */
-const PERIODO_LISTA = `los últimos ${AGENDA_DAYS_BEFORE} días y los próximos ${AGENDA_DAYS_AFTER}`;
+function periodLabel(range: AgendaRange): string {
+  return `del ${formatCivilDateWithYear(range.from)} al ${formatCivilDateWithYear(range.to)}`;
+}
 
 /**
  * Lista de las atenciones propias del Estudiante (TI2-114).
@@ -87,6 +90,11 @@ const PERIODO_LISTA = `los últimos ${AGENDA_DAYS_BEFORE} días y los próximos 
 export function StudentAppointmentsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [attempt, setAttempt] = useState(0);
+  // El día de referencia se fija al entrar: los períodos no se corren solos
+  // si la página queda abierta pasada la medianoche.
+  const [openedAt] = useState(() => Date.now());
+  const [offset, setOffset] = useState(0);
+  const range = agendaRangeAt(openedAt, offset);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -102,10 +110,34 @@ export function StudentAppointmentsPage() {
       >
         Atenciones
       </h1>
-      <p>Revisa tus atenciones de {PERIODO_LISTA}, con el estado de cada una.</p>
+      <p aria-live="polite">
+        Revisa tus atenciones {periodLabel(range)}, con el estado de cada una.
+      </p>
+      <div role="group" aria-label="Período de atenciones" className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_CLASS}
+          onClick={() => setOffset((value) => value - 1)}
+        >
+          Período anterior
+        </button>
+        {offset === 0 ? null : (
+          <button type="button" className={SECONDARY_BUTTON_CLASS} onClick={() => setOffset(0)}>
+            Volver al período actual
+          </button>
+        )}
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_CLASS}
+          onClick={() => setOffset((value) => value + 1)}
+        >
+          Período siguiente
+        </button>
+      </div>
       <StudentPanelErrorBoundary subject="tus atenciones" level="section">
         <AppointmentsBody
           attempt={attempt}
+          range={range}
           // El botón desaparece al reintentar: el foco pasa al título para no perderse.
           onRetry={() => {
             setAttempt((value) => value + 1);
@@ -120,14 +152,16 @@ export function StudentAppointmentsPage() {
 
 function AppointmentsBody({
   attempt,
+  range,
   onRetry,
   onFocusTitle,
 }: {
   attempt: number;
+  range: AgendaRange;
   onRetry: () => void;
   onFocusTitle: () => void;
 }) {
-  const result = useStudentAppointments(attempt);
+  const result = useStudentAppointments(attempt, range);
   const spaceLabels = useSpaceLabels();
 
   if (result === undefined) {
@@ -144,7 +178,7 @@ function AppointmentsBody({
 
   if (result.status === "empty") {
     return (
-      <EmptyState title={`No tienes atenciones en ${PERIODO_LISTA}.`}>
+      <EmptyState title={`No tienes atenciones ${periodLabel(range)}.`}>
         <p>Cuando reserves un horario, aparecerá aquí con su estado.</p>
       </EmptyState>
     );

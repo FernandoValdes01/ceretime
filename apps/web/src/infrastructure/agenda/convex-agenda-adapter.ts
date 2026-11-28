@@ -20,6 +20,7 @@ import type {
   AgendaAppointment,
   AgendaAppointmentResult,
   AgendaPort,
+  AgendaRange,
   AgendaSlot,
   AgendaUnsubscribe,
   AvailabilityChangeResult,
@@ -219,8 +220,19 @@ function agendaRange(nowMs: number): { readonly from: string; readonly to: strin
   return { from, to: civilDatePlus(from, AGENDA_WINDOW_DAYS - 1) };
 }
 
-function appointmentsArgs(nowMs: number): AppointmentsArgs {
-  const range = agendaRange(nowMs);
+/**
+ * Ventana de la agenda desplazada `offset` períodos completos (TI4-70): cada
+ * período dura lo mismo que la ventana vigente, así que nunca supera el tope
+ * de 92 días de la API.
+ */
+export function agendaRangeAt(nowMs: number, offset = 0): AgendaRange {
+  const current = agendaRange(nowMs);
+  const shift = offset * AGENDA_WINDOW_DAYS;
+  return { from: civilDatePlus(current.from, shift), to: civilDatePlus(current.to, shift) };
+}
+
+function appointmentsArgs(nowMs: number, period?: AgendaRange): AppointmentsArgs {
+  const range = period ?? agendaRange(nowMs);
   return {
     from: range.from,
     to: range.to,
@@ -874,9 +886,9 @@ export function createConvexAgendaAdapter(
     }
   }
 
-  async function listAppointments(): Promise<ListAppointmentsResult> {
+  async function listAppointments(range?: AgendaRange): Promise<ListAppointmentsResult> {
     try {
-      const args = appointmentsArgs(now());
+      const args = appointmentsArgs(now(), range);
       const first = await client.query(api.presentation.appointments.listAppointments, args);
       return await readAllAppointmentPages(first, args);
     } catch (error) {
@@ -931,15 +943,16 @@ export function createConvexAgendaAdapter(
    */
   function watchAppointments(
     onChange: (result: ListAppointmentsResult) => void,
+    range?: AgendaRange,
   ): AgendaUnsubscribe {
     if (client.watchQuery === undefined) {
-      void listAppointments().then(onChange);
+      void listAppointments(range).then(onChange);
       return () => {};
     }
     // `ConvexReactClient.watchQuery` usa `this.sync` internamente: se conserva
     // el receptor o el cliente real falla al ejecutarlo como función suelta.
     const watchQuery = client.watchQuery.bind(client);
-    const args = appointmentsArgs(now());
+    const args = appointmentsArgs(now(), range);
     const pages = new Map<
       string,
       { readonly unsubscribe: () => void; readonly local: () => AppointmentsPage | undefined }

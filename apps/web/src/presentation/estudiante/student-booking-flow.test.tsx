@@ -744,7 +744,7 @@ describe("atenciones propias tras reservar (TI2-124 sobre TI2-114)", () => {
 
   test("la lista abierta refleja reserva y cancelación sin recargar", async () => {
     renderAt(ATENCIONES);
-    expect(await screen.findByText(/No tienes atenciones en/)).toBeDefined();
+    expect(await screen.findByText(/No tienes atenciones del/)).toBeDefined();
 
     let appointmentId = "";
     act(() => {
