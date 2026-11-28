@@ -5,7 +5,10 @@ import {
   toOfficialChannelCoordination,
   type NoCompatibleSlotReason,
 } from "../../../../../convex/domain/index.ts";
-import type { ListAppointmentsResult } from "../../application/agenda/agenda-port.ts";
+import type {
+  ListAppointmentsResult,
+  SlotSearchResult,
+} from "../../application/agenda/agenda-port.ts";
 import { createConvexAgendaAdapter, type ConvexAgendaClient } from "./convex-agenda-adapter.ts";
 
 /**
@@ -28,7 +31,7 @@ const LIST_APPOINTMENTS = "presentation/appointments:listAppointments";
 const GET_APPOINTMENT = "presentation/appointments:getAppointment";
 const CANCEL_APPOINTMENT = "presentation/appointments:cancelAppointment";
 const RECORD_ATTENDANCE = "presentation/appointments:recordAppointmentAttendance";
-const SEARCH_SLOTS = "presentation/availability:searchSlots";
+const SEARCH_SLOTS = "presentation/availability:searchAccompanimentSlots";
 const LIST_BOOKABLE = "presentation/availability:listBookableProfessionals";
 const BOOK_APPOINTMENT = "presentation/appointments:bookAppointment";
 const LIST_SPACES = "presentation/spaces:listSpaces";
@@ -699,7 +702,7 @@ describe("catálogo de espacios contra la API (TI2-125)", () => {
 
 describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
   const CONTEXT = { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1"] };
-  const SEARCH_ARGS = { accompanimentId: "acompanamiento-1", professionalId: "pro-1" };
+  const SEARCH_ARGS = { accompanimentId: "acompanamiento-1" };
   const IN_PERSON = {
     id: "cupo-1",
     professionalId: "pro-1",
@@ -754,95 +757,99 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     slot: { ...SLOT_IN_PERSON },
   };
 
-  test("recorre las páginas con la ventana de 92 días y resuelve la sala", async () => {
+  const LOCATION = {
+    campus: "San Juan Pablo II",
+    building: "A",
+    floor: "1",
+    room: "101",
+    accessConditions: "",
+    arrivalInstructions: "",
+  };
+
+  test("TI4-70: una consulta por página del acompañamiento y la sala del propio cupo", async () => {
     const fake = createFakeClient({
       query: {
         [SEARCH_SLOTS]: (args) =>
-          args.cursor === undefined ? slotsPage([SLOT_IN_PERSON], "c2") : slotsPage([SLOT_ONLINE]),
-        [LIST_SPACES]: () => page([SPACE]),
+          args.cursor === undefined
+            ? slotsPage([{ ...SLOT_IN_PERSON, space: LOCATION }], "c2")
+            : slotsPage([SLOT_ONLINE]),
       },
     });
 
     const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
 
-    const searches = fake.calls.filter((call) => call.name === SEARCH_SLOTS);
-    expect(searches.map((call) => call.args)).toEqual([
-      {
-        ...SEARCH_ARGS,
-        from: "2026-10-31",
-        to: "2027-01-30",
-        limit: 50,
-        version: "v1",
-      },
-      {
-        ...SEARCH_ARGS,
-        from: "2026-10-31",
-        to: "2027-01-30",
-        limit: 50,
-        cursor: "c2",
-        version: "v1",
-      },
+    // Dos páginas, dos consultas: sin una búsqueda por profesional ni el catálogo de salas.
+    expect(fake.calls.map((call) => [call.name, call.args])).toEqual([
+      [
+        SEARCH_SLOTS,
+        { ...SEARCH_ARGS, from: "2026-10-31", to: "2027-01-30", limit: 50, version: "v1" },
+      ],
+      [
+        SEARCH_SLOTS,
+        {
+          ...SEARCH_ARGS,
+          from: "2026-10-31",
+          to: "2027-01-30",
+          limit: 50,
+          cursor: "c2",
+          version: "v1",
+        },
+      ],
     ]);
     expect(result).toEqual({
       status: "ok",
-      slots: [{ ...IN_PERSON, spaceLabel: expect.stringContaining("101") }, ONLINE],
+      slots: [
+        { ...IN_PERSON, space: LOCATION, spaceLabel: "San Juan Pablo II · A · 1 · 101" },
+        ONLINE,
+      ],
     });
   });
 
-  test("junta los cupos de todos los profesionales por hora de inicio", async () => {
-    const OTHER = { ...ONLINE, id: "cupo-3", professionalId: "pro-2", startAt: 1, endAt: 2 };
+  test("TI4-70: con la segunda página lenta, la primera llega antes marcada como parcial", async () => {
+    let soltarSegunda: () => void = () => {};
+    const segunda = new Promise<void>((resolve) => {
+      soltarSegunda = resolve;
+    });
     const fake = createFakeClient({
       query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.professionalId === "pro-1"
-            ? slotsPage([SLOT_ONLINE])
-            : slotsPage([{ ...OTHER, version: "v1" }]),
+        [SEARCH_SLOTS]: async (args) => {
+          if (args.cursor === undefined) {
+            return slotsPage([SLOT_ONLINE], "c2");
+          }
+          await segunda;
+          return slotsPage([{ ...SLOT_IN_PERSON, startAt: SLOT_ONLINE.startAt + 86_400_000 }]);
+        },
       },
     });
+    const parciales: SlotSearchResult[] = [];
 
-    await expect(
-      fake.adapter().searchSlots({
-        modality: "all",
-        context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-      }),
-    ).resolves.toEqual({ status: "ok", slots: [OTHER, ONLINE] });
-  });
+    const pendiente = fake
+      .adapter()
+      .searchSlots({ modality: "all", context: CONTEXT }, (parcial) => parciales.push(parcial));
+    await flush();
 
-  test("dos profesionales a la misma hora se muestran como una sola opción", async () => {
-    const OTRO_PROFESIONAL = { ...SLOT_ONLINE, id: "cupo-3", professionalId: "pro-2" };
-    const OTRO_FIN = {
-      ...SLOT_ONLINE,
-      id: "cupo-4",
-      professionalId: "pro-2",
-      endAt: SLOT_ONLINE.endAt + 1_800_000,
-    };
-    const OTRA_SALA = {
-      ...SLOT_IN_PERSON,
-      id: "cupo-5",
-      professionalId: "pro-2",
-      spaceId: "esp-2",
-    };
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.professionalId === "pro-1"
-            ? slotsPage([SLOT_IN_PERSON, SLOT_ONLINE])
-            : slotsPage([OTRA_SALA, OTRO_PROFESIONAL, OTRO_FIN]),
-        [LIST_SPACES]: () => page([SPACE]),
-      },
-    });
+    expect(parciales).toEqual([{ status: "ok", slots: [ONLINE], loadingMore: true }]);
 
-    const result = await fake.adapter().searchSlots({
-      modality: "all",
-      context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-    });
-
-    expect(result).toMatchObject({ status: "ok" });
-    expect(result.status === "ok" ? result.slots.map((slot) => slot.id) : []).toEqual([
-      "cupo-1",
-      "cupo-5",
+    soltarSegunda();
+    const final = await pendiente;
+    expect(final.status === "ok" ? final.slots.map((slot) => slot.id) : []).toEqual([
       "cupo-2",
-      "cupo-4",
+      "cupo-1",
+    ]);
+    expect(final).not.toHaveProperty("loadingMore");
+  });
+
+  test("TI4-70: cupos equivalentes los resuelve el servidor; la Web no descarta ninguno", async () => {
+    const OTRO_PROFESIONAL = { ...SLOT_ONLINE, id: "cupo-3", professionalId: "pro-2" };
+    const fake = createFakeClient({
+      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE, OTRO_PROFESIONAL]) },
+    });
+
+    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
+
+    expect(result.status === "ok" ? result.slots.map((slot) => slot.id) : []).toEqual([
+      "cupo-2",
+      "cupo-3",
     ]);
   });
 
@@ -860,63 +867,12 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     expect(fake.calls).toHaveLength(40);
   });
 
-  test("un profesional sin cupo no oculta los cupos de los demás", async () => {
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.professionalId === "pro-1"
-            ? noCompatibleSlot("slots_occupied")()
-            : slotsPage([SLOT_ONLINE]),
-      },
-    });
-
-    await expect(
-      fake.adapter().searchSlots({
-        modality: "all",
-        context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-      }),
-    ).resolves.toEqual({ status: "ok", slots: [ONLINE] });
-  });
-
-  test("sin cupo con ningún profesional entrega la coordinación del motivo de mayor prioridad", async () => {
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          noCompatibleSlot(args.professionalId === "pro-1" ? "needs_not_met" : "slots_occupied")(),
-      },
-    });
-
-    await expect(
-      fake.adapter().searchSlots({
-        modality: "all",
-        context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-      }),
-    ).resolves.toEqual({
-      status: "no_availability",
-      code: "no_availability",
-      coordination: toOfficialChannelCoordination("acompanamiento-1", "slots_occupied"),
-    });
-  });
-
   test("filtrar una modalidad sin filas responde vacío, no falta de cupo", async () => {
     const fake = createFakeClient({ query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE]) } });
 
     await expect(
       fake.adapter().searchSlots({ modality: "inPerson", context: CONTEXT }),
     ).resolves.toEqual({ status: "empty" });
-  });
-
-  test("si falla el catálogo, el cupo sigue disponible sin etiqueta", async () => {
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: () => slotsPage([SLOT_IN_PERSON]),
-        [LIST_SPACES]: publicError("unauthorized", "No autorizado"),
-      },
-    });
-
-    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
-
-    expect(result).toEqual({ status: "ok", slots: [IN_PERSON] });
   });
 
   test.each([

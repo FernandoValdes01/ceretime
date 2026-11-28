@@ -171,9 +171,9 @@ function searchAnnouncement(result: SlotSearchResult | undefined): string {
   if (result.status === "denied") {
     return "Sin acceso a los horarios.";
   }
-  return result.slots.length === 1
-    ? "1 cupo disponible."
-    : `${result.slots.length} cupos disponibles.`;
+  const count =
+    result.slots.length === 1 ? "1 cupo disponible." : `${result.slots.length} cupos disponibles.`;
+  return result.loadingMore === true ? `${count} Cargando más horarios.` : count;
 }
 
 function SlotSearchResult({
@@ -233,14 +233,25 @@ function SlotSearchResult({
     );
   }
 
+  // Lista parcial sin cupos de esta modalidad todavía: faltan páginas (TI4-70).
+  if (result.slots.length === 0) {
+    return <p className="student-portal__loading">Cargando horarios…</p>;
+  }
+
   // La clave devuelve la vista a la primera semana con cupos al cambiar de filtro.
   return (
-    <SlotWeeks
-      key={carried.modality}
-      slots={result.slots}
-      accompanimentId={accompanimentId}
-      carried={carried}
-    />
+    <>
+      <SlotWeeks
+        key={carried.modality}
+        slots={result.slots}
+        accompanimentId={accompanimentId}
+        carried={carried}
+      />
+      {result.loadingMore === true ? (
+        // La región viva de la búsqueda ya lo anuncia: aquí solo se muestra.
+        <p className="student-portal__loading">Cargando más horarios…</p>
+      ) : null}
+    </>
   );
 }
 

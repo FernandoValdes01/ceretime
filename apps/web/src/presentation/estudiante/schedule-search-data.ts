@@ -36,7 +36,11 @@ function filterByModality(
     return result;
   }
   const slots = result.slots.filter((slot) => slot.modality === modality);
-  return slots.length === 0 ? { status: "empty" } : { status: "ok", slots };
+  // Con la lista parcial, un vacío todavía puede llenarse con las páginas que faltan.
+  if (slots.length === 0 && result.loadingMore !== true) {
+    return { status: "empty" };
+  }
+  return { ...result, slots };
 }
 
 export function useSlotSearch(
@@ -56,12 +60,20 @@ export function useSlotSearch(
   useEffect(() => {
     let cancelled = false;
     getAgendaPort()
-      .searchSlots({
-        modality: "all",
-        ...(accompanimentId === undefined || professionalIds === undefined
-          ? {}
-          : { context: { accompanimentId, professionalIds } }),
-      })
+      .searchSlots(
+        {
+          modality: "all",
+          ...(accompanimentId === undefined || professionalIds === undefined
+            ? {}
+            : { context: { accompanimentId, professionalIds } }),
+        },
+        // La primera página se muestra apenas llega (TI4-70).
+        (partial) => {
+          if (!cancelled) {
+            setEntry({ attempt, result: partial });
+          }
+        },
+      )
       .then(
         (next) => {
           if (!cancelled) {

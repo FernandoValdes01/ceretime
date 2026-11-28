@@ -57,7 +57,7 @@ type Returns<F extends FunctionReference<"query" | "mutation">> = FunctionReturn
 const fn = api.presentation;
 const BOOK = getFunctionName(fn.appointments.bookAppointment);
 const CANCEL = getFunctionName(fn.appointments.cancelAppointment);
-const SEARCH = getFunctionName(fn.availability.searchSlots);
+const SEARCH = getFunctionName(fn.availability.searchAccompanimentSlots);
 const BOOKABLE = getFunctionName(fn.availability.listBookableProfessionals);
 const SESSION_STATE = getFunctionName(fn.session.getSessionState);
 const LIST_APPOINTMENTS = getFunctionName(fn.appointments.listAppointments);
@@ -72,6 +72,15 @@ const IN_PERSON_SLOT = {
   endAt: Date.UTC(2026, 10, 10, 14, 0),
   modality: "inPerson",
   spaceId: "espacio-1",
+  // La búsqueda del acompañamiento trae la sala de cada cupo (TI4-84).
+  space: {
+    campus: "Campus Ficticio",
+    building: "A",
+    floor: "1",
+    room: "101",
+    accessConditions: "",
+    arrivalInstructions: "",
+  },
   version: "v1",
 } as const;
 
@@ -260,7 +269,7 @@ function createFakeBackend() {
       assertOwn(args.accompanimentId);
       return { professionalIds: assignmentRevoked ? [] : [PROFESSIONAL], version: "v1" };
     },
-    [SEARCH]: (args): Returns<typeof fn.availability.searchSlots> => {
+    [SEARCH]: (args): Returns<typeof fn.availability.searchAccompanimentSlots> => {
       assertOwn(args.accompanimentId);
       if (slots.length === 0) {
         return {
@@ -537,7 +546,7 @@ describe("selección, confirmación y lectura reactiva (TI2-124)", () => {
     expect(backend.callsTo(BOOK).map((call) => call.args)).toEqual([BOOKING_ARGS]);
   });
 
-  test("la búsqueda pide los cupos del acompañamiento propio y del profesional reservable", async () => {
+  test("la búsqueda pide los cupos del acompañamiento propio, sin elegir profesional en la Web", async () => {
     renderAt(HORARIOS);
     await screen.findByRole("link", { name: /Martes 10 de noviembre/ });
 
@@ -546,8 +555,10 @@ describe("selección, confirmación y lectura reactiva (TI2-124)", () => {
     });
     expect(backend.callsTo(SEARCH)[0]?.args).toMatchObject({
       accompanimentId: OWN_ACCOMPANIMENT,
-      professionalId: PROFESSIONAL,
     });
+    // El servidor reúne a los profesionales: la Web ya no busca uno por uno.
+    expect(backend.callsTo(SEARCH)[0]?.args).not.toHaveProperty("professionalId");
+    expect(backend.callsTo(SEARCH)).toHaveLength(1);
   });
 
   test("la atención confirmada aparece en el detalle con el mismo dato del Backend", async () => {

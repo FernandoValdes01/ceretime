@@ -241,6 +241,18 @@ describe("búsqueda de horarios (TI2-101)", () => {
     expect(screen.getByRole("status").textContent?.trim()).toBe("2 cupos disponibles.");
   });
 
+  test("TI4-70: una lista parcial muestra sus cupos y avisa que faltan horarios", async () => {
+    comoEstudiante();
+    mockedResult = { status: "ok", slots: [cupoFicticio({ id: "cupo-1" })], loadingMore: true };
+    renderAt("/estudiante/horarios");
+
+    expect(await screen.findByText("Cargando más horarios…")).toBeDefined();
+    expect(screen.getByText("Campus Norte · Edificio A · Piso 1 · Sala 101")).toBeDefined();
+    expect(screen.getByRole("status").textContent?.trim()).toBe(
+      "1 cupo disponible. Cargando más horarios.",
+    );
+  });
+
   test("vacío muestra mensaje distinto del fallo técnico", async () => {
     comoEstudiante();
     mockedResult = { status: "empty" };

@@ -9,10 +9,8 @@ import {
   NO_AVAILABILITY_ERROR_CODE,
   SPACE_CATALOG_CONTRACT_VERSION,
   UNAUTHORIZED_ERROR_CODE,
-  combineNoCompatibleSlotReasons,
   toSpaceLabel,
   type AvailabilityBlock,
-  type OfficialChannelCoordination,
   type PublicApiError,
   type Space,
 } from "../../../../../convex/domain/index.ts";
@@ -163,14 +161,9 @@ type AppointmentsPage = FunctionReturnType<typeof api.presentation.appointments.
 type AppointmentProjection = AppointmentsPage["items"][number];
 type SpacesPage = FunctionReturnType<typeof api.presentation.spaces.listSpaces>;
 type SearchedSlot = Extract<
-  FunctionReturnType<typeof api.presentation.availability.searchSlots>,
+  FunctionReturnType<typeof api.presentation.availability.searchAccompanimentSlots>,
   { status: "available" }
 >["items"][number];
-
-/** Cupos de un profesional, o la coordinación por canal oficial sin cupo compatible (TI2-144). */
-type ProfessionalSlots =
-  | { readonly slots: ReadonlyArray<SearchedSlot> }
-  | { readonly slots: readonly []; readonly coordination: OfficialChannelCoordination };
 type OwnAvailability = FunctionReturnType<typeof api.presentation.availability.listOwnAvailability>;
 type AppointmentsArgs = {
   readonly from: string;
@@ -374,6 +367,33 @@ function toAppointmentsResult(items: ReadonlyArray<AppointmentProjection>): List
   return { status: "ok", appointments };
 }
 
+/** Cupo de la API como cupo del puerto; la sala se nombra con la que trae el cupo. */
+function toAgendaSlot(slot: SearchedSlot): AgendaSlot {
+  return {
+    id: slot.id,
+    professionalId: slot.professionalId,
+    date: slot.date,
+    startAt: slot.startAt,
+    endAt: slot.endAt,
+    modality: slot.modality,
+    ...(slot.spaceId === undefined ? {} : { spaceId: slot.spaceId }),
+    ...(slot.space === undefined
+      ? {}
+      : { space: slot.space, spaceLabel: toSpaceLabel(slot.space) }),
+  };
+}
+
+/** Cupos ordenados por inicio y filtrados por modalidad; sin coincidencias es vacío. */
+function slotsResult(
+  slots: ReadonlyArray<AgendaSlot>,
+  modality: SlotSearchFilter["modality"],
+): SlotSearchResult {
+  const matching = (
+    modality === "all" ? [...slots] : slots.filter((slot) => slot.modality === modality)
+  ).sort((left, right) => left.startAt - right.startAt);
+  return matching.length === 0 ? { status: "empty" } : { status: "ok", slots: matching };
+}
+
 /**
  * Crea el adaptador Convex. `now` se inyecta en pruebas para fijar la ventana
  * civil; en producción usa el reloj del navegador solo para elegir el rango,
@@ -383,19 +403,6 @@ export function createConvexAgendaAdapter(
   client: ConvexAgendaClient,
   now: () => number = Date.now,
 ): AgendaPort {
-  /**
-   * Etiquetas de los espacios vigentes. Son solo presentación: si la lectura
-   * falla, el cupo se muestra sin etiqueta y no se pierde la búsqueda.
-   */
-  async function readSpaceLabels(): Promise<ReadonlyMap<string, string>> {
-    const catalog = await readSpaces();
-    return new Map(
-      catalog.status === "ok"
-        ? catalog.spaces.map((space) => [space.id, toSpaceLabel(space)] as const)
-        : [],
-    );
-  }
-
   /** Profesionales reservables del acompañamiento, según el Backend. */
   async function findBookingProfessionals(
     accompanimentId: string,
@@ -415,114 +422,56 @@ export function createConvexAgendaAdapter(
   }
 
   /**
-   * Todos los cupos de un profesional en la ventana; `null` si supera el tope de
-   * páginas. Que uno no tenga cupo no debe ocultar los de los demás. Sin cupo
-   * compatible conserva la coordinación que entrega el Backend (TI2-144).
+   * Cupos del acompañamiento con `searchAccompanimentSlots` (TI4-70 sobre
+   * TI4-84): el servidor reúne a los profesionales, muestra una vez los cupos
+   * equivalentes y trae la sala de cada cupo, así que no hay una búsqueda por
+   * profesional, ni descarte de repetidos, ni descarga del catálogo de salas. Cada
+   * página llega a `onPartial` apenas se lee; la respuesta final es la lista
+   * completa de la ventana.
    */
-  async function readProfessionalSlots(
-    accompanimentId: string,
-    professionalId: string,
-  ): Promise<ProfessionalSlots | null> {
-    const range = availabilityRange(now());
-    const slots: SearchedSlot[] = [];
-    let cursor: string | undefined;
-    for (let pages = 0; pages < AGENDA_MAX_PAGES; pages += 1) {
-      const page = await client.query(api.presentation.availability.searchSlots, {
-        accompanimentId,
-        professionalId,
-        from: range.from,
-        to: range.to,
-        limit: SLOT_PAGE_LIMIT,
-        ...(cursor === undefined ? {} : { cursor }),
-        version: AVAILABILITY_CONTRACT_VERSION,
-      });
-      if (page.status === "no_compatible_slot") {
-        return { slots: [], coordination: page.coordination };
-      }
-      slots.push(...page.items);
-      if (!page.hasMore || page.nextCursor === null) {
-        return { slots };
-      }
-      cursor = page.nextCursor;
-    }
-    return null;
-  }
-
-  /**
-   * Una sola opción por hora, modalidad y sala: para el Estudiante son el mismo
-   * horario aunque los atiendan profesionales distintos. Queda el primero de la
-   * lista, y si ese cupo se ocupa, la búsqueda siguiente ofrece el del otro.
-   */
-  function withoutRepeatedOptions(slots: ReadonlyArray<SearchedSlot>): SearchedSlot[] {
-    const seen = new Set<string>();
-    return slots.filter((slot) => {
-      const option = [slot.startAt, slot.endAt, slot.modality, slot.spaceId ?? ""].join("|");
-      if (seen.has(option)) {
-        return false;
-      }
-      seen.add(option);
-      return true;
-    });
-  }
-
-  async function searchSlots(filter: SlotSearchFilter): Promise<SlotSearchResult> {
+  async function searchSlots(
+    filter: SlotSearchFilter,
+    onPartial?: (result: SlotSearchResult) => void,
+  ): Promise<SlotSearchResult> {
     if (filter.context === undefined) {
       return { status: "error", message: MISSING_CONTEXT_MESSAGE };
     }
-    const { accompanimentId, professionalIds } = filter.context;
+    const { accompanimentId } = filter.context;
+    const range = availabilityRange(now());
     try {
-      const perProfessional = await Promise.all(
-        professionalIds.map((id) => readProfessionalSlots(accompanimentId, id)),
-      );
-      const found: SearchedSlot[] = [];
-      const coordinations: OfficialChannelCoordination[] = [];
-      for (const result of perProfessional) {
-        if (result === null) {
-          return { status: "error", message: TOO_MANY_SLOTS_MESSAGE };
+      const found: AgendaSlot[] = [];
+      let cursor: string | undefined;
+      for (let pages = 0; pages < AGENDA_MAX_PAGES; pages += 1) {
+        const page = await client.query(api.presentation.availability.searchAccompanimentSlots, {
+          accompanimentId,
+          from: range.from,
+          to: range.to,
+          limit: SLOT_PAGE_LIMIT,
+          ...(cursor === undefined ? {} : { cursor }),
+          version: AVAILABILITY_CONTRACT_VERSION,
+        });
+        if (page.status === "no_compatible_slot") {
+          return found.length === 0
+            ? {
+                status: "no_availability",
+                code: NO_AVAILABILITY_ERROR_CODE,
+                coordination: page.coordination,
+              }
+            : slotsResult(found, filter.modality);
         }
-        found.push(...result.slots);
-        if ("coordination" in result) {
-          coordinations.push(result.coordination);
+        found.push(...page.items.map(toAgendaSlot));
+        if (!page.hasMore || page.nextCursor === null) {
+          return found.length === 0
+            ? { status: "no_availability", code: NO_AVAILABILITY_ERROR_CODE }
+            : slotsResult(found, filter.modality);
         }
+        const partial = slotsResult(found, filter.modality);
+        if (partial.status === "ok") {
+          onPartial?.({ ...partial, loadingMore: true });
+        }
+        cursor = page.nextCursor;
       }
-      if (found.length === 0) {
-        // El código y los canales dependen solo del acompañamiento; entre los
-        // profesionales se muestra el motivo de mayor prioridad del dominio.
-        const reason = combineNoCompatibleSlotReasons(coordinations.map((item) => item.reason));
-        const coordination = coordinations.find((item) => item.reason === reason);
-        return {
-          status: "no_availability",
-          code: NO_AVAILABILITY_ERROR_CODE,
-          ...(coordination === undefined ? {} : { coordination }),
-        };
-      }
-      found.sort((left, right) => left.startAt - right.startAt);
-      const options = withoutRepeatedOptions(found);
-      const matching =
-        filter.modality === "all"
-          ? options
-          : options.filter((slot) => slot.modality === filter.modality);
-      if (matching.length === 0) {
-        return { status: "empty" };
-      }
-      const labels = matching.some((slot) => slot.spaceId !== undefined)
-        ? await readSpaceLabels()
-        : new Map<string, string>();
-      const slots = matching.map((slot): AgendaSlot => {
-        const spaceLabel = slot.spaceId === undefined ? undefined : labels.get(slot.spaceId);
-        return {
-          id: slot.id,
-          professionalId: slot.professionalId,
-          date: slot.date,
-          startAt: slot.startAt,
-          endAt: slot.endAt,
-          modality: slot.modality,
-          ...(slot.spaceId === undefined ? {} : { spaceId: slot.spaceId }),
-          ...(spaceLabel === undefined ? {} : { spaceLabel }),
-          ...(slot.space === undefined ? {} : { space: slot.space }),
-        };
-      });
-      return { status: "ok", slots };
+      return { status: "error", message: TOO_MANY_SLOTS_MESSAGE };
     } catch (error) {
       return mapSearchError(error);
     }
