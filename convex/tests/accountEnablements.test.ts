@@ -69,6 +69,22 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("Se esperaba un rechazo y la operación fue permitida");
 }
 
+/**
+ * `_id` del perfil vinculado al `subject`: el `operatorId` con que el
+ * operador ejecuta una migración (TI4-84). Convex no admite `--identity` en
+ * funciones internas, así que el operador llega como argumento.
+ */
+async function operatorIdOf(t: TestConvex<typeof schema>, subject: string): Promise<Id<"users">> {
+  const profile = await t.run(async (ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_token_identifier", (q) => q.eq("tokenIdentifier", `${ISSUER}|${subject}`))
+      .unique(),
+  );
+  if (profile === null) throw new Error(`No existe el perfil ficticio ${subject}`);
+  return profile._id;
+}
+
 test("TI4-84: dos habilitaciones y dos revocaciones de dos Administradores siguen consultables", async () => {
   const t = convexTest(schema, modules);
   const adminA = await seedUser(t, "hist-adm-a", "admin", { fullName: "Administradora A" });
@@ -179,7 +195,8 @@ test("TI4-84: la migración siembra el evento de una cuenta anterior al historia
   });
   const asAdmin = t.withIdentity(identityOf("hist-adm-3"));
 
-  const first = await asAdmin.mutation(internal.operations.migrations.seedAccountEnablements, {
+  const first = await t.mutation(internal.operations.migrations.seedAccountEnablements, {
+    operatorId: await operatorIdOf(t, "hist-adm-3"),
     paginationOpts: PAGE,
   });
   expect(first).toMatchObject({ seeded: 2, isDone: true });
@@ -205,7 +222,8 @@ test("TI4-84: la migración siembra el evento de una cuenta anterior al historia
   expect(pendingHistory.page).toEqual([]);
 
   // Idempotente.
-  const again = await asAdmin.mutation(internal.operations.migrations.seedAccountEnablements, {
+  const again = await t.mutation(internal.operations.migrations.seedAccountEnablements, {
+    operatorId: await operatorIdOf(t, "hist-adm-3"),
     paginationOpts: PAGE,
   });
   expect(again).toMatchObject({ seeded: 0 });
@@ -239,7 +257,8 @@ test("TI4-84: revocar con motivo una cuenta anterior al historial conserva el mo
   ]);
   // La migración posterior no duplica ni pisa el evento.
   expect(
-    await asAdmin.mutation(internal.operations.migrations.seedAccountEnablements, {
+    await t.mutation(internal.operations.migrations.seedAccountEnablements, {
+      operatorId: await operatorIdOf(t, "hist-adm-7"),
       paginationOpts: PAGE,
     }),
   ).toMatchObject({ seeded: 0 });
