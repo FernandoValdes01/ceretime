@@ -1,5 +1,6 @@
 import { useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
+import { useSessionState } from "../session/session-state.ts";
 
 /**
  * Lecturas del panel del Estudiante (Presentación web).
@@ -9,8 +10,9 @@ import { api } from "../../../../../convex/_generated/api";
  * autorización vive en Convex. Separarlas permite que cada sección del panel
  * cargue y falle por su cuenta.
  */
+/** La sesión tiene un solo responsable (TI4-70): `useSessionState`. */
 export function useStudentSession() {
-  return useQuery(api.presentation.session.getSessionState);
+  return useSessionState();
 }
 
 export function useStudentRequests() {

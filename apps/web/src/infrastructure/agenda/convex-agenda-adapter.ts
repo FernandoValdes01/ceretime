@@ -56,6 +56,7 @@ import type {
   SubmitAppointmentJustificationResult,
   UpdateBlockInput,
 } from "../../application/agenda/agenda-port.ts";
+import { filterSlotsByModality } from "../../application/agenda/slot-modality.ts";
 import { publicErrorOf } from "../convex/public-error.ts";
 
 /**
@@ -388,9 +389,9 @@ function slotsResult(
   slots: ReadonlyArray<AgendaSlot>,
   modality: SlotSearchFilter["modality"],
 ): SlotSearchResult {
-  const matching = (
-    modality === "all" ? [...slots] : slots.filter((slot) => slot.modality === modality)
-  ).sort((left, right) => left.startAt - right.startAt);
+  const matching = [...filterSlotsByModality(slots, modality)].sort(
+    (left, right) => left.startAt - right.startAt,
+  );
   return matching.length === 0 ? { status: "empty" } : { status: "ok", slots: matching };
 }
 

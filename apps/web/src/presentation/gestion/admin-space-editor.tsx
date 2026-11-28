@@ -4,7 +4,7 @@ import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import "./admin-lists.css";
 import { availabilityModalityLabel } from "./professional-availability-labels.ts";
-import { getAgendaPort } from "./professional-availability-data.ts";
+import { getAgendaPort } from "../../composition/agenda.ts";
 import {
   toSaveSpaceInput,
   toSpaceForm,

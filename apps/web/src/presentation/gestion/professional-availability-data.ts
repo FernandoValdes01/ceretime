@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 import { toSpaceLabel, type AvailabilityBlock } from "../../../../../convex/domain/index.ts";
 import { formatMinuteOfDay } from "./professional-availability-labels.ts";
 import type {
-  AgendaPort,
   ListAvailabilityResult,
   SaveBlockInput,
   SaveExceptionInput,
 } from "../../application/agenda/agenda-port.ts";
-import { convexClient } from "../../infrastructure/convex/convex-client.ts";
-import { createConvexAgendaAdapter } from "../../infrastructure/agenda/convex-agenda-adapter.ts";
+import { getAgendaPort, setAgendaPortForTests } from "../../composition/agenda.ts";
 import { civilDateIssue } from "../shared/date-format.ts";
 
 /**
@@ -27,20 +25,8 @@ import { civilDateIssue } from "../shared/date-format.ts";
  * duración, recurrencia y cruces viven en el Backend.
  */
 
-let agendaPort: AgendaPort | null = null;
-
-/** Adaptador vigente; sin Backend configurado la vista muestra un error real. */
-export function getAgendaPort(): AgendaPort {
-  if (agendaPort === null) {
-    agendaPort = createConvexAgendaAdapter(convexClient);
-  }
-  return agendaPort;
-}
-
-/** Fija el adaptador en pruebas para simular lectura y guardado. */
-export function setAgendaPortForTests(next: AgendaPort | null): void {
-  agendaPort = next;
-}
+/** Puerto del punto de composición (TI4-70), reexportado para Gestión. */
+export { getAgendaPort, setAgendaPortForTests };
 
 /** Último listado entregado y estado de la lectura más reciente. */
 export type AvailabilityReading = {

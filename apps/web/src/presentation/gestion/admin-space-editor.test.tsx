@@ -6,7 +6,7 @@ import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
 import type { Space } from "../../../../../convex/domain/index.ts";
 import type { AgendaPort } from "../../application/agenda/agenda-port.ts";
-import { setAgendaPortForTests } from "./professional-availability-data.ts";
+import { setAgendaPortForTests } from "../../composition/agenda.ts";
 
 /**
  * Pruebas del editor de espacios del Administrador (TI2-04, escritura real TI2-169).

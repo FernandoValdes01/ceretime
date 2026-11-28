@@ -48,6 +48,7 @@ import {
   type SubmitAppointmentJustificationResult,
   type UpdateBlockInput,
 } from "../../application/agenda/agenda-port.ts";
+import { filterSlotsByModality } from "../../application/agenda/slot-modality.ts";
 
 /**
  * Adaptador ficticio de agenda (TI2-101, extendido TI2-102, TI2-103, TI2-04,
@@ -357,10 +358,7 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
       if (filter.modality === "online") {
         return { status: "no_availability", code: NO_AVAILABILITY_ERROR_CODE };
       }
-      const slots =
-        filter.modality === "all"
-          ? FICTIONAL_SLOTS
-          : FICTIONAL_SLOTS.filter((item) => item.modality === filter.modality);
+      const slots = filterSlotsByModality(FICTIONAL_SLOTS, filter.modality);
       if (slots.length === 0) {
         return { status: "empty" };
       }

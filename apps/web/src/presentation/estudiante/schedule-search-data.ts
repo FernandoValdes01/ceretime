@@ -1,31 +1,21 @@
 import { useEffect, useState } from "react";
 import {
-  type AgendaPort,
   type SlotSearchContext,
   type SlotModalityFilter,
   type SlotSearchResult,
 } from "../../application/agenda/agenda-port.ts";
-import { createConvexAgendaAdapter } from "../../infrastructure/agenda/convex-agenda-adapter.ts";
-import { convexClient } from "../../infrastructure/convex/convex-client.ts";
+import { filterSlotsByModality } from "../../application/agenda/slot-modality.ts";
+import { getAgendaPort } from "../../composition/agenda.ts";
 
 /**
  * Lectura de horarios del Estudiante (TI2-101).
  *
- * Un solo adaptador vigente: el de Convex (TI2-123), con la API real. Los
- * fixtures quedan solo para pruebas. Cada búsqueda responde `undefined`
- * mientras carga; los fallos técnicos del adaptador se traducen al estado
- * `error` tipado (la UI nunca muestra excepciones en crudo).
+ * El puerto sale del punto de composición (TI4-70); el área lo reexporta para
+ * que sus pantallas y pruebas lo tomen de un solo lugar. Cada búsqueda
+ * responde `undefined` mientras carga; los fallos técnicos del adaptador se
+ * traducen al estado `error` tipado (la UI nunca muestra excepciones en crudo).
  */
-
-let agendaPort: AgendaPort | null = null;
-
-/** Adaptador vigente. Exportado para pruebas. */
-export function getAgendaPort(): AgendaPort {
-  if (agendaPort === null) {
-    agendaPort = createConvexAgendaAdapter(convexClient);
-  }
-  return agendaPort;
-}
+export { getAgendaPort };
 
 /** Aplica el filtro de modalidad a una búsqueda ya cargada. */
 function filterByModality(
@@ -35,7 +25,7 @@ function filterByModality(
   if (result?.status !== "ok" || modality === "all") {
     return result;
   }
-  const slots = result.slots.filter((slot) => slot.modality === modality);
+  const slots = filterSlotsByModality(result.slots, modality);
   // Con la lista parcial, un vacío todavía puede llenarse con las páginas que faltan.
   if (slots.length === 0 && result.loadingMore !== true) {
     return { status: "empty" };
