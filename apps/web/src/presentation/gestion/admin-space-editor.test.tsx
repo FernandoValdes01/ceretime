@@ -722,6 +722,7 @@ describe("editor de espacios (TI2-04)", () => {
       "Cuentas",
       "Espacios",
       "Privacidad",
+      "Reportes",
     ]);
     for (const link of links) {
       link.focus();
