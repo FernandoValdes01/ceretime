@@ -33,3 +33,17 @@ export const DEMO_PROVIDER_ID = "demo";
 export function isDemoLoginEnabled(flag: string | undefined): boolean {
   return flag === "true";
 }
+
+/**
+ * Compara el código de acceso de prueba sin cortar en la primera diferencia,
+ * para que el tiempo de respuesta no revele cuántos caracteres coinciden. Sin
+ * `DEMO_LOGIN_CODE` configurado ningún código sirve: la entrada queda cerrada.
+ */
+export function matchesDemoCode(expected: string | undefined, given: unknown): boolean {
+  if (expected === undefined || expected === "" || typeof given !== "string") return false;
+  let difference = expected.length ^ given.length;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= expected.charCodeAt(index) ^ given.charCodeAt(index % Math.max(given.length, 1));
+  }
+  return difference === 0;
+}

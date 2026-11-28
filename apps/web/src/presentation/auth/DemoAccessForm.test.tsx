@@ -39,6 +39,10 @@ beforeEach(() => {
   notifyMock.mockReset();
 });
 
+function typeCode(value: string) {
+  fireEvent.change(screen.getByLabelText("Código de acceso"), { target: { value } });
+}
+
 afterEach(() => {
   cleanup();
 });
@@ -57,31 +61,37 @@ describe("acceso de prueba", () => {
     }
   });
 
-  test("entra con el rol elegido sin pedir contraseña", async () => {
+  test("entra con el rol elegido y el código compartido", async () => {
     render(<DemoAccessForm />);
+    typeCode("codigo-ficticio");
     fireEvent.click(screen.getByRole("button", { name: /Entrar como Profesional/ }));
     await waitFor(() => expect(notifyMock).toHaveBeenCalledWith("$sessionSignal"));
     expect(fetchMock).toHaveBeenCalledWith("/sign-in/demo", {
       method: "POST",
-      body: { role: "professional" },
+      body: { role: "professional", code: "codigo-ficticio" },
     });
-    expect(screen.queryByLabelText(/Contraseña/)).toBeNull();
   });
 
   test("un rechazo muestra un aviso y libera los botones", async () => {
     fetchMock.mockResolvedValue({ data: null, error: { status: 401 } });
     render(<DemoAccessForm />);
+    typeCode("codigo-errado");
     const pressed = screen.getByRole("button", { name: /Entrar como Estudiante/ });
     pressed.focus();
     fireEvent.click(pressed);
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "No se pudo entrar con la cuenta de prueba",
-    );
+    expect((await screen.findByRole("alert")).textContent).toContain("Revisa el código de acceso");
     const button = screen.getByRole<HTMLButtonElement>("button", {
       name: /Entrar como Estudiante/,
     });
     expect(button.getAttribute("aria-disabled")).toBe("false");
     expect(document.activeElement).toBe(button);
     expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  test("sin código no envía nada y lo pide", () => {
+    render(<DemoAccessForm />);
+    fireEvent.click(screen.getByRole("button", { name: /Entrar como Administrador/ }));
+    expect(screen.getByRole("alert").textContent).toContain("código de acceso");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

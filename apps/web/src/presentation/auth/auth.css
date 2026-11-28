@@ -119,6 +119,21 @@
   color: #1b1c1c;
 }
 
+.auth-demo__code {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.auth-demo__code input {
+  font: inherit;
+  font-weight: 400;
+  padding: 10px 12px;
+  border: 1px solid #5f6b68;
+  border-radius: 8px;
+}
+
 .auth-demo__roles {
   list-style: none;
   display: grid;

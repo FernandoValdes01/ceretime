@@ -14,6 +14,7 @@ import {
 import type { ApiResult } from "../domain/errors/api_error";
 import type { Role } from "../domain/identity/roles";
 import {
+  accompanimentAssignmentStore,
   accompanimentOpener,
   findProfileByTokenIdentifier,
 } from "../infrastructure/accompaniments/repository";
@@ -258,11 +259,15 @@ async function seedDataset(
     subject: professionalToken.slice(professionalToken.indexOf("|") + 1),
     tokenIdentifier: professionalToken,
   };
-  const granted = await assignAccompaniment(ctx, professionalIdentity, {
-    accompanimentId: accompaniment._id,
-    userId: ids.internId,
-    assignedRole: "intern",
-  });
+  const granted = await assignAccompaniment(
+    accompanimentAssignmentStore(ctx),
+    professionalIdentity,
+    {
+      accompanimentId: accompaniment._id,
+      userId: ids.internId,
+      assignedRole: "intern",
+    },
+  );
   if (granted.status === "error") throw new Error(granted.error.message);
   return true;
 }
