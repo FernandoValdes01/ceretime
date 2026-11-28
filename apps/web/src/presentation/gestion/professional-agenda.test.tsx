@@ -882,6 +882,12 @@ describe("revisión de la justificación (TI2-164)", () => {
         explanation: "Falta el respaldo oficial.",
       }),
     );
+
+    const confirmation = await screen.findByRole("status");
+    expect(confirmation.textContent).toContain(
+      "Revisión registrada. El estudiante verá tu decisión.",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
   });
 
   test("tras registrar la inasistencia, la justificación que llega después se muestra sin recargar", async () => {
@@ -986,6 +992,12 @@ describe("revisión de la justificación (TI2-164)", () => {
     await waitFor(() =>
       expect(review).toHaveBeenCalledWith({ appointmentId: ATENCION_BASE.id, review: "rejected" }),
     );
+
+    const confirmation = await screen.findByRole("status");
+    expect(confirmation.textContent).toContain(
+      "Revisión registrada. El estudiante verá tu decisión.",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
   });
 
   test("dentro del plazo sin entrega solo informa el plazo del estudiante", async () => {

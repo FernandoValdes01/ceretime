@@ -38,7 +38,7 @@ const BOOK_FALLBACK = "No pudimos coordinar la atención. Inténtalo de nuevo.";
  * para no enviar una reserva que el Backend rechazaría como conflicto.
  */
 const MAX_ADDITIONAL_PROFESSIONALS = MAX_APPOINTMENT_PROFESSIONALS - 1;
-const TOO_MANY_PROFESSIONALS_MESSAGE = `Puedes sumar hasta ${MAX_ADDITIONAL_PROFESSIONALS} profesionales adicionales.`;
+const TOO_MANY_PROFESSIONALS_MESSAGE = `Puedes coordinar hasta ${MAX_APPOINTMENT_PROFESSIONALS} profesionales por atención, contando al responsable.`;
 
 export function CoordinationSection({
   accompanimentId,
@@ -114,7 +114,6 @@ function CoordinationForm({
   const confirmationRef = useRef<HTMLParagraphElement>(null);
   const ids = useId();
   const search = useProfessionalSlots({ accompanimentId, professionalIds: [callerId] }, attempt);
-  const additionalAtLimit = additional.size >= MAX_ADDITIONAL_PROFESSIONALS;
 
   useEffect(() => {
     if (confirmed !== null) {
@@ -242,7 +241,7 @@ function CoordinationForm({
                   type="checkbox"
                   className="size-5"
                   checked={additional.has(professional.userId)}
-                  disabled={pending || (additionalAtLimit && !additional.has(professional.userId))}
+                  disabled={pending}
                   onChange={(event) => toggle(professional.userId, event.target.checked)}
                 />
                 <span>{professional.fullName}</span>

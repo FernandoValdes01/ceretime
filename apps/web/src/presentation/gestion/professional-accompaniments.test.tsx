@@ -717,12 +717,12 @@ describe("coordinar una atención con varios profesionales (TI2-164)", () => {
     ).toBe("/profesional/agenda/apt-nueva");
   });
 
-  test("no permite sumar más profesionales que el máximo de la atención", async () => {
-    setAgendaPortForTests(
-      puertoAgenda({
-        searchSlots: () => Promise.resolve({ status: "ok", slots: [CUPO] }),
-      }),
+  test("más profesionales que el máximo se explican sin reservar ni recargar los cupos", async () => {
+    const searchSlots = vi.fn<AgendaPort["searchSlots"]>(() =>
+      Promise.resolve({ status: "ok", slots: [CUPO] }),
     );
+    const reserveSlot = vi.fn<AgendaPort["reserveSlot"]>();
+    setAgendaPortForTests(puertoAgenda({ searchSlots, reserveSlot }));
     store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
     store.team = {
       ...EQUIPO,
@@ -748,20 +748,20 @@ describe("coordinar una atención con varios profesionales (TI2-164)", () => {
     expect(
       within(section).getByText(/Puedes sumar hasta 2 profesionales adicionales/),
     ).toBeDefined();
-    const dos = within(section).getByLabelText("Profesional Dos Ficticio") as HTMLInputElement;
-    const tres = within(section).getByLabelText("Profesional Tres Ficticio") as HTMLInputElement;
-    const cuatro = within(section).getByLabelText(
-      "Profesional Cuatro Ficticio",
-    ) as HTMLInputElement;
+    fireEvent.change(await within(section).findByLabelText("Horario"), {
+      target: { value: CUPO.id },
+    });
+    fireEvent.click(within(section).getByLabelText("Profesional Dos Ficticio"));
+    fireEvent.click(within(section).getByLabelText("Profesional Tres Ficticio"));
+    fireEvent.click(within(section).getByLabelText("Profesional Cuatro Ficticio"));
+    fireEvent.click(within(section).getByRole("button", { name: "Coordinar atención" }));
 
-    fireEvent.click(dos);
-    fireEvent.click(tres);
-    expect(dos.disabled).toBe(false);
-    expect(tres.disabled).toBe(false);
-    expect(cuatro.disabled).toBe(true);
-
-    fireEvent.click(dos);
-    expect(cuatro.disabled).toBe(false);
+    expect((await within(section).findByRole("alert")).textContent).toBe(
+      "Puedes coordinar hasta 3 profesionales por atención, contando al responsable.",
+    );
+    expect(reserveSlot).not.toHaveBeenCalled();
+    expect(within(section).queryByText(/Ese horario se cruza/)).toBeNull();
+    expect(searchSlots).toHaveBeenCalledTimes(1);
   });
 
   test("si un adicional no tiene disponibilidad se explica y no se confirma", async () => {
