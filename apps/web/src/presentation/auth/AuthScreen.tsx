@@ -10,6 +10,7 @@ import {
   type InstitutionalPopulation,
 } from "../../application/session/institutional-login";
 import { readAuthErrorNotice, removeAuthErrorParams } from "./auth-error";
+import { DemoAccessForm } from "./DemoAccessForm";
 import { authClient } from "../../infrastructure/auth/auth-client";
 import { isBackendConfigured, siteUrl } from "../../infrastructure/convex/convex-client";
 import "./auth.css";
@@ -179,6 +180,7 @@ export function AuthScreen() {
           </button>
         ))}
       </div>
+      <DemoAccessForm />
       {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
           enlace simple, porque el acceso también se muestra fuera del router. */}
       <p>

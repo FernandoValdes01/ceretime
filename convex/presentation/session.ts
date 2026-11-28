@@ -4,7 +4,8 @@ import { toMinimalIdentity } from "../application/session/minimal_identity";
 import { resolveSessionAndRole } from "../application/session/portal_role";
 import { ensureOwnProfileUseCase, getMyProfileUseCase } from "../application/session/profile";
 import type { ApiResult, PublicApiError } from "../domain/errors/api_error";
-import { mutation, query } from "../_generated/server";
+import { env, mutation, query } from "../_generated/server";
+import { DEMO_ACCOUNTS, isDemoLoginEnabled } from "../domain/auth/demo_access";
 import { ownProfileReader, ownProfileStore } from "../infrastructure/accounts/repository";
 import {
   accountStatusUnion,
@@ -179,5 +180,29 @@ export const getSessionWithRole = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     return await resolveSessionAndRole(ctx, identity);
+  },
+});
+
+/**
+ * Acceso de prueba para la evaluación: indica si el deployment acepta el
+ * inicio con contraseña y, solo en ese caso, qué cuentas ficticias existen.
+ * Es pública porque la pantalla de acceso la lee antes de iniciar sesión;
+ * nunca expone la contraseña, que se entrega fuera de la aplicación.
+ */
+export const getDemoAccess = query({
+  args: {},
+  returns: v.union(
+    v.object({
+      enabled: v.literal(true),
+      accounts: v.array(v.object({ role: roleUnion, email: v.string() })),
+    }),
+    v.object({ enabled: v.literal(false) }),
+  ),
+  handler: () => {
+    if (!isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED)) return { enabled: false as const };
+    return {
+      enabled: true as const,
+      accounts: DEMO_ACCOUNTS.map(({ role, email }) => ({ role, email })),
+    };
   },
 });

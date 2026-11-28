@@ -71,6 +71,7 @@ import type * as domain_appointments_audit from "../domain/appointments/audit.js
 import type * as domain_appointments_justification_deadline from "../domain/appointments/justification_deadline.js";
 import type * as domain_appointments_online_access from "../domain/appointments/online_access.js";
 import type * as domain_appointments_participants from "../domain/appointments/participants.js";
+import type * as domain_auth_demo_access from "../domain/auth/demo_access.js";
 import type * as domain_auth_institutional_domain from "../domain/auth/institutional_domain.js";
 import type * as domain_authorization_permissions from "../domain/authorization/permissions.js";
 import type * as domain_availability_availability from "../domain/availability/availability.js";
@@ -119,6 +120,7 @@ import type * as operations_accounts from "../operations/accounts.js";
 import type * as operations_appointments from "../operations/appointments.js";
 import type * as operations_assignments from "../operations/assignments.js";
 import type * as operations_calendar from "../operations/calendar.js";
+import type * as operations_demoAccess from "../operations/demoAccess.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
 import type * as operations_migrations from "../operations/migrations.js";
 import type * as operations_notifications from "../operations/notifications.js";
@@ -207,6 +209,7 @@ declare const fullApi: ApiFromModules<{
   "domain/appointments/justification_deadline": typeof domain_appointments_justification_deadline;
   "domain/appointments/online_access": typeof domain_appointments_online_access;
   "domain/appointments/participants": typeof domain_appointments_participants;
+  "domain/auth/demo_access": typeof domain_auth_demo_access;
   "domain/auth/institutional_domain": typeof domain_auth_institutional_domain;
   "domain/authorization/permissions": typeof domain_authorization_permissions;
   "domain/availability/availability": typeof domain_availability_availability;
@@ -255,6 +258,7 @@ declare const fullApi: ApiFromModules<{
   "operations/appointments": typeof operations_appointments;
   "operations/assignments": typeof operations_assignments;
   "operations/calendar": typeof operations_calendar;
+  "operations/demoAccess": typeof operations_demoAccess;
   "operations/fictitiousData": typeof operations_fictitiousData;
   "operations/migrations": typeof operations_migrations;
   "operations/notifications": typeof operations_notifications;

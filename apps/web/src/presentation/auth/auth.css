@@ -101,3 +101,76 @@
   outline: 3px solid #2563eb;
   outline-offset: 2px;
 }
+
+/* Acceso de prueba para la evaluación: separado del acceso institucional por
+   espacio y jerarquía, sin otra caja dentro de la tarjeta. */
+.auth-demo {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.auth-demo h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0 0 8px;
+  color: #1b1c1c;
+}
+
+.auth-demo__roles {
+  border: none;
+  text-align: left;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.auth-demo__roles legend,
+.auth-demo__field {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.auth-demo__role {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.auth-demo__role input {
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  accent-color: #00695b;
+}
+
+.auth-demo__role .auth-email {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.auth-demo__field {
+  text-align: left;
+}
+
+.auth-demo__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #6e7976;
+  border-radius: 0.5rem;
+  font: inherit;
+  margin-bottom: 8px;
+}
+
+.auth-demo__input:focus-visible,
+.auth-demo__role input:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}

@@ -11,8 +11,9 @@ import {
   rejectExternalUser,
 } from "./application/session/reject_external_user";
 import authConfig from "./auth.config";
+import { isDemoLoginEnabled } from "./domain/auth/demo_access";
 import { GOOGLE_PROVIDER_ID_BY_POPULATION } from "./domain/auth/institutional_domain";
-import { googleWorkspaceProvider, guardGoogleOAuth } from "./infrastructure/auth/google_providers";
+import { googleWorkspaceProvider, guardAuthRequests } from "./infrastructure/auth/google_providers";
 
 /**
  * Infraestructura de autenticación (TI2-3).
@@ -21,8 +22,8 @@ import { googleWorkspaceProvider, guardGoogleOAuth } from "./infrastructure/auth
  * sus tablas (user, session, account, verification) en el componente
  * `betterAuth`. Este archivo no contiene autorización por rol: solo cablea
  * los proveedores institucionales `google-alu`/`google-uct` (TI2-131), el
- * proveedor `google` limitado a vincular Calendar (TI2-122), la sesión y el
- * rechazo de dominios no institucionales.
+ * proveedor `google` limitado a vincular Calendar (TI2-122), el acceso de
+ * prueba con contraseña, la sesión y el rechazo de dominios no institucionales.
  */
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
@@ -120,9 +121,17 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         prompt: "select_account consent",
       },
     },
+    // Acceso de prueba para la evaluación: correo y contraseña existen solo
+    // con `DEMO_LOGIN_ENABLED === "true"`. Nadie puede registrarse por esta vía
+    // (`disableSignUp`): las únicas cuentas con contraseña las crea
+    // `operations/demoAccess:load`, y el hook global impide cambiarlas.
+    emailAndPassword: {
+      enabled: isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED),
+      disableSignUp: true,
+    },
     // El inicio por `google` queda bloqueado (solo vincula Calendar) y el
     // cliente solo puede pedir `calendar.events` en esa vinculación.
-    hooks: { before: guardGoogleOAuth },
+    hooks: { before: guardAuthRequests },
     plugins: [
       genericOAuth({
         config: [

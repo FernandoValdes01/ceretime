@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { CALENDAR_EVENTS_SCOPE } from "../../domain/calendar/calendar_event";
 import {
   googleWorkspaceProvider,
-  guardGoogleOAuth,
+  guardAuthRequests,
   requestsClientScopes,
   requestsGoogleSignIn,
 } from "./google_providers";
@@ -126,7 +126,7 @@ describe("requestsGoogleSignIn", () => {
   });
 });
 
-describe("guardGoogleOAuth", () => {
+describe("guardAuthRequests", () => {
   // Instancia de Better Auth en memoria con los mismos hooks y proveedores que
   // `convex/auth.ts`: confirma el comportamiento de las rutas reales.
   const auth = betterAuth({
@@ -139,7 +139,7 @@ describe("guardGoogleOAuth", () => {
         clientSecret: credentials.clientSecret,
       },
     },
-    hooks: { before: guardGoogleOAuth },
+    hooks: { before: guardAuthRequests },
     plugins: [genericOAuth({ config: [googleWorkspaceProvider("estudiante", credentials)] })],
   });
   const post = (path: string, body: object) =>
@@ -202,5 +202,42 @@ describe("guardGoogleOAuth", () => {
       callbackURL: "/",
     });
     expect(otherProvider.status).toBe(400);
+  });
+});
+
+describe("acceso de prueba con contraseña", () => {
+  // Misma configuración que `convex/auth.ts` con `DEMO_LOGIN_ENABLED`: sin
+  // registro abierto y con el hook que protege las credenciales compartidas.
+  const auth = betterAuth({
+    baseURL: "http://localhost:3000",
+    secret: "secreto-ficticio-de-pruebas-con-largo-suficiente",
+    database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+    emailAndPassword: { enabled: true, disableSignUp: true },
+    hooks: { before: guardAuthRequests },
+  });
+  const post = (path: string, body: object) =>
+    auth.handler(
+      new Request(`http://localhost:3000/api/auth${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  test("nadie puede registrarse con contraseña", async () => {
+    const response = await post("/sign-up/email", {
+      email: "nueva.cuenta@uct.cl",
+      password: "contraseña-ficticia-larga",
+      name: "Cuenta Nueva",
+    });
+    expect(response.ok).toBe(false);
+  });
+
+  test("las cuentas de prueba no pueden cambiar su contraseña", async () => {
+    const response = await post("/change-password", {
+      currentPassword: "contraseña-ficticia-larga",
+      newPassword: "otra-contraseña-ficticia",
+    });
+    expect(response.status).toBe(400);
   });
 });
