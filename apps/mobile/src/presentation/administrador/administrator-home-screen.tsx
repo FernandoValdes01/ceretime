@@ -24,18 +24,18 @@ export function AdministratorHomeScreen() {
               Inicio de Administrador
             </StudentText>
             <StudentText style={styles.description}>
-              Gestiona la habilitación institucional de cuentas de Practicantes.
+              Habilita o revoca las cuentas de Profesionales y Administradores.
             </StudentText>
             <Pressable
               cssInterop={false}
-              accessibilityHint="Abre la lista de cuentas institucionales"
+              accessibilityHint="Abre la lista de cuentas de personal"
               accessibilityRole="button"
-              accessibilityLabel="Abrir habilitación de cuentas"
+              accessibilityLabel="Abrir cuentas de personal"
               onPress={() => router.push("/administrador/usuarios")}
               style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
               <StudentText weight="semibold" style={styles.actionText}>
-                Habilitar cuentas
+                Cuentas de personal
               </StudentText>
             </Pressable>
           </ScrollView>
