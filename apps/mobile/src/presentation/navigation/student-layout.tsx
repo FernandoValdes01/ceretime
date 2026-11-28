@@ -46,7 +46,7 @@ export default function StudentLayout() {
           name="index"
           options={{
             title: "Inicio",
-            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Inicio", 1, 3),
+            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Inicio", 1, 4),
             tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="house" />,
           }}
         />
@@ -54,15 +54,23 @@ export default function StudentLayout() {
           name="solicitudes"
           options={{
             title: "Solicitudes",
-            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Solicitudes", 2, 3),
+            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Solicitudes", 2, 4),
             tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="clipboardList" />,
+          }}
+        />
+        <Tabs.Screen
+          name="horarios"
+          options={{
+            title: "Horarios",
+            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Horarios", 3, 4),
+            tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="calendar" />,
           }}
         />
         <Tabs.Screen
           name="perfil"
           options={{
             title: "Perfil",
-            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Perfil", 3, 3),
+            tabBarAccessibilityLabel: roleTabAccessibilityLabel("Perfil", 4, 4),
             tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="user" />,
           }}
         />

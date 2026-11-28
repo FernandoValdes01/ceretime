@@ -1,170 +1,95 @@
-import type { InternAccount } from "@/domain/administrator-account-models";
 import type { AdministratorAccountsPort } from "@/application/administrator-accounts-port";
 import { mobileDependencies } from "@/composition/mobile-dependencies";
 import { createDemoAdministratorAccountsAdapter } from "@/infrastructure/demo-administrator-accounts-adapter";
-import { useAdministratorAccounts } from "@/presentation/hooks/use-administrator-accounts";
+import { useAdministratorAccount } from "@/presentation/hooks/use-administrator-accounts";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo } from "react-native";
 import {
   act as routerAct,
   fireEvent,
   renderRouter,
   screen,
-  waitFor,
+  waitFor as routerWaitFor,
 } from "expo-router/testing-library";
 import path from "node:path";
-import { act, renderHook } from "@testing-library/react-native";
 
 const appDirectory = path.resolve(__dirname, "../app");
 
-function mountAccounts(port: AdministratorAccountsPort) {
-  const { result, unmount } = renderHook(() => useAdministratorAccounts(port));
-  return { unmount, getState: () => result.current };
+async function openAccounts() {
+  const navigation = renderRouter(appDirectory);
+  fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Abrir cuentas de personal" }));
+  await screen.findByRole("header", { name: "Cuentas de personal" });
+  return navigation;
 }
 
-async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
+describe("cuentas de personal del Administrador", () => {
+  test("una cuenta pendiente se habilita y el detalle muestra el nuevo estado desde el servidor", async () => {
+    const navigation = await openAccounts();
+
+    fireEvent.press(await screen.findByRole("button", { name: /Alex Rojas/ }));
+    expect(await screen.findByLabelText("Estado: Pendiente")).toBeOnTheScreen();
+    expect(navigation.getPathname()).toBe("/administrador/usuarios/staff-account-professional-1");
+
+    fireEvent.press(screen.getByRole("button", { name: "Habilitar cuenta" }));
+
+    expect(await screen.findByText("La cuenta quedó habilitada.")).toBeOnTheScreen();
+    expect(await screen.findByLabelText("Estado: Habilitada")).toBeOnTheScreen();
+    expect(screen.getByText(/Habilitada el .* por Laura Núñez/)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Revocar acceso" })).toBeOnTheScreen();
   });
-}
 
-describe("habilitación administrativa de cuentas", () => {
-  test("habilita una cuenta institucional pendiente", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
+  test("la revocación guarda el motivo en el historial y deja habilitar de nuevo", async () => {
+    await openAccounts();
 
-    const accounts = await adapter.readInternAccounts();
-    expect(accounts[0]).toMatchObject({
-      id: "intern-account-1",
-      email: "camila.soto@alu.uct.cl",
-      status: "pending",
-    });
+    fireEvent.press(await screen.findByRole("button", { name: /Valentina Rojas/ }));
+    fireEvent.press(await screen.findByRole("button", { name: "Revocar acceso" }));
+    fireEvent.changeText(screen.getByLabelText("Motivo de la revocación"), "Término del convenio");
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar revocación" }));
 
-    const receipt = await adapter.enableInternAccount("intern-account-1");
-    expect(receipt.account.status).toBe("enabled");
-    expect(receipt.message).toBe("La cuenta institucional quedó habilitada.");
+    expect(await screen.findByText("La cuenta quedó revocada.")).toBeOnTheScreen();
+    expect(await screen.findByLabelText("Estado: Revocada")).toBeOnTheScreen();
+    expect(screen.getByText("Motivo: Término del convenio")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Habilitar de nuevo" })).toBeOnTheScreen();
+  });
 
-    await expect(adapter.readInternAccounts()).resolves.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: "intern-account-1", status: "enabled" }),
-      ]),
+  test("revocar la propia cuenta se rechaza con su motivo y la cuenta no cambia", async () => {
+    await openAccounts();
+
+    fireEvent.press(screen.getByRole("button", { name: "Administradores" }));
+    fireEvent.press(await screen.findByRole("button", { name: /Laura Núñez/ }));
+    fireEvent.press(await screen.findByRole("button", { name: "Revocar acceso" }));
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar revocación" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No puedes revocar tu propia cuenta.",
     );
+    expect(screen.queryByText("La cuenta quedó revocada.")).not.toBeOnTheScreen();
+    expect(screen.getByLabelText("Estado: Habilitada")).toBeOnTheScreen();
   });
 
-  test("rechaza habilitar una cuenta que ya está habilitada", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
+  test("un rechazo del servidor se muestra como acceso denegado y no deja datos de cuentas", async () => {
+    const readAccounts = jest
+      .spyOn(mobileDependencies.administratorAccountsPort, "readStaffAccounts")
+      .mockRejectedValue({ data: { code: "unauthorized", message: "No autorizado" } });
+    try {
+      renderRouter(appDirectory);
+      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
+      fireEvent.press(await screen.findByRole("button", { name: "Abrir cuentas de personal" }));
 
-    await adapter.enableInternAccount("intern-account-1");
-
-    await expect(adapter.enableInternAccount("intern-account-1")).rejects.toThrow(
-      "La cuenta institucional ya está habilitada.",
-    );
+      expect(await screen.findByRole("header", { name: "Acceso denegado" })).toBeOnTheScreen();
+      expect(screen.queryByText("Alex Rojas")).not.toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeOnTheScreen();
+    } finally {
+      readAccounts.mockRestore();
+    }
   });
 
-  test("habilita una cuenta institucional de personal", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
-
-    const receipt = await adapter.enableInternAccount("intern-account-2");
-
-    expect(receipt.account).toMatchObject({
-      email: "alex.rojas@uct.cl",
-      status: "enabled",
-    });
-  });
-
-  test("conserva pendiente una cuenta no institucional", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
-
-    await expect(adapter.enableInternAccount("intern-account-3")).rejects.toThrow(
-      "Solo puedes habilitar cuentas institucionales @alu.uct.cl o @uct.cl.",
-    );
-
-    const accounts = await adapter.readInternAccounts();
-    expect(accounts[2]).toMatchObject({
-      id: "intern-account-3",
-      email: "matias.vera@example.com",
-      status: "pending",
-    });
-  });
-
-  test("ignora una segunda habilitación mientras la primera sigue pendiente", async () => {
-    const account: InternAccount = {
-      id: "pending-account",
-      displayName: "Cuenta de prueba",
-      email: "cuenta.prueba@alu.uct.cl",
-      status: "pending",
-    };
-    let resolveEnable!: (value: {
-      readonly account: InternAccount;
-      readonly message: string;
-    }) => void;
-    const pendingEnablement = new Promise<{
-      readonly account: InternAccount;
-      readonly message: string;
-    }>((resolve) => {
-      resolveEnable = resolve;
-    });
-    const port: AdministratorAccountsPort = {
-      readInternAccounts: jest.fn(async () => [account]),
-      enableInternAccount: jest.fn(() => pendingEnablement),
-    };
-    const mounted = mountAccounts(port);
-    await settle();
-
-    let firstEnablement!: Promise<void>;
-    let secondEnablement!: Promise<void>;
-    act(() => {
-      firstEnablement = mounted.getState().enableAccount(account.id);
-      secondEnablement = mounted.getState().enableAccount(account.id);
-    });
-    expect(port.enableInternAccount).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveEnable({
-        account: { ...account, status: "enabled" },
-        message: "La cuenta institucional quedó habilitada.",
-      });
-      await Promise.all([firstEnablement, secondEnablement]);
-    });
-    expect(mounted.getState().accounts[0]?.status).toBe("enabled");
-    act(() => mounted.unmount());
-  });
-
-  test("muestra un error de lectura y permite reintentar hasta el estado vacío", async () => {
-    let attempts = 0;
-    const port: AdministratorAccountsPort = {
-      readInternAccounts: jest.fn(() => {
-        attempts += 1;
-        return attempts === 1
-          ? Promise.reject(new Error("No pudimos cargar las cuentas institucionales."))
-          : Promise.resolve([]);
-      }),
-      enableInternAccount: jest.fn(),
-    };
-    const mounted = mountAccounts(port);
-
-    await settle();
-    expect(mounted.getState().status).toBe("error");
-    expect(mounted.getState().error).toEqual(
-      new Error("No pudimos cargar las cuentas institucionales."),
-    );
-
-    act(() => mounted.getState().reload());
-    expect(mounted.getState().status).toBe("loading");
-    await settle();
-    expect(mounted.getState().status).toBe("empty");
-    expect(attempts).toBe(2);
-    act(() => mounted.unmount());
-  });
-});
-
-describe("flujo administrativo", () => {
-  test("no consulta cuentas si otro rol intenta abrir la administración", async () => {
+  test("otro rol no consulta cuentas al intentar abrir la administración", async () => {
     const readAccounts = jest.spyOn(
       mobileDependencies.administratorAccountsPort,
-      "readInternAccounts",
+      "readStaffAccounts",
     );
-
     try {
       const navigation = renderRouter(appDirectory);
       fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
@@ -176,119 +101,86 @@ describe("flujo administrativo", () => {
         await Promise.resolve();
       });
 
-      await waitFor(() => expect(navigation.getPathname()).toBe("/estudiante"));
+      await routerWaitFor(() => expect(navigation.getPathname()).toBe("/estudiante"));
       expect(screen.getByText("Acceso denegado")).toBeOnTheScreen();
       expect(readAccounts).not.toHaveBeenCalled();
     } finally {
       readAccounts.mockRestore();
     }
   });
+});
 
-  test("recorre Inicio hacia la habilitación de cuentas", async () => {
-    const navigation = renderRouter(appDirectory);
-
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
-    fireEvent.press(await screen.findByRole("button", { name: "Abrir habilitación de cuentas" }));
-
-    expect(
-      await screen.findByRole("header", { name: "Habilitación de cuentas" }),
-    ).toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/administrador/usuarios");
-    expect(
-      screen.getByText(
-        "Habilitar una cuenta permite entrar al área de gestión. No concede acceso a acompañamientos.",
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  test("habilita una cuenta y confirma el nuevo estado", async () => {
-    const focusEvent = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
-    renderRouter(appDirectory);
-
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
-    fireEvent.press(await screen.findByRole("button", { name: "Abrir habilitación de cuentas" }));
-
-    expect(await screen.findByText("Camila Soto")).toBeOnTheScreen();
-    const pendingStatus = screen.getAllByLabelText("Estado: Pendiente")[0];
-    expect(pendingStatus).toBeDefined();
-    expect(pendingStatus.props.accessible).toBe(true);
-    expect(screen.getAllByText("Pendiente")[0]?.props.accessible).toBe(false);
-    expect(screen.getByText("C").props.accessible).toBe(false);
-    fireEvent.press(screen.getByRole("button", { name: "Habilitar cuenta de Camila Soto" }));
-
-    expect(await screen.findByText("Cuenta habilitada")).toBeOnTheScreen();
-    const successMessage = screen.getByLabelText("La cuenta institucional quedó habilitada.");
-    expect(successMessage.props.accessible).toBe(true);
-    expect(screen.getByText("La cuenta institucional quedó habilitada.").props.accessible).toBe(
-      false,
+describe("acciones sobre una cuenta", () => {
+  test("una segunda pulsación mientras la primera sigue en curso no repite la habilitación", async () => {
+    const adapter = createDemoAdministratorAccountsAdapter();
+    let finish!: () => void;
+    const enableStaffAccount = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const port: AdministratorAccountsPort = { ...adapter, enableStaffAccount };
+    const { result } = renderHook(() =>
+      useAdministratorAccount(port, "staff-account-professional-1", jest.fn()),
     );
-    await waitFor(() => expect(focusEvent).toHaveBeenCalledWith(expect.anything(), "focus"));
-    expect(
-      screen.queryByRole("button", { name: "Habilitar cuenta de Camila Soto" }),
-    ).not.toBeOnTheScreen();
-    focusEvent.mockRestore();
-  });
+    await waitFor(() => expect(result.current.status).toBe("success"));
 
-  test("muestra un error controlado y permite reintentar la habilitación", async () => {
-    renderRouter(appDirectory);
-
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
-    fireEvent.press(await screen.findByRole("button", { name: "Abrir habilitación de cuentas" }));
-
-    expect(await screen.findByText("Matías Vera")).toBeOnTheScreen();
-    const enableButton = screen.getByRole("button", {
-      name: "Habilitar cuenta de Matías Vera",
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.enable();
+      void result.current.enable();
     });
-    fireEvent.press(enableButton);
+    expect(enableStaffAccount).toHaveBeenCalledTimes(1);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Solo puedes habilitar cuentas institucionales @alu.uct.cl o @uct.cl.",
-    );
-    expect(enableButton).toBeEnabled();
+    await act(async () => {
+      finish();
+      await first;
+    });
+    expect(result.current.action.status).toBe("success");
   });
 
-  test("habilitar una cuenta no concede acceso a acompañamientos ni a solicitudes profesionales", async () => {
-    const readAssigned = jest.spyOn(
-      mobileDependencies.internAccompanimentReader,
-      "readAssignedAccompaniments",
+  test("un rechazo de permiso al actuar se distingue de un fallo y no cambia nada", async () => {
+    const adapter = createDemoAdministratorAccountsAdapter();
+    const onChanged = jest.fn();
+    const port: AdministratorAccountsPort = {
+      ...adapter,
+      enableStaffAccount: jest.fn().mockRejectedValue({ data: { code: "unauthorized" } }),
+    };
+    const { result } = renderHook(() =>
+      useAdministratorAccount(port, "staff-account-professional-1", onChanged),
     );
-    const readProfessional = jest.spyOn(
-      mobileDependencies.professionalReviewPort,
-      "readProfessionalRequests",
+    await waitFor(() => expect(result.current.status).toBe("success"));
+
+    await act(async () => {
+      await result.current.enable();
+    });
+
+    expect(result.current.action).toEqual({ status: "denied" });
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  test("un error inesperado se oculta tras un mensaje propio y el reintento funciona", async () => {
+    const adapter = createDemoAdministratorAccountsAdapter();
+    const onChanged = jest.fn();
+    const enableStaffAccount = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("SDK privado"))
+      .mockImplementation(adapter.enableStaffAccount);
+    const port: AdministratorAccountsPort = { ...adapter, enableStaffAccount };
+    const { result } = renderHook(() =>
+      useAdministratorAccount(port, "staff-account-professional-1", onChanged),
     );
-    const readAgenda = jest.spyOn(
-      mobileDependencies.professionalAgendaReader,
-      "readProfessionalAgenda",
-    );
+    await waitFor(() => expect(result.current.status).toBe("success"));
 
-    try {
-      const navigation = renderRouter(appDirectory);
-      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
-      fireEvent.press(await screen.findByRole("button", { name: "Abrir habilitación de cuentas" }));
-      fireEvent.press(
-        await screen.findByRole("button", { name: "Habilitar cuenta de Alex Rojas" }),
-      );
-      expect(
-        await screen.findByText("La cuenta institucional quedó habilitada."),
-      ).toBeOnTheScreen();
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(result.current.action).toEqual({
+      status: "error",
+      error: new Error("No pudimos habilitar la cuenta. Intenta nuevamente."),
+    });
+    expect(onChanged).not.toHaveBeenCalled();
 
-      for (const route of ["/practicante/asignaciones", "/profesional/estudiantes"] as const) {
-        await routerAct(async () => {
-          router.push(route);
-          await Promise.resolve();
-        });
-
-        await waitFor(() => expect(navigation.getPathname()).toBe("/administrador"));
-        expect(screen.getByText("Acceso denegado")).toBeOnTheScreen();
-      }
-
-      expect(readAssigned).not.toHaveBeenCalled();
-      expect(readProfessional).not.toHaveBeenCalled();
-      expect(readAgenda).not.toHaveBeenCalled();
-    } finally {
-      readAssigned.mockRestore();
-      readProfessional.mockRestore();
-      readAgenda.mockRestore();
-    }
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(result.current.action.status).toBe("success");
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 });

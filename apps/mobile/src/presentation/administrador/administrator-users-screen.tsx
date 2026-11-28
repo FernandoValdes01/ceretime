@@ -1,150 +1,77 @@
-import { useEffect, useRef } from "react";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { router } from "expo-router";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { InternAccount } from "@/domain/administrator-account-models";
-import { useOptionalAccessibilityPreferences } from "@/presentation/accessibility/accessibility-preferences-provider";
+import { isMobileAccessDenied } from "@/application/access-denied";
+import {
+  staffRoleLabels,
+  type StaffAccount,
+  type StaffRole,
+} from "@/domain/administrator-account-models";
 import { AppHeader } from "@/presentation/components/app-header";
 import { AppIcon } from "@/presentation/components/app-icon";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
-import type { AccountEnablementState } from "@/presentation/hooks/use-administrator-accounts";
 import { RoleGuard } from "@/presentation/navigation/role-guard";
+import { toMobileOperationError } from "@/presentation/to-mobile-operation-error";
+import { AccountStatusBadge } from "./administrator-account-status-badge";
 import { useAdministratorAccountsContext } from "./administrator-accounts-provider";
 
-function messageFrom(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
-}
+const roles: readonly StaffRole[] = ["professional", "admin"];
 
-function AccountCard({
-  account,
-  enablement,
-  onEnable,
+function RoleSwitch({
+  role,
+  onChange,
 }: {
-  readonly account: InternAccount;
-  readonly enablement: AccountEnablementState;
-  readonly onEnable: () => void;
+  readonly role: StaffRole;
+  readonly onChange: (role: StaffRole) => void;
 }) {
-  const accessibility = useOptionalAccessibilityPreferences();
-  const avatarSize = 40 * (accessibility?.effective.textScale ?? 1);
-  const isEnabled = account.status === "enabled";
-  const isLoading = enablement.status === "loading";
-  const shouldFocusEnablement = useRef(!isEnabled);
-  const successMessageRef = useRef<View>(null);
-
-  useEffect(() => {
-    if (
-      shouldFocusEnablement.current &&
-      isEnabled &&
-      enablement.status === "success" &&
-      successMessageRef.current
-    ) {
-      AccessibilityInfo.sendAccessibilityEvent(successMessageRef.current, "focus");
-      shouldFocusEnablement.current = false;
-    }
-  }, [enablement.status, isEnabled]);
-
   return (
-    <View style={styles.accountCard}>
-      <View style={styles.accountHeading}>
-        <View
-          style={[
-            styles.avatar,
-            { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 },
-          ]}
-        >
-          <StudentText accessible={false} weight="semibold" style={styles.avatarText}>
-            {account.displayName.slice(0, 1)}
-          </StudentText>
-        </View>
-        <View style={styles.accountIdentity}>
-          <StudentText weight="semibold" style={styles.accountName}>
-            {account.displayName}
-          </StudentText>
-          <StudentText style={styles.accountEmail}>{account.email}</StudentText>
-        </View>
-      </View>
-
-      <View
-        accessible
-        accessibilityLabel={isEnabled ? "Estado: Cuenta habilitada" : "Estado: Pendiente"}
-        style={[styles.statusBadge, isEnabled && styles.enabledBadge]}
-      >
-        <AppIcon
-          accessible={false}
-          color={isEnabled ? "#087D70" : "#704336"}
-          name={isEnabled ? "circleCheck" : "clock"}
-          size={17}
-        />
-        <StudentText
-          accessible={false}
-          weight="semibold"
-          style={[styles.statusText, isEnabled && styles.enabledStatusText]}
-        >
-          {isEnabled ? "Cuenta habilitada" : "Pendiente"}
-        </StudentText>
-      </View>
-
-      {enablement.status === "success" && enablement.message ? (
-        <View
-          ref={successMessageRef}
-          accessible
-          accessibilityLabel={enablement.message}
-          accessibilityRole="text"
-          style={styles.successMessage}
-        >
-          <StudentText accessible={false} style={styles.successText}>
-            {enablement.message}
-          </StudentText>
-        </View>
-      ) : null}
-      {enablement.status === "error" ? (
-        <View
-          accessible
-          accessibilityLiveRegion="assertive"
-          accessibilityRole="alert"
-          style={styles.errorMessage}
-        >
-          <StudentText style={styles.errorText}>
-            {messageFrom(enablement.error, "No pudimos habilitar la cuenta.")}
-          </StudentText>
-        </View>
-      ) : null}
-
-      {!isEnabled ? (
+    <View style={styles.roleSwitch}>
+      {roles.map((option) => (
         <Pressable
+          key={option}
           cssInterop={false}
-          accessibilityHint="Habilita el acceso institucional, sin asignar acompañamientos"
-          accessibilityLabel={`Habilitar cuenta de ${account.displayName}`}
           accessibilityRole="button"
-          accessibilityState={{ disabled: isLoading }}
-          disabled={isLoading}
-          onPress={onEnable}
-          style={({ pressed }) => [
-            styles.enableButton,
-            pressed && styles.buttonPressed,
-            isLoading && styles.buttonDisabled,
-          ]}
+          accessibilityState={{ selected: option === role }}
+          onPress={() => onChange(option)}
+          style={[styles.roleOption, option === role && styles.roleOptionSelected]}
         >
-          {isLoading ? <ActivityIndicator accessible={false} color="#FFFFFF" /> : null}
-          <StudentText weight="semibold" style={styles.enableButtonText}>
-            {isLoading ? "Habilitando…" : "Habilitar cuenta"}
+          <StudentText
+            weight="semibold"
+            style={[styles.roleText, option === role && styles.roleTextSelected]}
+          >
+            {staffRoleLabels[option]}
           </StudentText>
         </Pressable>
-      ) : null}
+      ))}
     </View>
   );
 }
 
+function AccountCard({ account }: { readonly account: StaffAccount }) {
+  return (
+    <Pressable
+      cssInterop={false}
+      accessibilityHint="Abre el detalle y el historial de la cuenta"
+      accessibilityRole="button"
+      onPress={() => router.push(`/administrador/usuarios/${account.id}`)}
+      style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
+    >
+      <View style={styles.accountIdentity}>
+        <StudentText weight="semibold" style={styles.accountName}>
+          {account.displayName}
+        </StudentText>
+        <StudentText style={styles.accountEmail}>{account.email}</StudentText>
+        <AccountStatusBadge status={account.status} />
+      </View>
+      <AppIcon accessible={false} color="#687A7D" name="chevronRight" size={20} />
+    </Pressable>
+  );
+}
+
 export function AdministratorUsersScreen() {
-  const { status, accounts, error, reload, enableAccount, getEnablementState } =
-    useAdministratorAccountsContext();
+  const { list } = useAdministratorAccountsContext();
+  const { role, setRole, status, accounts, error, reload } = list;
 
   return (
     <RoleGuard requiredRole="administrador">
@@ -154,20 +81,14 @@ export function AdministratorUsersScreen() {
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.introduction}>
               <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-                Habilitación de cuentas
+                Cuentas de personal
               </StudentText>
               <StudentText style={styles.description}>
-                Revisa las cuentas institucionales de Practicantes antes de habilitarlas.
+                Habilitar o revocar una cuenta cambia su acceso, no sus acompañamientos.
               </StudentText>
             </View>
 
-            <View style={styles.permissionNotice}>
-              <AppIcon accessible={false} color="#704336" name="info" size={20} />
-              <StudentText style={styles.permissionText}>
-                Habilitar una cuenta permite entrar al área de gestión. No concede acceso a
-                acompañamientos.
-              </StudentText>
-            </View>
+            <RoleSwitch role={role} onChange={setRole} />
 
             {status === "loading" ? (
               <View style={styles.stateCard}>
@@ -177,19 +98,29 @@ export function AdministratorUsersScreen() {
                 </StudentText>
               </View>
             ) : null}
-            {status === "error" ? (
+            {status === "error" && isMobileAccessDenied(error) ? (
+              <View style={styles.stateCard}>
+                <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
+                  Acceso denegado
+                </StudentText>
+                <StudentText style={styles.stateMessage}>
+                  Tu cuenta no tiene permiso para administrar cuentas de personal.
+                </StudentText>
+              </View>
+            ) : null}
+            {status === "error" && !isMobileAccessDenied(error) ? (
               <View style={styles.stateCard}>
                 <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
                   No pudimos cargar las cuentas
                 </StudentText>
                 <StudentText style={styles.stateMessage}>
-                  {messageFrom(error, "Intenta nuevamente.")}
+                  {toMobileOperationError(error, "Intenta nuevamente.").message}
                 </StudentText>
                 <Pressable
                   cssInterop={false}
                   accessibilityRole="button"
                   onPress={reload}
-                  style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}
+                  style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
                 >
                   <StudentText weight="semibold" style={styles.retryText}>
                     Reintentar
@@ -200,25 +131,17 @@ export function AdministratorUsersScreen() {
             {status === "empty" ? (
               <View style={styles.stateCard}>
                 <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
-                  No hay cuentas pendientes
+                  No hay cuentas de {staffRoleLabels[role].toLowerCase()}
                 </StudentText>
                 <StudentText style={styles.stateMessage}>
-                  Las nuevas cuentas institucionales aparecerán aquí.
+                  Las cuentas aparecen aquí cuando ingresan por primera vez.
                 </StudentText>
               </View>
             ) : null}
             {status === "success" ? (
               <View style={styles.accountList}>
-                <StudentText weight="semibold" style={styles.sectionTitle}>
-                  Cuentas de Practicantes
-                </StudentText>
                 {accounts.map((account) => (
-                  <AccountCard
-                    key={account.id}
-                    account={account}
-                    enablement={getEnablementState(account.id)}
-                    onEnable={() => void enableAccount(account.id)}
-                  />
+                  <AccountCard key={account.id} account={account} />
                 ))}
               </View>
             ) : null}
@@ -235,21 +158,27 @@ const styles = StyleSheet.create({
   introduction: { paddingTop: 20, paddingBottom: 18, paddingHorizontal: 4, gap: 8 },
   title: { color: "#182C31", fontSize: 30, lineHeight: 36 },
   description: { color: "#42565B", fontSize: 16, lineHeight: 24 },
-  permissionNotice: {
+  roleSwitch: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#E9BFA8",
+    padding: 4,
     borderRadius: 14,
-    backgroundColor: "#FFF3D8",
+    backgroundColor: "#E8F4F1",
   },
-  permissionText: { flex: 1, color: "#704336", fontSize: 14, lineHeight: 21 },
+  roleOption: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+  },
+  roleOptionSelected: { backgroundColor: "#FFFFFF" },
+  roleText: { color: "#42565B", fontSize: 15, lineHeight: 20 },
+  roleTextSelected: { color: "#182C31" },
   accountList: { gap: 12, marginTop: 18 },
-  sectionTitle: { color: "#182C31", fontSize: 18, lineHeight: 24, marginHorizontal: 4 },
   accountCard: {
-    gap: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
     padding: 16,
     borderWidth: 1,
     borderColor: "#C9D9D6",
@@ -257,48 +186,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     boxShadow: "0 2px 5px rgba(24, 44, 49, 0.08)",
   },
-  accountHeading: { flexDirection: "row", alignItems: "center", gap: 10 },
-  avatar: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 20,
-    backgroundColor: "#E9BFA8",
-  },
-  avatarText: { color: "#704336", fontSize: 17 },
-  accountIdentity: { flex: 1, gap: 2 },
+  accountIdentity: { flex: 1, gap: 6 },
   accountName: { color: "#182C31", fontSize: 17, lineHeight: 22 },
   accountEmail: { color: "#687A7D", fontSize: 13, lineHeight: 18 },
-  statusBadge: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: "#FFF3D8",
-  },
-  enabledBadge: { backgroundColor: "#E8F4F1" },
-  statusText: { color: "#704336", fontSize: 13, lineHeight: 17 },
-  enabledStatusText: { color: "#087D70" },
-  enableButton: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: 12,
-    backgroundColor: "#087D70",
-  },
-  enableButtonText: { color: "#FFFFFF", fontSize: 16, lineHeight: 21 },
-  buttonPressed: { opacity: 0.78 },
-  buttonDisabled: { opacity: 0.62 },
-  successMessage: { padding: 11, borderRadius: 10, backgroundColor: "#E8F4F1" },
-  successText: { color: "#087D70", fontSize: 14, lineHeight: 20 },
-  errorMessage: { padding: 11, borderRadius: 10, backgroundColor: "#FFF3D8" },
-  errorText: { color: "#704336", fontSize: 14, lineHeight: 20 },
+  pressed: { opacity: 0.78 },
   stateCard: {
     alignItems: "flex-start",
     gap: 10,
