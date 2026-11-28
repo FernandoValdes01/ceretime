@@ -38,6 +38,10 @@ import {
   type SlotModalityFilter,
   type SlotSearchResult,
   type SubmitAppointmentJustificationInput,
+  type ReviewAppointmentJustificationInput,
+  type ReviewAppointmentJustificationResult,
+  type SetOnlineAccessLinkInput,
+  type SetOnlineAccessLinkResult,
   type SubmitAppointmentJustificationResult,
 } from "../../application/agenda/agenda-port.ts";
 
@@ -411,6 +415,18 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
         return { status: "denied" };
       }
       return found.modality === "online" ? { status: "pending" } : { status: "not_applicable" };
+    },
+    async reviewAppointmentJustification(
+      input: ReviewAppointmentJustificationInput,
+    ): Promise<ReviewAppointmentJustificationResult> {
+      return appointments.some((item) => item.id === input.appointmentId)
+        ? { status: "reviewed" }
+        : { status: "denied" };
+    },
+    async setOnlineAccessLink(input: SetOnlineAccessLinkInput): Promise<SetOnlineAccessLinkResult> {
+      return appointments.some((item) => item.id === input.appointmentId)
+        ? { status: "saved" }
+        : { status: "denied" };
     },
     async listAvailability(): Promise<ListAvailabilityResult> {
       return { status: "ok", blocks: FICTIONAL_BLOCKS, exceptions: FICTIONAL_EXCEPTIONS };

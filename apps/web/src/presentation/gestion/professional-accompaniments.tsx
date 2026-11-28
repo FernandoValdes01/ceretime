@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { CoordinationSection } from "./professional-coordination.tsx";
 import {
   ACCOMPANIMENT_CLOSURE_REASON_MAX_LENGTH,
   CONFLICT_ERROR_CODE,
@@ -176,6 +177,11 @@ function AccompanimentDetailBody({ accompanimentId }: { accompanimentId: string 
       {view.view === "full" ? (
         <StudentPanelErrorBoundary subject="los profesionales del acompañamiento" level="section">
           <AccompanimentProfessionalsSection accompanimentId={view._id} status={view.status} />
+        </StudentPanelErrorBoundary>
+      ) : null}
+      {view.view === "full" ? (
+        <StudentPanelErrorBoundary subject="la coordinación de atenciones" level="section">
+          <CoordinationSection accompanimentId={view._id} status={view.status} />
         </StudentPanelErrorBoundary>
       ) : null}
       {view.view === "full" ? (

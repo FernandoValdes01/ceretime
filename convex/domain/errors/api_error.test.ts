@@ -63,6 +63,7 @@ describe("Códigos estables de conflicto, acceso denegado y ausencia de cupo (TI
       "privacy_request_fields_invalid",
       "appointment_fields_invalid",
       "account_fields_invalid",
+      "report_filters_invalid",
     ]);
   });
 
