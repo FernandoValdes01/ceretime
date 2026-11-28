@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ModalDialog } from "../shared/modal-dialog.tsx";
 import {
   INITIAL_REQUEST_STATE,
   isOpenRequestState,
@@ -36,6 +37,7 @@ import {
   useRecordReferralAcceptance,
   useRecordReferralContact,
   useReferRequest,
+  useReleaseRequest,
   useRequestAdditionalInformation,
   useRequestDetail,
   useTakeRequest,
@@ -569,6 +571,7 @@ const REVIEW_ACTIONS: ReadonlyArray<{
   { action: "requestInformation", to: "awaiting_information_or_acceptance" },
   { action: "close", to: "closed_without_accompaniment" },
   { action: "refer", to: "referred" },
+  { action: "release", to: INITIAL_REQUEST_STATE },
 ];
 
 function availableActions(status: string): ReadonlySet<RequestAction> {
@@ -614,7 +617,7 @@ function referralStepLabel(at: number | undefined): string {
   return at === undefined ? "Pendiente" : `Registrado el ${formatAgendaShortDate(at)}`;
 }
 
-type OpenDialog = "requestInformation" | "accept" | "close" | "refer";
+type OpenDialog = "requestInformation" | "accept" | "close" | "refer" | "release";
 type InlineAction = "take" | "recordReferralContact" | "recordReferralAcceptance";
 
 function RequestDetailView({ request }: { request: RequestDetail }) {
@@ -626,6 +629,8 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
   const recordReferralContact = useRecordReferralContact();
   const recordReferralAcceptance = useRecordReferralAcceptance();
   const referRequest = useReferRequest();
+  const releaseRequest = useReleaseRequest();
+  const navigate = useNavigate();
 
   // Acciones sin diálogo (tomar y los pasos de la derivación de entrada).
   const [inlineFailure, setInlineFailure] = useState<RequestActionFailure | null>(null);
@@ -887,7 +892,33 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
               Derivar a otra unidad
             </button>
           )}
+          {actions.has("release") && (
+            <button
+              type="button"
+              className={`student-portal__btn student-portal__btn--ghost ${GESTION_BUTTON_DISABLED}`}
+              disabled={dialogBusy}
+              onClick={(event) => handleOpen(event, "release")}
+              aria-haspopup="dialog"
+            >
+              Liberar solicitud
+            </button>
+          )}
         </div>
+      )}
+
+      {openDialog === "release" && (
+        <ReleaseDialog
+          onCancel={() => closeDialog(null)}
+          onConfirm={async () => {
+            const failure = await attempt("release", () => releaseRequest({ requestId }));
+            if (failure === null) {
+              // Sin la toma el detalle ya no se puede leer: se vuelve a la
+              // bandeja, donde la solicitud reaparece para otro Profesional.
+              void navigate({ to: "/profesional/solicitudes" });
+            }
+            return failure;
+          }}
+        />
       )}
 
       {openDialog === "requestInformation" && (
@@ -994,6 +1025,68 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Confirmación de liberar la solicitud (TI4-70 sobre TI4-84). No pide texto:
+ * liberar solo devuelve la solicitud a la bandeja. Un rechazo se muestra
+ * dentro del diálogo, sin cerrarlo.
+ */
+function ReleaseDialog({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => Promise<RequestActionFailure | null>;
+}) {
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<RequestActionFailure | null>(null);
+  // Guarda inmediata: el estado `pending` aún no se ve en un segundo clic seguido.
+  const pendingRef = useRef(false);
+
+  async function handleConfirm() {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    setFailure(null);
+    const result = await onConfirm();
+    pendingRef.current = false;
+    // Con éxito la pantalla navega a la bandeja: no queda estado que actualizar.
+    if (result !== null) {
+      setPending(false);
+      setFailure(result);
+    }
+  }
+
+  return (
+    <ModalDialog
+      title="Liberar solicitud"
+      description="La solicitud vuelve a la bandeja de triage y otro profesional podrá tomarla. Dejarás de ver su detalle."
+      onClose={onCancel}
+      busy={pending}
+    >
+      {failure && <ActionFailureNotice failure={failure} />}
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <button
+          type="button"
+          className={`student-portal__btn student-portal__btn--ghost ${GESTION_BUTTON_DISABLED}`}
+          onClick={onCancel}
+          disabled={pending}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className={`student-portal__btn student-portal__btn--primary ${GESTION_BUTTON_DISABLED}`}
+          onClick={handleConfirm}
+          disabled={pending}
+          aria-busy={pending}
+        >
+          {pending ? "Liberando…" : "Liberar solicitud"}
+        </button>
+      </div>
+    </ModalDialog>
   );
 }
 

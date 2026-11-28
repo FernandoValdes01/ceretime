@@ -79,6 +79,11 @@ export function useReferRequest() {
   return useMutation(api.presentation.requests.referRequest);
 }
 
+/** Libera la solicitud tomada: vuelve a la bandeja de triage (TI4-84). */
+export function useReleaseRequest() {
+  return useMutation(api.presentation.requests.releaseRequest);
+}
+
 /** Página de bandeja o tomadas, derivada del contrato generado (sin duplicar formas). */
 export type OpenRequestsPage = NonNullable<
   FunctionReturnType<typeof api.presentation.requests.listOpenRequests>

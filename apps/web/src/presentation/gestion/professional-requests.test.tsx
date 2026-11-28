@@ -51,6 +51,7 @@ const takeRequestMock = vi.fn();
 const requestInfoMock = vi.fn();
 const acceptRequestMock = vi.fn();
 const closeRequestMock = vi.fn();
+const releaseRequestMock = vi.fn();
 const recordContactMock = vi.fn();
 const recordAcceptanceMock = vi.fn();
 const referRequestMock = vi.fn();
@@ -130,6 +131,7 @@ vi.mock("./professional-requests-data.ts", () => ({
   useRecordReferralContact: () => recordContactMock,
   useRecordReferralAcceptance: () => recordAcceptanceMock,
   useReferRequest: () => referRequestMock,
+  useReleaseRequest: () => releaseRequestMock,
   useRegisterOfficialRequest: () => registerOfficialMock,
 }));
 
@@ -247,6 +249,7 @@ beforeEach(() => {
   requestInfoMock.mockReset();
   acceptRequestMock.mockReset();
   closeRequestMock.mockReset();
+  releaseRequestMock.mockReset();
   recordContactMock.mockReset();
   recordAcceptanceMock.mockReset();
   referRequestMock.mockReset();
@@ -1110,6 +1113,47 @@ describe("acciones del Profesional (TI2-92)", () => {
     expect(document.activeElement).toBe(enviarBtn);
   });
 
+  test("TI4-70: liberar pide confirmación y vuelve a la bandeja; un rechazo queda en el diálogo", async () => {
+    comoProfesional();
+    mockedDetail = DETALLE_UNDER_REVIEW;
+    mockedOpen = paginaAbierta([filaAbierta({ _id: "req-9" })], true);
+    mockedAuthorized = paginaTomadas([], true);
+    releaseRequestMock
+      .mockRejectedValueOnce(
+        new ConvexError({
+          code: "conflict",
+          message: "La solicitud ya terminó y no se puede liberar.",
+        }),
+      )
+      .mockResolvedValueOnce(undefined);
+    const { router } = renderAt("/profesional/solicitudes/req-9");
+
+    const liberar = await screen.findByRole("button", { name: "Liberar solicitud" });
+    fireEvent.click(liberar);
+    const dialogo = await screen.findByRole("dialog", { name: "Liberar solicitud" });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    expect(releaseRequestMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(liberar));
+
+    fireEvent.click(liberar);
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: "Liberar solicitud" })).getByRole("button", {
+        name: "Liberar solicitud",
+      }),
+    );
+    expect(await screen.findByText(/La solicitud ya terminó y no se puede liberar/)).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Liberar solicitud" })).toBeDefined();
+
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Liberar solicitud" })).getByRole("button", {
+        name: "Liberar solicitud",
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profesional/solicitudes"));
+    expect(releaseRequestMock).toHaveBeenLastCalledWith({ requestId: "req-9" });
+    expect(await screen.findByRole("heading", { name: "Bandeja de triage" })).toBeDefined();
+  });
+
   test("cada estado ofrece solo las acciones que admite", async () => {
     const acciones = [
       "Tomar solicitud",
@@ -1117,6 +1161,7 @@ describe("acciones del Profesional (TI2-92)", () => {
       "Pedir información",
       "Cerrar sin acompañamiento",
       "Derivar a otra unidad",
+      "Liberar solicitud",
     ];
     const casos: ReadonlyArray<[RequestDetail["status"], readonly string[]]> = [
       ["received", ["Tomar solicitud"]],
@@ -1127,11 +1172,17 @@ describe("acciones del Profesional (TI2-92)", () => {
           "Pedir información",
           "Cerrar sin acompañamiento",
           "Derivar a otra unidad",
+          "Liberar solicitud",
         ],
       ],
       [
         "awaiting_information_or_acceptance",
-        ["Aceptar y abrir acompañamiento", "Cerrar sin acompañamiento", "Derivar a otra unidad"],
+        [
+          "Aceptar y abrir acompañamiento",
+          "Cerrar sin acompañamiento",
+          "Derivar a otra unidad",
+          "Liberar solicitud",
+        ],
       ],
       ["accepted", []],
       ["referred", []],
