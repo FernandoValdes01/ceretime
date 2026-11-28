@@ -26,7 +26,7 @@ Fecha de corte: 28/11/2026. Versión final: la cabecera de la PR de TI2-179, que
 | Estados y cierre sin reapertura | TI2-179 sobre TI2-152 | S4 | `1cfbe37b` y `572fa661` | Cumplido en pruebas automáticas y en el recorrido |
 | Plazos de justificación | TI2-119 y TI2-147 | S4 | `572fa661` | Cumplido en pruebas existentes |
 | Reintentos y recuperación de avisos y Calendar | TI2-159, TI2-160 y TI2-162 | S4 | `572fa661` | Cumplido en pruebas existentes con dobles y en el recorrido: el correo real se recuperó tras `not_configured` (ver «Correo real») |
-| Contratos completos para Web y Mobile | TI2-179 | S4 | `1a96cdff` | Cumplido con un hallazgo abierto |
+| Contratos completos para Web y Mobile | TI2-179 | S4 | `1a96cdff` | Cumplido. El hallazgo del formato de error de acompañamientos lo resuelve TI4-84 (#219) |
 | Correo real | TI2-179 sobre TI2-159 | S4 | `572fa661` | Cumplido en el deployment de desarrollo, con un remitente de prueba (ver «Correo real») |
 | Push real | TI2-179 sobre TI2-160 | S4 | `4f7a3e8b` | Envío cumplido en el deployment de desarrollo. La pantalla para activarlo llegó después con TI2-172 (ver «Push real») |
 | Google Calendar y `.ics` reales | TI2-179 sobre TI2-122, TI2-161 y TI2-162 | S4 | `572fa661` | Cumplido en el recorrido: vínculo, evento creado al reservar y `.ics` descargado |
@@ -138,12 +138,12 @@ Comprobado el 28/11/2026 sobre `main` en `a0f66279`, con la cuenta institucional
 - Corregido en `7ca00f01`: la suscripción push propia (`getOwnPushStatus`, `activatePushSubscription` y `deactivatePushSubscription`) no estaba en ningún contrato; ahora está en `avisos.md`.
 - Corregido en `1a96cdff`: `contratos-sprint-1.md` decía que el vencimiento de las justificaciones no usa cron; desde TI2-147 un barrido cada hora cierra las inasistencias sin entrega con el plazo vencido.
 - Sin cambios: el `.ics` y Calendar por atención están en `integraciones/google-calendar.md`, con indicaciones para Mobile.
+- Corregido en TI4-84 (#219): en la versión del recorrido, las consultas de `presentation/accompaniments` rechazaban con el texto «No autorizado» en vez del objeto `{ code, message }` que solicitudes adoptó en TI2-181. Al Practicante revocado, `getAccompaniment` respondía `No autorizado` y `getFollowUpRecord`, `{"code":"unauthorized","message":"No autorizado"}`. Desde TI4-84 las consultas de acompañamientos y `listSpaces` responden `{ code: "unauthorized", message }`, y la prueba del proceso completo ya no acepta la forma de texto.
 
 ## Partes faltantes
 
 - **Recorrido en la interfaz con los cuatro roles.** Hay una sola cuenta institucional; el Estudiante recorre la interfaz y los demás roles operan por la API pública con `--identity`. Ver las pantallas del Profesional, el Practicante y el Administrador requiere cuentas que puedan iniciar sesión.
 - **Producción con los cuatro roles.** En producción solo se recorrió el Estudiante. Faltan el primer Administrador (el primer ingreso crea un perfil y `ensureBootstrapAdmin` lo rechaza), cuentas del Profesional y del Practicante que puedan iniciar sesión, y las variables `GMAIL_*` y `VAPID_*` para el correo y push reales.
-- **Formato de error de acompañamientos.** Las consultas de `presentation/accompaniments` rechazan con el mensaje «No autorizado» sin el objeto `{ code, message }` que solicitudes adoptó en TI2-181. El recorrido lo confirma: al Practicante revocado, `getAccompaniment` responde `No autorizado` y `getFollowUpRecord`, `{"code":"unauthorized","message":"No autorizado"}`. No impide el uso, pero un cliente nuevo debe tratar las dos formas.
 - **Reservas concurrentes en un deployment.** Las pruebas ejecutan las reservas en serie. Que dos transacciones solapadas dejen una sola atención solo se observa en un deployment de prueba con datos ficticios, y no se hizo.
 - **Recorrido sobre la versión final.** El recorrido en desarrollo fue sobre `572fa661`; sobre la versión final corren las pruebas automáticas y en producción solo se repitió el Estudiante.
 - **Validaciones de CERETI.** Sin fecha ni responsable.
