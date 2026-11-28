@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "convex/react";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -9,6 +9,8 @@ import {
   getLoginRequest,
   type InstitutionalPopulation,
 } from "../../application/session/institutional-login";
+import { AccessibilityContext } from "../accessibility/accessibility-context";
+import { AccessibilityMenu } from "../accessibility/AccessibilityMenu";
 import { readAuthErrorNotice, removeAuthErrorParams } from "./auth-error";
 import { authClient } from "../../infrastructure/auth/auth-client";
 import { isBackendConfigured, siteUrl } from "../../infrastructure/convex/convex-client";
@@ -29,12 +31,97 @@ function readInitialNotice(): string | null {
   return notice;
 }
 
+/** Marco común del acceso institucional (TI2-187): fondo gráfico, cabecera UCT | CERETI, tarjeta centrada y pie. */
+function AuthShell({ children }: { children: ReactNode }) {
+  const hasAccessibility = useContext(AccessibilityContext) !== null;
+
+  return (
+    <div className="auth-page">
+      <div aria-hidden="true" className="auth-page__backdrop">
+        <img src="/fondo-login.jpg" alt="" className="auth-page__backdrop-img" />
+      </div>
+
+      <header className="auth-header">
+        <div className="auth-header__brand">
+          <img
+            src="/uct-logo.png"
+            alt="Universidad Católica de Temuco"
+            className="auth-header__uct-logo"
+          />
+          <div aria-hidden="true" className="auth-header__divider" />
+          <div className="auth-header__unit">
+            <span className="auth-header__unit-abbr">CERETI</span>
+            <span className="auth-header__unit-name">
+              Centro de Recursos Tecnológicos Inclusivos
+            </span>
+            <span className="auth-header__unit-dept">
+              Dirección General de Inclusión y Acompañamiento Académico
+            </span>
+            <span className="auth-header__unit-dept">Vicerrectoría Académica</span>
+          </div>
+        </div>
+        {hasAccessibility ? (
+          <div className="auth-header__actions">
+            <AccessibilityMenu />
+          </div>
+        ) : null}
+      </header>
+
+      <div className="auth-stage">
+        <section className="auth-card" aria-labelledby="auth-title">
+          <div className="auth-card__medallion-wrap">
+            <div className="auth-card__medallion">
+              <img
+                src="/cereti-emblema.jpg"
+                alt="Emblema CERETI"
+                className="auth-card__medallion-img"
+              />
+            </div>
+          </div>
+          {children}
+        </section>
+
+        {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
+            enlace simple, porque el acceso también se muestra fuera del router. */}
+        <footer className="auth-footer">
+          <nav aria-label="Información de privacidad" className="auth-footer__nav">
+            <a className="auth-link" href="/privacidad">
+              Aviso de privacidad
+            </a>
+          </nav>
+          <p className="auth-footer__copy">© 2026 CERETI · Universidad Católica de Temuco</p>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+/** Flecha decorativa de acción en los botones de inicio de sesión. */
+function ButtonArrow() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="auth-button__arrow"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+        d="M14 5l7 7m0 0l-7 7m7-7H3"
+      />
+    </svg>
+  );
+}
+
 /**
- * Presentación: acceso institucional, cierre de sesión y estado de sesión (TI2-3, TI2-14).
+ * Presentación: acceso institucional, cierre de sesión y estado de sesión (TI2-3, TI2-14, TI2-187).
  *
  * Solo proveedor, callback, logout y manejo de sesión. Sin roles ni reglas de
- * negocio: la pantalla no decide portales ni permisos. Los mensajes son
- * genéricos y fuera de sesión no se nombra la unidad ni el tipo de apoyo.
+ * negocio: la pantalla no decide portales ni permisos. Los mensajes de error
+ * son genéricos y no exponen motivos internos ni datos sensibles.
  */
 export function AuthScreen() {
   const clientSession = authClient.useSession();
@@ -114,37 +201,51 @@ export function AuthScreen() {
 
   if (!isBackendConfigured) {
     return (
-      <section className="auth-card" aria-labelledby="auth-title">
-        <h1 id="auth-title" ref={headingRef} tabIndex={-1}>
-          Acceso institucional
-        </h1>
-        <p role="alert">{GENERIC_AUTH_MESSAGES.misconfigured}</p>
-      </section>
+      <AuthShell>
+        <div className="auth-card__head">
+          <h1 id="auth-title" ref={headingRef} tabIndex={-1} className="auth-card__title">
+            Ceretime
+          </h1>
+        </div>
+        <p role="alert" className="auth-alert">
+          {GENERIC_AUTH_MESSAGES.misconfigured}
+        </p>
+      </AuthShell>
     );
   }
 
   if (isLoading) {
     return (
-      <section className="auth-card" aria-labelledby="auth-title">
-        <h1 id="auth-title" ref={headingRef} tabIndex={-1}>
-          Acceso institucional
-        </h1>
-        <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>
-      </section>
+      <AuthShell>
+        <div className="auth-card__head">
+          <h1 id="auth-title" ref={headingRef} tabIndex={-1} className="auth-card__title">
+            Ceretime
+          </h1>
+        </div>
+        <p role="status" aria-live="polite" className="auth-status">
+          {GENERIC_AUTH_MESSAGES.loading}
+        </p>
+      </AuthShell>
     );
   }
 
   if (signedIn && serverState?.status === "authenticated") {
     return (
-      <section className="auth-card" aria-labelledby="auth-title">
-        <h1 id="auth-title" ref={headingRef} tabIndex={-1}>
-          Sesión iniciada
-        </h1>
-        <p>
-          Conectado como <strong>{serverState.name || serverState.email}</strong>
-        </p>
-        <p className="auth-email">{serverState.email}</p>
-        {sessionErrorNotice ? <p role="alert">{sessionErrorNotice}</p> : null}
+      <AuthShell>
+        <div className="auth-card__head">
+          <h1 id="auth-title" ref={headingRef} tabIndex={-1} className="auth-card__title">
+            Sesión iniciada
+          </h1>
+          <p className="auth-card__subtitle">
+            Conectado como <strong>{serverState.name || serverState.email}</strong>
+          </p>
+          <p className="auth-email">{serverState.email}</p>
+        </div>
+        {sessionErrorNotice ? (
+          <p role="alert" className="auth-alert">
+            {sessionErrorNotice}
+          </p>
+        ) : null}
         <button
           type="button"
           className="auth-button auth-button--primary auth-button--block"
@@ -152,19 +253,23 @@ export function AuthScreen() {
           aria-busy={isSigningOut}
           onClick={() => void handleSignOut()}
         >
-          {isSigningOut ? GENERIC_AUTH_MESSAGES.loading : "Cerrar sesión"}
+          <span className="auth-button__label">
+            {isSigningOut ? GENERIC_AUTH_MESSAGES.loading : "Cerrar sesión"}
+          </span>
         </button>
-      </section>
+      </AuthShell>
     );
   }
 
   return (
-    <section className="auth-card" aria-labelledby="auth-title">
-      <h1 id="auth-title" ref={headingRef} tabIndex={-1}>
-        Acceso institucional
-      </h1>
-      <p>Usa tu cuenta institucional de Google para continuar.</p>
-      {sessionErrorNotice ? <p role="alert">{sessionErrorNotice}</p> : null}
+    <AuthShell>
+      <div className="auth-card__head">
+        <h1 id="auth-title" ref={headingRef} tabIndex={-1} className="auth-card__title">
+          Ceretime
+        </h1>
+        <p className="auth-card__subtitle">Usa tu cuenta institucional de Google para continuar.</p>
+      </div>
+
       <div className="auth-actions">
         {POPULATION_LOGINS.map((entry) => (
           <button
@@ -175,17 +280,21 @@ export function AuthScreen() {
             aria-busy={pendingPopulation === entry.id}
             onClick={() => void handleSignIn(entry.id)}
           >
-            {pendingPopulation === entry.id ? GENERIC_AUTH_MESSAGES.loading : entry.buttonLabel}
+            <span className="auth-button__label">
+              {pendingPopulation === entry.id ? GENERIC_AUTH_MESSAGES.loading : entry.buttonLabel}
+            </span>
+            <ButtonArrow />
           </button>
         ))}
       </div>
-      {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
-          enlace simple, porque el acceso también se muestra fuera del router. */}
-      <p>
-        <a className="auth-link" href="/privacidad">
-          Aviso de privacidad
-        </a>
-      </p>
-    </section>
+
+      {sessionErrorNotice ? (
+        <div className="auth-feedback">
+          <p role="alert" className="auth-alert">
+            {sessionErrorNotice}
+          </p>
+        </div>
+      ) : null}
+    </AuthShell>
   );
 }
