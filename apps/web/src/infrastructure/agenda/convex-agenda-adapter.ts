@@ -990,6 +990,12 @@ export function createConvexAgendaAdapter(
           const page = subscribe(cursor);
           used.add(key);
           if (page === undefined) {
+            // TI4-70: lo ya recibido se muestra sin esperar el resto de la
+            // ventana; la página que falta vuelve a emitir al llegar.
+            const partial = toAppointmentsResult(items);
+            if (partial.status === "ok") {
+              onChange({ ...partial, loadingMore: true });
+            }
             return;
           }
           items.push(...page.items);

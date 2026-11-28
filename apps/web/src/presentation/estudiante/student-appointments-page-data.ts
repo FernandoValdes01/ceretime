@@ -59,7 +59,7 @@ export function useStudentAppointments(attempt: number): ListAppointmentsResult 
           attempt,
           result:
             next.status === "ok"
-              ? { status: "ok", appointments: next.appointments.map(sharedViewOf) }
+              ? { ...next, appointments: next.appointments.map(sharedViewOf) }
               : next,
         });
       }

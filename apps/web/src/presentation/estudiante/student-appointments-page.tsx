@@ -171,6 +171,7 @@ function AppointmentsBody({
           </li>
         ))}
       </ul>
+      {result.loadingMore === true ? <LoadingState label="Cargando más atenciones…" /> : null}
     </>
   );
 }

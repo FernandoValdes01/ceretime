@@ -414,8 +414,16 @@ export type AgendaAppointment = Pick<
 };
 
 /** Lista de las atenciones propias del rol vigente (Profesional en TI2-115, Estudiante en TI2-114); el Backend resuelve el rol. */
+/**
+ * Lectura de la agenda. `loadingMore` marca una lista parcial (TI4-70): la
+ * suscripción entrega la primera página apenas llega y agrega las siguientes.
+ */
 export type ListAppointmentsResult =
-  | { readonly status: "ok"; readonly appointments: ReadonlyArray<AgendaAppointment> }
+  | {
+      readonly status: "ok";
+      readonly appointments: ReadonlyArray<AgendaAppointment>;
+      readonly loadingMore?: boolean;
+    }
   | { readonly status: "empty" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly message: string };

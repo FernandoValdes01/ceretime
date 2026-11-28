@@ -295,6 +295,19 @@ describe("lista de atenciones propias (TI2-114)", () => {
     expect(screen.queryByText(/ficticios|demostración/iu)).toBeNull();
   });
 
+  test("TI4-70: una lista parcial muestra sus filas y avisa que faltan atenciones por cargar", async () => {
+    comoEstudiante();
+    listAppointmentsMock.mockResolvedValue({
+      status: "ok",
+      appointments: ATENCIONES_FICTICIAS.slice(0, 1),
+      loadingMore: true,
+    });
+    renderAt("/estudiante/atenciones");
+
+    expect(await screen.findByRole("link", { name: /Ver detalle/ })).toBeDefined();
+    expect(screen.getByText("Cargando más atenciones…").getAttribute("role")).toBe("status");
+  });
+
   test("el estado vacío se acota al período de la lista", async () => {
     comoEstudiante();
     listAppointmentsMock.mockResolvedValue({ status: "empty" });

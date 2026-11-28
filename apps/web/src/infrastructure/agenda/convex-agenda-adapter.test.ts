@@ -5,6 +5,7 @@ import {
   toOfficialChannelCoordination,
   type NoCompatibleSlotReason,
 } from "../../../../../convex/domain/index.ts";
+import type { ListAppointmentsResult } from "../../application/agenda/agenda-port.ts";
 import { createConvexAgendaAdapter, type ConvexAgendaClient } from "./convex-agenda-adapter.ts";
 
 /**
@@ -546,6 +547,38 @@ describe("agenda y detalle contra la API (TI2-125)", () => {
     fake.notify();
     await flush();
     expect(results.at(-1)).toBe("empty");
+
+    unsubscribe?.();
+  });
+
+  test("TI4-70: con la segunda página lenta, la primera se muestra marcada como parcial", async () => {
+    let second: unknown = undefined;
+    const fake = createFakeClient({
+      query: { [LIST_APPOINTMENTS]: () => secondPage },
+      watchResult: (_name, args) => (args.cursor === undefined ? firstPage : second),
+    });
+    const emissions: ListAppointmentsResult[] = [];
+    const unsubscribe = fake.adapter().watchAppointments?.((result) => {
+      emissions.push(result);
+    });
+
+    await flush();
+    expect(emissions).toHaveLength(1);
+    expect(emissions[0]).toMatchObject({ status: "ok", loadingMore: true });
+    if (emissions[0].status !== "ok") {
+      throw new Error("Se esperaba la primera página");
+    }
+    expect(emissions[0].appointments.map((item) => item.id)).toEqual(["aten-2"]);
+
+    second = secondPage;
+    fake.notify();
+    await flush();
+    const last = emissions.at(-1);
+    if (last?.status !== "ok") {
+      throw new Error("Se esperaba la agenda completa");
+    }
+    expect(last.loadingMore).toBeUndefined();
+    expect(last.appointments.map((item) => item.id)).toEqual(["aten-1", "aten-2"]);
 
     unsubscribe?.();
   });

@@ -162,6 +162,8 @@ function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void
 
   return (
     <>
+      {/* Con la lista parcial, el resumen cuenta solo lo ya recibido (TI4-70). */}
+      {result.loadingMore === true ? <LoadingState label="Cargando más atenciones…" /> : null}
       <AgendaPendingSummary toCoordinate={toCoordinate} withoutLink={withoutLink} />
       <ul className="mt-4 grid list-none gap-3 p-0">
         {result.appointments.map((appointment) => (
