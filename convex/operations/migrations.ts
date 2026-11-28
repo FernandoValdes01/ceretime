@@ -9,7 +9,10 @@ import {
 } from "../_generated/server";
 import { AUTHORIZATION_DENIED_MESSAGE } from "../application/authorization/authorize";
 import { LEGACY_REQUEST_PROVENANCE_CHANNEL } from "../domain/requests/request";
-import { findProfileByTokenIdentifier } from "../infrastructure/accounts/repository";
+import {
+  findProfileByTokenIdentifier,
+  seedLegacyEnablementEvent,
+} from "../infrastructure/accounts/repository";
 import {
   findAppointmentProfessional,
   syncAppointmentProfessional,
@@ -200,7 +203,10 @@ export const reclassifyExpiredAssignments = internalMutation({
  * recibe evento. Las habilitaciones y revocaciones anteriores a la última ya
  * no están en ninguna fila y no se pueden recuperar.
  *
- * Es idempotente: una cuenta que ya tiene algún evento no se toca. Mismo
+ * Cada escritura de la cuenta siembra antes ese mismo evento con
+ * `seedLegacyEnablementEvent`, así habilitar o revocar una cuenta antigua
+ * antes de esta migración no pierde la habilitación ni el motivo. Es
+ * idempotente: una cuenta que ya tiene algún evento no se toca. Mismo
  * procedimiento que las demás: la ejecuta un Administrador vigente, por
  * páginas, hasta que `isDone` sea verdadero.
  */
@@ -214,27 +220,11 @@ export const seedAccountEnablements = internalMutation({
     let neverEnabled = 0;
     const seededIds = [];
     for (const user of result.page) {
-      const existing = await ctx.db
-        .query("accountEnablements")
-        .withIndex("by_user_and_enabledAt", (q) => q.eq("userId", user._id))
-        .first();
-      if (existing !== null) continue;
       if (user.enabledAt === undefined) {
         neverEnabled += 1;
         continue;
       }
-      const revoked =
-        user.institutionalStatus === "disabled" &&
-        user.revokedAt !== undefined &&
-        user.revokedAt >= user.enabledAt;
-      await ctx.db.insert("accountEnablements", {
-        userId: user._id,
-        role: user.role,
-        ...(user.enabledBy === undefined ? {} : { enabledBy: user.enabledBy }),
-        enabledAt: user.enabledAt,
-        ...(revoked && user.revokedBy !== undefined ? { revokedBy: user.revokedBy } : {}),
-        ...(revoked ? { revokedAt: user.revokedAt } : {}),
-      });
+      if (!(await seedLegacyEnablementEvent(ctx, user))) continue;
       seeded += 1;
       if (seededIds.length < MIGRATION_SAMPLE_SIZE) seededIds.push(user._id);
     }

@@ -81,9 +81,45 @@ async function insertEnablementEvent(
 }
 
 /**
+ * Siembra el evento de una cuenta anterior al historial (TI4-84) a partir de
+ * los campos de `users`, sin inventar actor ni fecha: la habilitación con su
+ * fecha y su actor, si lo tiene, y la revocación solo si la cuenta está
+ * revocada y su fecha es posterior a la habilitación. No escribe si la cuenta
+ * ya tiene eventos o nunca se habilitó. Devuelve si sembró.
+ *
+ * La usan la migración `seedAccountEnablements` y cada escritura de la cuenta
+ * antes de cambiar la fila, así habilitar, revocar o corregir el rol de una
+ * cuenta antigua antes de la migración no pierde lo que la fila guardaba.
+ */
+export async function seedLegacyEnablementEvent(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+): Promise<boolean> {
+  if (user.enabledAt === undefined) return false;
+  const existing = await ctx.db
+    .query("accountEnablements")
+    .withIndex("by_user_and_enabledAt", (q) => q.eq("userId", user._id))
+    .first();
+  if (existing !== null) return false;
+  const revoked =
+    user.institutionalStatus === "disabled" &&
+    user.revokedAt !== undefined &&
+    user.revokedAt >= user.enabledAt;
+  await ctx.db.insert("accountEnablements", {
+    userId: user._id,
+    role: user.role,
+    ...(user.enabledBy === undefined ? {} : { enabledBy: user.enabledBy }),
+    enabledAt: user.enabledAt,
+    ...(revoked && user.revokedBy !== undefined ? { revokedBy: user.revokedBy } : {}),
+    ...(revoked ? { revokedAt: user.revokedAt } : {}),
+  });
+  return true;
+}
+
+/**
  * Cierra el evento de habilitación abierto más reciente de la cuenta
- * (TI4-84). Sin evento abierto, como en una cuenta anterior al historial
- * todavía sin sembrar, no escribe: la migración siembra ese caso.
+ * (TI4-84). Quien llama siembra antes el evento de una cuenta anterior al
+ * historial con `seedLegacyEnablementEvent`; sin evento abierto no escribe.
  */
 async function closeOpenEnablementEvent(
   ctx: MutationCtx,
@@ -124,6 +160,8 @@ export async function patchEnablement(
 ): Promise<void> {
   const profile = await ctx.db.get(input.userId);
   if (profile === null) throw new Error("La cuenta a habilitar no existe.");
+  // Una cuenta anterior al historial conserva su habilitación y revocación previas.
+  await seedLegacyEnablementEvent(ctx, profile);
   await ctx.db.patch(input.userId, {
     institutionalStatus: "enabled",
     enabledBy: input.enabledBy,
@@ -150,6 +188,10 @@ export async function patchRevocation(
     readonly reason?: string;
   },
 ): Promise<void> {
+  const profile = await ctx.db.get(input.userId);
+  if (profile === null) throw new Error("La cuenta a revocar no existe.");
+  // Una cuenta anterior al historial abre su evento antes de cerrarlo con el motivo.
+  await seedLegacyEnablementEvent(ctx, profile);
   await ctx.db.patch(input.userId, {
     institutionalStatus: "disabled",
     revokedBy: input.revokedBy,
@@ -334,6 +376,8 @@ export function studentReclassificationStore(ctx: MutationCtx): StudentReclassif
       return accompaniment !== null;
     },
     markPending: async (userId, role) => {
+      const profile = await ctx.db.get(userId);
+      if (profile !== null) await seedLegacyEnablementEvent(ctx, profile);
       await ctx.db.patch(userId, {
         role,
         institutionalStatus: "pending",

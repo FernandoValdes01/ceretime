@@ -60,7 +60,7 @@ Todas las vías de escritura dejan su evento: `enableAccount`, `revokeAccount`, 
 
 `revokeAccount` acepta `reason?`. Se recorta y uno vacío no cuenta como motivo; uno de más de 500 caracteres responde `account_fields_invalid` sin escribir, con el mensaje en español.
 
-Las cuentas anteriores a TI4-84 no tienen eventos hasta que se ejecuta la migración interna `internal.operations.migrations.seedAccountEnablements`, que siembra uno por cuenta a partir de los campos de `users` sin inventar actor ni fecha. Las habilitaciones y revocaciones anteriores a la última ya no están guardadas en ninguna fila y no se recuperan.
+Las cuentas anteriores a TI4-84 no tienen eventos hasta que se ejecuta la migración interna `internal.operations.migrations.seedAccountEnablements`, que siembra uno por cuenta a partir de los campos de `users` sin inventar actor ni fecha. Si antes de la migración se habilita, revoca o corrige una de esas cuentas, la escritura siembra primero ese mismo evento con `seedLegacyEnablementEvent`, así no se pierden la habilitación anterior ni el motivo de la revocación. Las habilitaciones y revocaciones anteriores a la última ya no están guardadas en ninguna fila y no se recuperan.
 
 ## Permisos y datos por rol
 

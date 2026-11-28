@@ -211,6 +211,65 @@ test("TI4-84: la migración siembra el evento de una cuenta anterior al historia
   expect(again).toMatchObject({ seeded: 0 });
 });
 
+test("TI4-84: revocar con motivo una cuenta anterior al historial conserva el motivo", async () => {
+  const t = convexTest(schema, modules);
+  const adminId = await seedUser(t, "hist-adm-7", "admin");
+  const enabledAt = Date.UTC(2026, 3, 1);
+  const pro = await seedUser(t, "hist-pro-7", "professional", {
+    enabledBy: adminId,
+    enabledAt,
+  });
+  const asAdmin = t.withIdentity(identityOf("hist-adm-7"));
+
+  await asAdmin.mutation(api.presentation.accounts.revokeAccount, {
+    userId: pro,
+    reason: "Motivo ficticio antes de la migración",
+  });
+  const history = await asAdmin.query(api.presentation.accounts.listAccountEnablements, {
+    userId: pro,
+    paginationOpts: PAGE,
+  });
+  expect(history.page).toEqual([
+    expect.objectContaining({
+      enabledAt,
+      enabledBy: adminId,
+      revokedBy: adminId,
+      revocationReason: "Motivo ficticio antes de la migración",
+    }),
+  ]);
+  // La migración posterior no duplica ni pisa el evento.
+  expect(
+    await asAdmin.mutation(internal.operations.migrations.seedAccountEnablements, {
+      paginationOpts: PAGE,
+    }),
+  ).toMatchObject({ seeded: 0 });
+});
+
+test("TI4-84: rehabilitar una cuenta revocada antes del historial conserva la habilitación y la revocación anteriores", async () => {
+  const t = convexTest(schema, modules);
+  const adminId = await seedUser(t, "hist-adm-8", "admin");
+  const enabledAt = Date.UTC(2026, 3, 1);
+  const revokedAt = Date.UTC(2026, 5, 1);
+  const pro = await seedUser(t, "hist-pro-8", "professional", {
+    institutionalStatus: "disabled",
+    enabledBy: adminId,
+    enabledAt,
+    revokedBy: adminId,
+    revokedAt,
+  });
+  const asAdmin = t.withIdentity(identityOf("hist-adm-8"));
+
+  await asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: pro });
+  const history = await asAdmin.query(api.presentation.accounts.listAccountEnablements, {
+    userId: pro,
+    paginationOpts: PAGE,
+  });
+  expect(history.page).toHaveLength(2);
+  expect(history.page[0]).toMatchObject({ enabledBy: adminId });
+  expect(history.page[0]).not.toHaveProperty("revokedAt");
+  expect(history.page[1]).toMatchObject({ enabledAt, revokedAt, revokedBy: adminId });
+});
+
 test("TI4-84: quien no es Administrador vigente no lee el historial", async () => {
   const t = convexTest(schema, modules);
   await seedUser(t, "hist-adm-5", "admin");
