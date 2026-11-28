@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -206,6 +206,22 @@ async function seedAccompaniment(
       ...(requestId === undefined ? {} : { requestId }),
     });
   });
+}
+
+/**
+ * `_id` del perfil vinculado al `subject`: el `operatorId` con que el
+ * operador ejecuta una migración (TI4-84). Convex no admite `--identity` en
+ * funciones internas, así que el operador llega como argumento.
+ */
+async function operatorIdOf(t: TestConvex<typeof schema>, subject: string): Promise<Id<"users">> {
+  const profile = await t.run(async (ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_token_identifier", (q) => q.eq("tokenIdentifier", `${ISSUER}|${subject}`))
+      .unique(),
+  );
+  if (profile === null) throw new Error(`No existe el perfil ficticio ${subject}`);
+  return profile._id;
 }
 
 test("índices por identidad: correo, token, rol y habilitación responden lo sembrado", async () => {
@@ -793,40 +809,34 @@ test("la migración exige administrador vigente", async () => {
   const input = { paginationOpts: { numItems: 10, cursor: null } };
 
   await expect(
-    t.mutation(internal.operations.migrations.migrateLegacyAssignments, input),
+    t.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+      operatorId: await operatorIdOf(t, "ti17-mig-est"),
+      ...input,
+    }),
   ).rejects.toThrow("No autorizado");
 
-  const asStudent = t.withIdentity(identityFor("ti17-mig-est", "migest@alu.uct.cl"));
   await expect(
-    asStudent.mutation(internal.operations.migrations.migrateLegacyAssignments, input),
-  ).rejects.toThrow("No autorizado");
-
-  const asPro = t.withIdentity(identityFor("ti17-mig-pro", "migpro@uct.cl"));
-  await expect(
-    asPro.mutation(internal.operations.migrations.migrateLegacyAssignments, input),
+    t.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+      operatorId: await operatorIdOf(t, "ti17-mig-pro"),
+      ...input,
+    }),
   ).rejects.toThrow("No autorizado");
 });
 
-test("la migración acepta la identidad mínima del CLI (subject, issuer y tokenIdentifier)", async () => {
+test("la migración corre como desde el CLI: sin identidad de sesión y con el operatorId del Administrador", async () => {
   const t = convexTest(schema, modules);
-  await t.mutation(internal.operations.accounts.ensureBootstrapAdmin, {
+  const adminId = await t.mutation(internal.operations.accounts.ensureBootstrapAdmin, {
     email: "migcli@uct.cl",
     fullName: "Administrador Ficticio",
     tokenIdentifier: `${ISSUER}|ti17-mig-cli`,
   });
 
-  // Misma forma que `--identity` del CLI: basta el tokenIdentifier vinculado.
-  const asCliAdmin = t.withIdentity({
-    subject: "ti17-mig-cli",
-    issuer: ISSUER,
-    tokenIdentifier: `${ISSUER}|ti17-mig-cli`,
+  // `bunx convex run` no admite `--identity` en funciones internas (TI4-84):
+  // la llamada llega sin identidad y el operador viene en `operatorId`.
+  const migrated = await t.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+    operatorId: adminId,
+    paginationOpts: { numItems: 10, cursor: null },
   });
-  const migrated = await asCliAdmin.mutation(
-    internal.operations.migrations.migrateLegacyAssignments,
-    {
-      paginationOpts: { numItems: 10, cursor: null },
-    },
-  );
   expect(migrated.scanned).toBe(0);
   expect(migrated.revoked).toBe(0);
   expect(migrated.isDone).toBe(true);
@@ -883,8 +893,8 @@ test("la migración revoca activas legacy sin inventar concesión", async () => 
     assignedRole: "professional",
   });
 
-  const asAdmin = t.withIdentity(identityFor("ti17-mig-adm", "migadmin@uct.cl"));
-  const migrated = await asAdmin.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+  const migrated = await t.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+    operatorId: await operatorIdOf(t, "ti17-mig-adm"),
     paginationOpts: { numItems: 10, cursor: null },
   });
   expect(migrated.scanned).toBe(3);
@@ -991,15 +1001,16 @@ test("la migración avanza por páginas hasta agotar las filas", async () => {
     }
   });
 
-  const asAdmin = t.withIdentity(identityFor("ti17-mig-paginado", "migpaginado@uct.cl"));
-  const first = await asAdmin.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+  const first = await t.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+    operatorId: await operatorIdOf(t, "ti17-mig-paginado"),
     paginationOpts: { numItems: 2, cursor: null },
   });
   expect(first.scanned).toBe(2);
   expect(first.revoked).toBe(2);
   expect(first.isDone).toBe(false);
 
-  const second = await asAdmin.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+  const second = await t.mutation(internal.operations.migrations.migrateLegacyAssignments, {
+    operatorId: await operatorIdOf(t, "ti17-mig-paginado"),
     paginationOpts: { numItems: 2, cursor: first.continueCursor },
   });
   expect(second.scanned).toBe(1);
@@ -4045,11 +4056,10 @@ test("TI2-135: la auditoría y la migración escriben la procedencia sin inventa
   // Solo un Administrador vigente migra, y un intento rechazado no escribe.
   const input = { paginationOpts: { numItems: 10, cursor: null } };
   await expect(
-    t.mutation(internal.operations.migrations.migrateLegacyRequests, input),
-  ).rejects.toThrow("No autorizado");
-  const asStudent = t.withIdentity(identityFor("ti135-mig-est", "ti135mig@alu.uct.cl"));
-  await expect(
-    asStudent.mutation(internal.operations.migrations.migrateLegacyRequests, input),
+    t.mutation(internal.operations.migrations.migrateLegacyRequests, {
+      operatorId: await operatorIdOf(t, "ti135-mig-est"),
+      ...input,
+    }),
   ).rejects.toThrow("No autorizado");
   expect((await ti135Row(t, legacy.first)).provenance).toBeUndefined();
 
@@ -4058,11 +4068,10 @@ test("TI2-135: la auditoría y la migración escriben la procedencia sin inventa
     second: await ti135Row(t, legacy.second),
     complete: await ti135Row(t, completeId),
   };
-  const asAdmin = t.withIdentity(identityFor("ti135-mig-adm", "ti135admin@uct.cl"));
-  const migrated = await asAdmin.mutation(
-    internal.operations.migrations.migrateLegacyRequests,
-    input,
-  );
+  const migrated = await t.mutation(internal.operations.migrations.migrateLegacyRequests, {
+    operatorId: await operatorIdOf(t, "ti135-mig-adm"),
+    ...input,
+  });
   expect(migrated).toMatchObject({ scanned: 3, migrated: 2, isDone: true });
 
   // Solo escribe lo que la fila ya sabe: el canal del Estudiante y su fecha de creación.
@@ -4078,10 +4087,10 @@ test("TI2-135: la auditoría y la migración escriben la procedencia sin inventa
   expect(await ti135Row(t, completeId)).toEqual(before.complete);
 
   // Repetirla no cambia nada y la auditoría queda en cero.
-  const repeated = await asAdmin.mutation(
-    internal.operations.migrations.migrateLegacyRequests,
-    input,
-  );
+  const repeated = await t.mutation(internal.operations.migrations.migrateLegacyRequests, {
+    operatorId: await operatorIdOf(t, "ti135-mig-adm"),
+    ...input,
+  });
   expect(repeated).toMatchObject({ scanned: 3, migrated: 0, isDone: true });
   const clean = await t.query(internal.operations.migrations.auditRequestProvenance, {
     paginationOpts: { numItems: 10, cursor: null },
@@ -4106,14 +4115,15 @@ test("TI2-135: la migración de solicitudes avanza por páginas hasta agotar las
     await seedRequest(t, student, "received");
   }
 
-  const asAdmin = t.withIdentity(identityFor("ti135-mig-pag", "ti135pag@uct.cl"));
-  const first = await asAdmin.mutation(internal.operations.migrations.migrateLegacyRequests, {
+  const first = await t.mutation(internal.operations.migrations.migrateLegacyRequests, {
+    operatorId: await operatorIdOf(t, "ti135-mig-pag"),
     paginationOpts: { numItems: 2, cursor: null },
   });
   expect(first.migrated).toBe(2);
   expect(first.isDone).toBe(false);
 
-  const second = await asAdmin.mutation(internal.operations.migrations.migrateLegacyRequests, {
+  const second = await t.mutation(internal.operations.migrations.migrateLegacyRequests, {
+    operatorId: await operatorIdOf(t, "ti135-mig-pag"),
     paginationOpts: { numItems: 2, cursor: first.continueCursor },
   });
   expect(second.migrated).toBe(1);
@@ -4353,9 +4363,9 @@ test("TI2-138: la migración completa las atenciones anteriores sin inventar con
   expect([...audit.sampleLegacyIds].sort()).toEqual([first, second].sort());
 
   // Solo un Administrador vigente migra, y un intento rechazado no escribe.
-  const asStudent = t.withIdentity(identityFor("ti138-mig-est", "ti138mig@alu.uct.cl"));
   await expect(
-    asStudent.mutation(internal.operations.migrations.migrateLegacyAppointments, {
+    t.mutation(internal.operations.migrations.migrateLegacyAppointments, {
+      operatorId: await operatorIdOf(t, "ti138-mig-est"),
       paginationOpts: { numItems: 10, cursor: null },
     }),
   ).rejects.toThrow("No autorizado");
@@ -4363,20 +4373,19 @@ test("TI2-138: la migración completa las atenciones anteriores sin inventar con
     await t.run(async (ctx) => await ctx.db.query("appointmentProfessionals").take(10)),
   ).toHaveLength(0);
 
-  const asAdmin = t.withIdentity(identityFor("ti138-mig-adm", "ti138admin@uct.cl"));
-  const firstPage = await asAdmin.mutation(
-    internal.operations.migrations.migrateLegacyAppointments,
-    { paginationOpts: { numItems: 1, cursor: null } },
-  );
+  const firstPage = await t.mutation(internal.operations.migrations.migrateLegacyAppointments, {
+    operatorId: await operatorIdOf(t, "ti138-mig-adm"),
+    paginationOpts: { numItems: 1, cursor: null },
+  });
   expect(firstPage).toMatchObject({
     scanned: 1,
     createdParticipants: 1,
     isDone: false,
   });
-  const secondPage = await asAdmin.mutation(
-    internal.operations.migrations.migrateLegacyAppointments,
-    { paginationOpts: { numItems: 1, cursor: firstPage.continueCursor } },
-  );
+  const secondPage = await t.mutation(internal.operations.migrations.migrateLegacyAppointments, {
+    operatorId: await operatorIdOf(t, "ti138-mig-adm"),
+    paginationOpts: { numItems: 1, cursor: firstPage.continueCursor },
+  });
   expect(secondPage).toMatchObject({
     scanned: 1,
     createdParticipants: 1,
@@ -4397,10 +4406,10 @@ test("TI2-138: la migración completa las atenciones anteriores sin inventar con
   expect(participantRows.map((row) => row.appointmentId).sort()).toEqual([first, second].sort());
 
   // Repetirla no escribe de nuevo.
-  const repeated = await asAdmin.mutation(
-    internal.operations.migrations.migrateLegacyAppointments,
-    { paginationOpts: { numItems: 10, cursor: null } },
-  );
+  const repeated = await t.mutation(internal.operations.migrations.migrateLegacyAppointments, {
+    operatorId: await operatorIdOf(t, "ti138-mig-adm"),
+    paginationOpts: { numItems: 10, cursor: null },
+  });
   expect(repeated).toMatchObject({
     scanned: 2,
     createdParticipants: 0,
@@ -4586,18 +4595,18 @@ test("TI2-165: la migración vacía los campos retirados sin perder el cierre ni
   }
 
   // Solo un Administrador vigente migra, y un intento rechazado no escribe.
-  const asStudent = t.withIdentity(identityFor("ti165-mig-est", "ti165mig@alu.uct.cl"));
   await expect(
-    asStudent.mutation(internal.operations.migrations.migrateRetiredFields, {
+    t.mutation(internal.operations.migrations.migrateRetiredFields, {
+      operatorId: await operatorIdOf(t, "ti165-mig-est"),
       table: "requests",
       paginationOpts: page,
     }),
   ).rejects.toThrow("No autorizado");
   expect(await audit("requests")).toMatchObject({ pending: 3 });
 
-  const asAdmin = t.withIdentity(identityFor("ti165-mig-adm", "ti165admin@uct.cl"));
   const migrate = async (table: Parameters<typeof audit>[0]) =>
-    await asAdmin.mutation(internal.operations.migrations.migrateRetiredFields, {
+    await t.mutation(internal.operations.migrations.migrateRetiredFields, {
+      operatorId: await operatorIdOf(t, "ti165-mig-adm"),
       table,
       paginationOpts: page,
     });

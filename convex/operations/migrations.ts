@@ -9,10 +9,7 @@ import {
 } from "../_generated/server";
 import { AUTHORIZATION_DENIED_MESSAGE } from "../application/authorization/authorize";
 import { LEGACY_REQUEST_PROVENANCE_CHANNEL } from "../domain/requests/request";
-import {
-  findProfileByTokenIdentifier,
-  seedLegacyEnablementEvent,
-} from "../infrastructure/accounts/repository";
+import { seedLegacyEnablementEvent } from "../infrastructure/accounts/repository";
 import {
   findAppointmentProfessional,
   syncAppointmentProfessional,
@@ -29,8 +26,8 @@ import {
  * sigue listando como no resolubles. Rellenar la concesión con datos falsos
  * violaría la trazabilidad que exige la Ley 21.719.
  *
- * Solo la ejecuta un Administrador vigente, con identidad derivada en el
- * servidor. El barrido es paginado: el operador repite cada llamada con el
+ * Solo la ejecuta un Administrador vigente, que se identifica con
+ * `operatorId` (ver `requireAdminOperator`). El barrido es paginado: el operador repite cada llamada con el
  * `continueCursor` devuelto hasta que `isDone` sea verdadero. El entorno
  * queda apto cuando un barrido completo de auditoría informa
  * `activeMissingGrant` en cero; las filas no resolubles restantes están
@@ -46,14 +43,20 @@ function deny(): never {
 }
 
 /**
- * Operador de una migración: un Administrador habilitado y activo, con la
- * identidad derivada en el servidor. Cualquier otro caso recibe la denegación
- * genérica.
+ * Operador de una migración: el Administrador habilitado y activo que indica
+ * `operatorId`. Cualquier otro caso recibe la denegación genérica.
+ *
+ * Las migraciones son funciones internas: solo las ejecuta quien tiene la
+ * clave de administrador del deployment, con `bunx convex run` o el panel de
+ * Convex, y ningún cliente las alcanza. Convex no admite `--identity` en una
+ * función interna (responde que no la encuentra), así que el operador no
+ * llega como identidad de la sesión sino como argumento. `operatorId` no
+ * concede el acceso, que ya da la clave: registra qué Administrador vigente
+ * ejecutó la migración y, en `migrateLegacyAssignments`, firma la revocación
+ * real que deja (TI4-84).
  */
-async function requireAdminOperator(ctx: MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (identity === null) deny();
-  const operator = await findProfileByTokenIdentifier(ctx, identity?.tokenIdentifier ?? "");
+async function requireAdminOperator(ctx: MutationCtx, operatorId: Id<"users">) {
+  const operator = await ctx.db.get(operatorId);
   if (
     operator === null ||
     operator.role !== "admin" ||
@@ -108,9 +111,9 @@ export const auditAssignmentTraceability = internalQuery({
  * vía guardada ni las ya revocadas.
  */
 export const migrateLegacyAssignments = internalMutation({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { operatorId: v.id("users"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    const operator = await requireAdminOperator(ctx);
+    const operator = await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query("accompanimentAssignments").paginate(args.paginationOpts);
     const now = Date.now();
@@ -158,9 +161,9 @@ export const migrateLegacyAssignments = internalMutation({
  * porque solo `active` da acceso.
  */
 export const reclassifyExpiredAssignments = internalMutation({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { operatorId: v.id("users"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await requireAdminOperator(ctx);
+    await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query("accompanimentAssignments").paginate(args.paginationOpts);
     const now = Date.now();
@@ -211,9 +214,9 @@ export const reclassifyExpiredAssignments = internalMutation({
  * páginas, hasta que `isDone` sea verdadero.
  */
 export const seedAccountEnablements = internalMutation({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { operatorId: v.id("users"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await requireAdminOperator(ctx);
+    await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query("users").paginate(args.paginationOpts);
     let seeded = 0;
@@ -288,9 +291,9 @@ export const auditRequestProvenance = internalQuery({
  * tienen ninguna. No toca ningún otro campo ni las filas que ya la tienen.
  */
 export const migrateLegacyRequests = internalMutation({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { operatorId: v.id("users"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await requireAdminOperator(ctx);
+    await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query("requests").paginate(args.paginationOpts);
     let migrated = 0;
@@ -356,9 +359,9 @@ export const auditAppointmentParticipants = internalQuery({
  * responsable cuando falta.
  */
 export const migrateLegacyAppointments = internalMutation({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { operatorId: v.id("users"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await requireAdminOperator(ctx);
+    await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query("appointments").paginate(args.paginationOpts);
     let createdParticipants = 0;
@@ -633,9 +636,13 @@ export const auditRetiredFields = internalQuery({
 
 /** Vacía los campos retirados de una página de la tabla. */
 export const migrateRetiredFields = internalMutation({
-  args: { table: retiredFieldTableValidator, paginationOpts: paginationOptsValidator },
+  args: {
+    operatorId: v.id("users"),
+    table: retiredFieldTableValidator,
+    paginationOpts: paginationOptsValidator,
+  },
   handler: async (ctx, args) => {
-    await requireAdminOperator(ctx);
+    await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query(args.table).paginate(args.paginationOpts);
     let migrated = 0;
@@ -700,9 +707,9 @@ export const auditAccompanimentNeeds = internalQuery({
  * vigente y `validFrom: 1`, sin tocar la copia en `accompaniments`.
  */
 export const migrateAccompanimentNeeds = internalMutation({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { operatorId: v.id("users"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await requireAdminOperator(ctx);
+    await requireAdminOperator(ctx, args.operatorId);
 
     const result = await ctx.db.query("accompaniments").paginate(args.paginationOpts);
     let migrated = 0;
