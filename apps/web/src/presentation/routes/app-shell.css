@@ -11,7 +11,7 @@ html {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  font-family: "Fira Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   color: var(--ct-ink);
   line-height: 1.6;
 }
