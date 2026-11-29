@@ -31,6 +31,8 @@ export interface AccompanimentProfileReader {
 
 /** Lecturas de las consultas de acompañamientos. */
 export interface AccompanimentReadStore extends AccompanimentProfileReader {
+  /** Id de acompañamiento desde un texto externo, o `null` si no tiene forma de id. */
+  normalizeAccompanimentId(raw: string): Id<"accompaniments"> | null;
   /** Asignaciones activas y vigentes del usuario sobre el acompañamiento. */
   findActiveAssignmentsForUser(
     accompanimentId: Id<"accompaniments">,

@@ -289,6 +289,7 @@ export function activeStudentByEmailReader(ctx: DbReader) {
 export function requestReader(ctx: DbReader) {
   return {
     getRequest: (requestId: Id<"requests">) => getRequestById(ctx, requestId),
+    normalizeRequestId: (raw: string) => ctx.db.normalizeId("requests", raw),
     hasActiveTake: async (requestId: Id<"requests">, userId: Id<"users">) =>
       (await findActiveTake(ctx, requestId, userId)) !== null,
     hasReadableTake: (requestId: Id<"requests">, userId: Id<"users">) =>

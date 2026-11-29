@@ -62,6 +62,11 @@ export interface RequestReader<RequestId extends string, UserId extends string> 
   getRequest(requestId: RequestId): Promise<StoredRequestRow<RequestId, UserId> | null>;
 }
 
+/** Id de solicitud desde un texto externo, o `null` si no tiene forma de id. */
+export interface RequestIdNormalizer<RequestId extends string> {
+  normalizeRequestId(raw: string): RequestId | null;
+}
+
 /** Escribe el estado vigente con el cambio que dejó la política. */
 export interface RequestStatusWriter<RequestId extends string, UserId extends string> {
   setRequestStatus(requestId: RequestId, change: RequestStatusChange<UserId>): Promise<void>;
