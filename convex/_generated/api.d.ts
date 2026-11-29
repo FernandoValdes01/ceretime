@@ -26,6 +26,9 @@ import type * as application_appointments_impact from "../application/appointmen
 import type * as application_appointments_occupancy from "../application/appointments/occupancy.js";
 import type * as application_appointments_online_access from "../application/appointments/online_access.js";
 import type * as application_appointments_queries from "../application/appointments/queries.js";
+import type * as application_audit_ports from "../application/audit/ports.js";
+import type * as application_audit_recorder from "../application/audit/recorder.js";
+import type * as application_audit_use_cases from "../application/audit/use_cases.js";
 import type * as application_authorization_authorize from "../application/authorization/authorize.js";
 import type * as application_availability_accompaniment_slots from "../application/availability/accompaniment_slots.js";
 import type * as application_availability_availability from "../application/availability/availability.js";
@@ -42,6 +45,7 @@ import type * as application_notifications_ports from "../application/notificati
 import type * as application_notifications_push from "../application/notifications/push.js";
 import type * as application_privacy_blocking from "../application/privacy/blocking.js";
 import type * as application_privacy_commands from "../application/privacy/commands.js";
+import type * as application_privacy_export from "../application/privacy/export.js";
 import type * as application_privacy_ports from "../application/privacy/ports.js";
 import type * as application_privacy_projection from "../application/privacy/projection.js";
 import type * as application_privacy_queries from "../application/privacy/queries.js";
@@ -76,6 +80,7 @@ import type * as domain_appointments_audit from "../domain/appointments/audit.js
 import type * as domain_appointments_justification_deadline from "../domain/appointments/justification_deadline.js";
 import type * as domain_appointments_online_access from "../domain/appointments/online_access.js";
 import type * as domain_appointments_participants from "../domain/appointments/participants.js";
+import type * as domain_audit_audit from "../domain/audit/audit.js";
 import type * as domain_auth_demo_access from "../domain/auth/demo_access.js";
 import type * as domain_auth_institutional_domain from "../domain/auth/institutional_domain.js";
 import type * as domain_authorization_permissions from "../domain/authorization/permissions.js";
@@ -129,6 +134,7 @@ import type * as infrastructure_validators from "../infrastructure/validators.js
 import type * as operations_accounts from "../operations/accounts.js";
 import type * as operations_appointments from "../operations/appointments.js";
 import type * as operations_assignments from "../operations/assignments.js";
+import type * as operations_audit from "../operations/audit.js";
 import type * as operations_calendar from "../operations/calendar.js";
 import type * as operations_demoAccess from "../operations/demoAccess.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
@@ -139,6 +145,7 @@ import type * as operations_users from "../operations/users.js";
 import type * as presentation_accompaniments from "../presentation/accompaniments.js";
 import type * as presentation_accounts from "../presentation/accounts.js";
 import type * as presentation_appointments from "../presentation/appointments.js";
+import type * as presentation_audit from "../presentation/audit.js";
 import type * as presentation_availability from "../presentation/availability.js";
 import type * as presentation_calendar from "../presentation/calendar.js";
 import type * as presentation_follow_up from "../presentation/follow_up.js";
@@ -175,6 +182,9 @@ declare const fullApi: ApiFromModules<{
   "application/appointments/occupancy": typeof application_appointments_occupancy;
   "application/appointments/online_access": typeof application_appointments_online_access;
   "application/appointments/queries": typeof application_appointments_queries;
+  "application/audit/ports": typeof application_audit_ports;
+  "application/audit/recorder": typeof application_audit_recorder;
+  "application/audit/use_cases": typeof application_audit_use_cases;
   "application/authorization/authorize": typeof application_authorization_authorize;
   "application/availability/accompaniment_slots": typeof application_availability_accompaniment_slots;
   "application/availability/availability": typeof application_availability_availability;
@@ -191,6 +201,7 @@ declare const fullApi: ApiFromModules<{
   "application/notifications/push": typeof application_notifications_push;
   "application/privacy/blocking": typeof application_privacy_blocking;
   "application/privacy/commands": typeof application_privacy_commands;
+  "application/privacy/export": typeof application_privacy_export;
   "application/privacy/ports": typeof application_privacy_ports;
   "application/privacy/projection": typeof application_privacy_projection;
   "application/privacy/queries": typeof application_privacy_queries;
@@ -225,6 +236,7 @@ declare const fullApi: ApiFromModules<{
   "domain/appointments/justification_deadline": typeof domain_appointments_justification_deadline;
   "domain/appointments/online_access": typeof domain_appointments_online_access;
   "domain/appointments/participants": typeof domain_appointments_participants;
+  "domain/audit/audit": typeof domain_audit_audit;
   "domain/auth/demo_access": typeof domain_auth_demo_access;
   "domain/auth/institutional_domain": typeof domain_auth_institutional_domain;
   "domain/authorization/permissions": typeof domain_authorization_permissions;
@@ -278,6 +290,7 @@ declare const fullApi: ApiFromModules<{
   "operations/accounts": typeof operations_accounts;
   "operations/appointments": typeof operations_appointments;
   "operations/assignments": typeof operations_assignments;
+  "operations/audit": typeof operations_audit;
   "operations/calendar": typeof operations_calendar;
   "operations/demoAccess": typeof operations_demoAccess;
   "operations/fictitiousData": typeof operations_fictitiousData;
@@ -288,6 +301,7 @@ declare const fullApi: ApiFromModules<{
   "presentation/accompaniments": typeof presentation_accompaniments;
   "presentation/accounts": typeof presentation_accounts;
   "presentation/appointments": typeof presentation_appointments;
+  "presentation/audit": typeof presentation_audit;
   "presentation/availability": typeof presentation_availability;
   "presentation/calendar": typeof presentation_calendar;
   "presentation/follow_up": typeof presentation_follow_up;
