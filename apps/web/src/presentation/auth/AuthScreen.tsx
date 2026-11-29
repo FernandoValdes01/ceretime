@@ -64,17 +64,17 @@ function AuthShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           {children}
+          {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
+              enlace simple, porque el acceso también se muestra fuera del router. */}
+          <nav aria-label="Información de privacidad" className="auth-card__privacy">
+            <a className="auth-link" href="/privacidad">
+              Aviso de privacidad
+            </a>
+          </nav>
         </section>
       </main>
 
-      {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
-          enlace simple, porque el acceso también se muestra fuera del router. */}
       <footer className="auth-footer">
-        <nav aria-label="Información de privacidad" className="auth-footer__nav">
-          <a className="auth-link" href="/privacidad">
-            Aviso de privacidad
-          </a>
-        </nav>
         <p className="auth-footer__copy">© 2026 CERETI · Universidad Católica de Temuco</p>
       </footer>
     </div>

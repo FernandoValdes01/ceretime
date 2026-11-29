@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-login";
 import { AccessibilityProvider } from "../accessibility/AccessibilityProvider";
@@ -165,13 +165,20 @@ describe("presentación institucional y accesibilidad del acceso (TI2-187)", () 
     );
     expect(screen.getByAltText("Emblema CERETI").getAttribute("src")).toBe("/cereti-emblema.jpg");
     expect(screen.getByRole("status").textContent).toBe(GENERIC_AUTH_MESSAGES.loading);
-    expect(screen.getByRole("link", { name: "Aviso de privacidad" }).getAttribute("href")).toBe(
-      "/privacidad",
-    );
+    const loadingCard = screen.getByRole("region", { name: "Ceretime" });
+    expect(loadingCard.tagName).toBe("SECTION");
+    expect(loadingCard.getAttribute("aria-labelledby")).toBe("auth-title");
+    expect(
+      within(loadingCard).getByRole("link", { name: "Aviso de privacidad" }).getAttribute("href"),
+    ).toBe("/privacidad");
 
     mockedServerState = { status: "unauthenticated" };
     view.rerender(<AuthScreen />);
     expect(await screen.findByRole("heading", { name: "Ceretime" })).toBeDefined();
+    const loginCard = screen.getByRole("region", { name: "Ceretime" });
+    expect(
+      within(loginCard).getByRole("link", { name: "Aviso de privacidad" }).getAttribute("href"),
+    ).toBe("/privacidad");
   });
 
   test("expone las opciones de accesibilidad y activa alto contraste cuando existe AccessibilityProvider", () => {

@@ -407,20 +407,10 @@
   margin-bottom: 0;
 }
 
-/* Pie en verde profundo institucional con halo claro para contraste sobre el fondo. */
-.auth-footer {
-  padding: 0.5rem 1rem 1.75rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  text-align: center;
-  text-shadow:
-    0 1px 2px rgb(255 255 255 / 0.92),
-    0 0 6px rgb(255 255 255 / 0.75);
-}
-
-.auth-footer__nav {
+/* Enlace al aviso de privacidad dentro de la tarjeta blanca (TI2-171, TI2-187)
+   para asegurar contraste WCAG AA independiente del fondo gráfico. */
+.auth-card__privacy {
+  margin-top: 1rem;
   display: flex;
   justify-content: center;
 }
@@ -429,23 +419,37 @@
 .auth-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding-inline: 0.5rem;
   border-radius: 0.5rem;
   color: var(--ct-primary);
   font-size: 0.875rem;
   font-weight: 600;
+  text-align: center;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .auth-link:hover {
-  color: #00382f;
+  color: var(--ct-primary-hover);
 }
 
 .auth-link:focus-visible {
   outline: 3px solid var(--ct-ring);
   outline-offset: 2px;
+}
+
+/* Pie en verde profundo institucional con halo claro para contraste sobre el fondo. */
+.auth-footer {
+  padding: 0.5rem 1rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 0.92),
+    0 0 6px rgb(255 255 255 / 0.75);
 }
 
 .auth-footer__copy {
