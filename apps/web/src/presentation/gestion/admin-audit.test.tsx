@@ -279,6 +279,46 @@ describe("AdminAuditPage (TI2-176)", () => {
     });
   });
 
+  test("permite continuar buscando en registros anteriores cuando un tramo acotado vuelve vacío con hasMore", async () => {
+    mocks.listAuditEvents
+      .mockResolvedValueOnce(
+        pageOf([], {
+          hasMore: true,
+          nextCursor: "1760538600000|1760538600000|audit-tail-200",
+        }),
+      )
+      .mockResolvedValueOnce(
+        pageOf(
+          [
+            sampleEntry({
+              id: "audit-older-match",
+              action: "internal_note:read",
+              category: "rejection",
+              actorRole: "intern",
+              resourceType: "internal_note",
+              result: "denied",
+              outcome: "denied",
+            }),
+          ],
+          { hasMore: false, nextCursor: null },
+        ),
+      );
+
+    render(<AdminAuditPage />);
+
+    expect(
+      await screen.findByText("No encontramos coincidencias en el tramo más reciente."),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Buscar en registros anteriores" }));
+
+    expect(await screen.findByText("Consulta de nota interna")).toBeDefined();
+    expect(mocks.listAuditEvents).toHaveBeenLastCalledWith({
+      limit: AUDIT_PAGE_LIMIT_DEFAULT,
+      cursor: "1760538600000|1760538600000|audit-tail-200",
+      version: AUDIT_CONTRACT_VERSION,
+    });
+  });
+
   test("soporta casos límite de datos: IDs opacos de 128 caracteres y actor anónimo sin cuenta", async () => {
     const longResourceId = `res_${"a1b2c3d4".repeat(15)}1234`;
     expect(longResourceId).toHaveLength(128);

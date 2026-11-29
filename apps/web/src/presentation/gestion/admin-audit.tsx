@@ -392,12 +392,39 @@ function AdminAuditConsole() {
       ) : state.kind === "error" ? (
         <ErrorState tone="admin" message={state.message} onRetry={handleRefresh} />
       ) : state.items.length === 0 ? (
-        <EmptyState title="No hay registros de auditoría para los filtros seleccionados.">
-          <p>
-            Ajusta las fechas, la categoría, el recurso o el rol del actor, o limpia los filtros
-            para revisar la actividad registrada.
-          </p>
-        </EmptyState>
+        <>
+          <EmptyState
+            title={
+              state.hasMore
+                ? "No encontramos coincidencias en el tramo más reciente."
+                : "No hay registros de auditoría para los filtros seleccionados."
+            }
+          >
+            <p>
+              {state.hasMore
+                ? "La búsqueda acotada revisó los registros más recientes sin coincidencias. Puedes continuar en registros anteriores o ajustar los filtros."
+                : "Ajusta las fechas, la categoría, el recurso o el rol del actor, o limpia los filtros para revisar la actividad registrada."}
+            </p>
+          </EmptyState>
+          {loadMoreError !== null ? (
+            <p role="alert" className="student-portal__error">
+              {loadMoreError}
+            </p>
+          ) : null}
+          {state.hasMore ? (
+            <div className="admin-audit__pager">
+              <button
+                type="button"
+                className="student-portal__btn student-portal__btn--secondary"
+                disabled={loadingMore}
+                aria-busy={loadingMore}
+                onClick={() => void handleLoadMore()}
+              >
+                {loadingMore ? "Buscando registros anteriores…" : "Buscar en registros anteriores"}
+              </button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <div className="admin-audit__toolbar">
