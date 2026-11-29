@@ -4,6 +4,7 @@ import type { InternAccompaniment } from "../../domain/intern-accompaniment-mode
 import { isAccompanimentAccessDeniedError } from "../../domain/accompaniment-access-denied-error";
 import type { InternAccompanimentReader } from "../../application/intern-accompaniment-port";
 
+import { useInternAccessRevalidation } from "../practicante/use-intern-access-revalidation";
 import { useAsyncResource } from "./use-async-resource";
 import { isMobileAccessDenied } from "../../application/access-denied";
 import { toMobileOperationError } from "../to-mobile-operation-error";
@@ -21,6 +22,7 @@ export function useInternAccompaniment(
   reader: InternAccompanimentReader,
   internId: string | null,
   accompanimentId: string | null,
+  revalidateAccess = false,
 ): InternAccompanimentState {
   const read = useCallback(
     () =>
@@ -30,6 +32,11 @@ export function useInternAccompaniment(
     [reader, internId, accompanimentId],
   );
   const resource = useAsyncResource(read, Boolean(internId && accompanimentId));
+  useInternAccessRevalidation(
+    revalidateAccess && Boolean(internId && accompanimentId),
+    resource.status === "success",
+    resource.reload,
+  );
   const denied =
     !(internId && accompanimentId) ||
     (resource.status === "error" &&

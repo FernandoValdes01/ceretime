@@ -22,8 +22,17 @@ import { createNativeSpeechRecognitionAdapter } from "../infrastructure/native-s
 import { createDemoStudentAreaReader } from "../infrastructure/demo-student-area-reader";
 import { createDemoStudentRequestSubmitter } from "../infrastructure/demo-student-request-submitter";
 import { createDemoStudentAreaStore } from "../infrastructure/demo-student-area-store";
+import { api } from "../../../../convex/_generated/api";
+import type { StudentAreaReader } from "../application/student-area-port";
+import { createConvexAdministratorAccountsAdapter } from "../infrastructure/convex-administrator-accounts-adapter";
+import {
+  createConvexStudentAreaReader,
+  subscribeToStudentAreaChanges,
+} from "../infrastructure/convex-student-area-reader";
+import { createConvexStudentRequestSubmitter } from "../infrastructure/convex-student-request-submitter";
 import { createConvexProfessionalReviewAdapter } from "../infrastructure/convex-professional-review-adapter";
 import { createConvexProfessionalAccompanimentReader } from "../infrastructure/convex-professional-accompaniment-reader";
+import { createConvexPractitionerAccompanimentReader } from "../infrastructure/convex-practitioner-accompaniment-reader";
 
 type DemoReadMode = "success" | "empty" | "error";
 
@@ -95,16 +104,37 @@ function getInstitutionalAuth() {
   return institutionalAuth;
 }
 
-// Con ingreso institucional, los módulos ya conectados leen y escriben en Convex con la sesión real;
-// el resto conserva la demostración local hasta que su issue lo conecte.
-function createDataDependencies() {
-  const demo = createDemoDataDependencies();
-  if (authMode === "demo") return demo;
+// Con ingreso institucional solo se crean adaptadores reales; la demostración local queda para la
+// agenda del profesional, que aún no tiene operación pública en Convex.
+function createDataDependencies(): DataDependencies {
+  if (authMode === "demo") return createDemoDataDependencies();
   const client = lazyConvexClient();
   return {
-    ...demo,
-    professionalReviewPort: createConvexProfessionalReviewAdapter(client),
+    studentAreaReader: createSessionStudentAreaReader(client),
+    studentRequestSubmitter: createConvexStudentRequestSubmitter({ client }),
+    administratorAccountsPort: createConvexAdministratorAccountsAdapter(client),
+    professionalAgendaReader: createDemoProfessionalAgendaReader(),
     professionalAccompanimentReader: createConvexProfessionalAccompanimentReader(client),
+    professionalReviewPort: createConvexProfessionalReviewAdapter(client),
+    internAccompanimentReader: createConvexPractitionerAccompanimentReader(client),
+  };
+}
+
+// El servidor entrega el nombre y el correo de la sesión; el lector estudiantil solo los usa para
+// rotular. La identidad se pide en cada lectura, así que una cuenta nueva nunca ve la de otra.
+function createSessionStudentAreaReader(
+  client: Pick<MobileConvexClient, "query">,
+): StudentAreaReader {
+  return {
+    async readStudentArea() {
+      const { session, role } = await client.query(api.presentation.session.getSessionWithRole, {});
+      if (session.status !== "authenticated" || role.status !== "authenticated") {
+        throw Object.assign(new Error("No autorizado"), { code: "unauthorized" });
+      }
+      const student = { id: role.email, displayName: session.name, email: role.email };
+      return createConvexStudentAreaReader({ client, student }).readStudentArea();
+    },
+    subscribe: subscribeToStudentAreaChanges,
   };
 }
 
@@ -122,10 +152,10 @@ function createAuthPort(): AuthPort {
   return createConvexAuthAdapter({ authClient, convexClient: lazyConvexClient(), tokens });
 }
 
-// Punto único donde la app elige las implementaciones de cada puerto. Los datos siguen siendo
-// demostración local salvo la sesión (ingreso institucional, si hay Site URL), la bandeja y los
-// acompañamientos del profesional (Convex con ingreso institucional), preferencias (AsyncStorage)
-// y voz (módulos nativos); conectar el resto de Convex se hace aquí.
+// Punto único donde la app elige las implementaciones de cada puerto. Con ingreso institucional (hay
+// Site URL) los datos salen de Convex, salvo la agenda del profesional, que sigue siendo demostración
+// local. Sin él, todo es demostración local. Preferencias (AsyncStorage) y voz (módulos nativos) no
+// dependen del modo; conectar la agenda se hace aquí.
 export const mobileDependencies = {
   ...createDataDependencies(),
   accessibilityPreferencesPort: createLocalAccessibilityPreferencesAdapter(),

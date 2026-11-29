@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import type { ReactNode } from "react";
 
 import type { InternAccompaniment } from "../../domain/intern-accompaniment-models";
-import { mobileDependencies } from "../../composition/mobile-dependencies";
+import { authMode, mobileDependencies } from "../../composition/mobile-dependencies";
 import { AppIcon } from "../components/app-icon";
 import { RoleHome } from "../components/role-home";
 import { StudentText } from "../estudiante/student-text";
@@ -87,6 +87,10 @@ export function InternAccompanimentsContent({
     );
   }
 
+  if (status === "access-denied") {
+    return <StateMessage title="Acceso denegado" />;
+  }
+
   if (status === "error") {
     return (
       <StateMessage
@@ -128,6 +132,7 @@ function AssignedInternAccompaniments() {
   const state = useInternAccompaniments(
     mobileDependencies.internAccompanimentReader,
     session?.user.id ?? null,
+    authMode === "institutional",
   );
 
   return (

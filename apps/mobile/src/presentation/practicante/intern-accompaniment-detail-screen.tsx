@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { InternAccompaniment } from "../../domain/intern-accompaniment-models";
-import { mobileDependencies } from "../../composition/mobile-dependencies";
+import { authMode, mobileDependencies } from "../../composition/mobile-dependencies";
 import { AppHeader } from "../components/app-header";
 import { StudentText } from "../estudiante/student-text";
 import { useInternAccompaniment } from "../hooks/use-intern-accompaniment";
@@ -112,6 +112,7 @@ function AssignedInternAccompanimentDetail() {
     mobileDependencies.internAccompanimentReader,
     session?.user.id ?? null,
     accompanimentId,
+    authMode === "institutional",
   );
   const detailHeadingRef = useRef<View>(null);
   const onBack = () => router.replace("/practicante/asignaciones");

@@ -40,6 +40,14 @@ export function notifyStudentAreaChanged(): void {
   for (const listener of changeListeners) listener();
 }
 
+/** Suscribe a los cambios de las solicitudes de la cuenta; devuelve la función que cancela la suscripción. */
+export function subscribeToStudentAreaChanges(onChange: () => void): () => void {
+  changeListeners.add(onChange);
+  return () => {
+    changeListeners.delete(onChange);
+  };
+}
+
 export interface ConvexStudentAreaReader extends StudentAreaReader {
   subscribe(onChange: () => void): () => void;
 }
@@ -102,11 +110,6 @@ export function createConvexStudentAreaReader({
       const [requests, accompaniments] = await Promise.all([readRequests(), readAccompaniments()]);
       return { student, requests, accompaniments };
     },
-    subscribe(onChange) {
-      changeListeners.add(onChange);
-      return () => {
-        changeListeners.delete(onChange);
-      };
-    },
+    subscribe: subscribeToStudentAreaChanges,
   };
 }
