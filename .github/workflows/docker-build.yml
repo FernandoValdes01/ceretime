@@ -77,4 +77,5 @@ jobs:
             VITE_CONVEX_URL=${{ vars.VITE_CONVEX_URL }}
             VITE_CONVEX_SITE_URL=${{ vars.VITE_CONVEX_SITE_URL }}
             VITE_SITE_URL=${{ vars.VITE_SITE_URL }}
+            VITE_DEMO_LOGIN=${{ vars.VITE_DEMO_LOGIN }}
           tags: ghcr.io/${{ steps.owner.outputs.lc }}/ceretime:latest

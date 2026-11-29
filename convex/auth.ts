@@ -11,7 +11,9 @@ import {
   rejectExternalUser,
 } from "./application/session/reject_external_user";
 import authConfig from "./auth.config";
+import { isDemoLoginEnabled } from "./domain/auth/demo_access";
 import { GOOGLE_PROVIDER_ID_BY_POPULATION } from "./domain/auth/institutional_domain";
+import { demoSignIn } from "./infrastructure/auth/demo_sign_in";
 import { googleWorkspaceProvider, guardGoogleOAuth } from "./infrastructure/auth/google_providers";
 
 /**
@@ -21,8 +23,8 @@ import { googleWorkspaceProvider, guardGoogleOAuth } from "./infrastructure/auth
  * sus tablas (user, session, account, verification) en el componente
  * `betterAuth`. Este archivo no contiene autorización por rol: solo cablea
  * los proveedores institucionales `google-alu`/`google-uct` (TI2-131), el
- * proveedor `google` limitado a vincular Calendar (TI2-122), la sesión y el
- * rechazo de dominios no institucionales.
+ * proveedor `google` limitado a vincular Calendar (TI2-122), la entrada
+ * directa del acceso de prueba, la sesión y el rechazo de dominios no institucionales.
  */
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
@@ -136,6 +138,9 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       // Inicio de sesión desde la app Expo: acepta el origen `ceretime://`
       // que envía el cliente móvil y lo devuelve a la app tras el callback.
       expo(),
+      // Acceso de prueba para la evaluación: `POST /sign-in/demo` solo existe
+      // con `DEMO_LOGIN_ENABLED === "true"` y una sesión `google-alu` de `DEMO_ALLOWED_EMAILS`.
+      demoSignIn(isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED), env.DEMO_ALLOWED_EMAILS),
       // Compatibilidad Convex: emite el JWT que verifica `ctx.auth`.
       convex({ authConfig }),
     ],

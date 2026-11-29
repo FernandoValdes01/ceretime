@@ -9,11 +9,8 @@ import {
   NO_AVAILABILITY_ERROR_CODE,
   SPACE_CATALOG_CONTRACT_VERSION,
   UNAUTHORIZED_ERROR_CODE,
-  combineNoCompatibleSlotReasons,
   toSpaceLabel,
   type AvailabilityBlock,
-  type AvailabilityException,
-  type OfficialChannelCoordination,
   type PublicApiError,
   type Space,
 } from "../../../../../convex/domain/index.ts";
@@ -21,17 +18,21 @@ import type {
   AgendaAppointment,
   AgendaAppointmentResult,
   AgendaPort,
+  AgendaRange,
   AgendaSlot,
   AgendaUnsubscribe,
+  AvailabilityChangeResult,
   BookingProfessionalsResult,
   CancelReservationInput,
   CancelReservationResult,
   ChangeAppointmentStatusInput,
   ChangeAppointmentStatusResult,
+  EditorAvailabilityException,
   ListAppointmentsResult,
   ListAvailabilityResult,
   ListSpacesResult,
   OnlineAccessResult,
+  RemoveExceptionInput,
   RescheduleAppointmentInput,
   RescheduleAppointmentResult,
   ReserveSlotInput,
@@ -44,6 +45,7 @@ import type {
   SaveExceptionResult,
   SaveSpaceInput,
   SaveSpaceResult,
+  SetBlockActiveInput,
   SetSpaceActiveInput,
   SetSpaceActiveResult,
   SetOnlineAccessLinkInput,
@@ -52,7 +54,9 @@ import type {
   SlotSearchResult,
   SubmitAppointmentJustificationInput,
   SubmitAppointmentJustificationResult,
+  UpdateBlockInput,
 } from "../../application/agenda/agenda-port.ts";
+import { filterSlotsByModality } from "../../application/agenda/slot-modality.ts";
 import { publicErrorOf } from "../convex/public-error.ts";
 
 /**
@@ -115,8 +119,6 @@ const TOO_MANY_APPOINTMENTS_MESSAGE =
   "La agenda tiene más atenciones de las que esta vista puede cargar en este rango.";
 const TOO_MANY_SPACES_MESSAGE =
   "El catálogo de espacios tiene más salas de las que esta vista puede cargar.";
-const TOO_MANY_SLOTS_MESSAGE =
-  "Hay más horarios de los que esta vista puede cargar. Inténtalo de nuevo más tarde.";
 const MISSING_CONTEXT_MESSAGE = "No pudimos identificar tu acompañamiento. Vuelve a ingresar.";
 
 const SEARCH_SLOTS_FALLBACK = "No pudimos cargar los horarios. Inténtalo de nuevo.";
@@ -135,6 +137,9 @@ const LOAD_APPOINTMENT_FALLBACK = "No pudimos cargar la atención. Inténtalo de
 const LOAD_SPACES_FALLBACK = "No pudimos cargar el catálogo de espacios. Inténtalo de nuevo.";
 const SAVE_BLOCK_FALLBACK = "No pudimos guardar el bloque. Inténtalo de nuevo.";
 const SAVE_EXCEPTION_FALLBACK = "No pudimos guardar la excepción. Inténtalo de nuevo.";
+const UPDATE_BLOCK_FALLBACK = "No pudimos guardar los cambios del bloque. Inténtalo de nuevo.";
+const SET_BLOCK_ACTIVE_FALLBACK = "No pudimos desactivar el bloque. Inténtalo de nuevo.";
+const REMOVE_EXCEPTION_FALLBACK = "No pudimos retirar la excepción. Inténtalo de nuevo.";
 const SAVE_SPACE_FALLBACK = "No pudimos guardar el espacio. Inténtalo de nuevo.";
 const SET_SPACE_ACTIVE_FALLBACK = "No pudimos cambiar la vigencia del espacio. Inténtalo de nuevo.";
 const CHANGE_STATUS_FALLBACK = "No pudimos registrar el cambio. Inténtalo de nuevo.";
@@ -155,14 +160,9 @@ type AppointmentsPage = FunctionReturnType<typeof api.presentation.appointments.
 type AppointmentProjection = AppointmentsPage["items"][number];
 type SpacesPage = FunctionReturnType<typeof api.presentation.spaces.listSpaces>;
 type SearchedSlot = Extract<
-  FunctionReturnType<typeof api.presentation.availability.searchSlots>,
+  FunctionReturnType<typeof api.presentation.availability.searchAccompanimentSlots>,
   { status: "available" }
 >["items"][number];
-
-/** Cupos de un profesional, o la coordinación por canal oficial sin cupo compatible (TI2-144). */
-type ProfessionalSlots =
-  | { readonly slots: ReadonlyArray<SearchedSlot> }
-  | { readonly slots: readonly []; readonly coordination: OfficialChannelCoordination };
 type OwnAvailability = FunctionReturnType<typeof api.presentation.availability.listOwnAvailability>;
 type AppointmentsArgs = {
   readonly from: string;
@@ -212,8 +212,19 @@ function agendaRange(nowMs: number): { readonly from: string; readonly to: strin
   return { from, to: civilDatePlus(from, AGENDA_WINDOW_DAYS - 1) };
 }
 
-function appointmentsArgs(nowMs: number): AppointmentsArgs {
-  const range = agendaRange(nowMs);
+/**
+ * Ventana de la agenda desplazada `offset` períodos completos (TI4-70): cada
+ * período dura lo mismo que la ventana vigente, así que nunca supera el tope
+ * de 92 días de la API.
+ */
+export function agendaRangeAt(nowMs: number, offset = 0): AgendaRange {
+  const current = agendaRange(nowMs);
+  const shift = offset * AGENDA_WINDOW_DAYS;
+  return { from: civilDatePlus(current.from, shift), to: civilDatePlus(current.to, shift) };
+}
+
+function appointmentsArgs(nowMs: number, period?: AgendaRange): AppointmentsArgs {
+  const range = period ?? agendaRange(nowMs);
   return {
     from: range.from,
     to: range.to,
@@ -355,6 +366,41 @@ function toAppointmentsResult(items: ReadonlyArray<AppointmentProjection>): List
   return { status: "ok", appointments };
 }
 
+/** Cupo de la API como cupo del puerto; la sala se nombra con la que trae el cupo. */
+function toAgendaSlot(slot: SearchedSlot): AgendaSlot {
+  return {
+    id: slot.id,
+    professionalId: slot.professionalId,
+    date: slot.date,
+    startAt: slot.startAt,
+    endAt: slot.endAt,
+    modality: slot.modality,
+    ...(slot.spaceId === undefined ? {} : { spaceId: slot.spaceId }),
+    ...(slot.space === undefined
+      ? {}
+      : { space: slot.space, spaceLabel: toSpaceLabel(slot.space) }),
+  };
+}
+
+/**
+ * Cupos de una página, ordenados por inicio y filtrados por modalidad. Sin
+ * coincidencias es vacío solo si no quedan páginas: con cursor, la página
+ * siguiente todavía puede traer cupos.
+ */
+function slotsResult(
+  slots: ReadonlyArray<AgendaSlot>,
+  modality: SlotSearchFilter["modality"],
+  nextCursor: string | undefined,
+): SlotSearchResult {
+  const matching = [...filterSlotsByModality(slots, modality)].sort(
+    (left, right) => left.startAt - right.startAt,
+  );
+  if (nextCursor === undefined) {
+    return matching.length === 0 ? { status: "empty" } : { status: "ok", slots: matching };
+  }
+  return { status: "ok", slots: matching, nextCursor };
+}
+
 /**
  * Crea el adaptador Convex. `now` se inyecta en pruebas para fijar la ventana
  * civil; en producción usa el reloj del navegador solo para elegir el rango,
@@ -364,19 +410,6 @@ export function createConvexAgendaAdapter(
   client: ConvexAgendaClient,
   now: () => number = Date.now,
 ): AgendaPort {
-  /**
-   * Etiquetas de los espacios vigentes. Son solo presentación: si la lectura
-   * falla, el cupo se muestra sin etiqueta y no se pierde la búsqueda.
-   */
-  async function readSpaceLabels(): Promise<ReadonlyMap<string, string>> {
-    const catalog = await readSpaces();
-    return new Map(
-      catalog.status === "ok"
-        ? catalog.spaces.map((space) => [space.id, toSpaceLabel(space)] as const)
-        : [],
-    );
-  }
-
   /** Profesionales reservables del acompañamiento, según el Backend. */
   async function findBookingProfessionals(
     accompanimentId: string,
@@ -396,114 +429,46 @@ export function createConvexAgendaAdapter(
   }
 
   /**
-   * Todos los cupos de un profesional en la ventana; `null` si supera el tope de
-   * páginas. Que uno no tenga cupo no debe ocultar los de los demás. Sin cupo
-   * compatible conserva la coordinación que entrega el Backend (TI2-144).
+   * Una página de cupos del acompañamiento con `searchAccompanimentSlots`
+   * (TI4-70 sobre TI4-84): el servidor reúne a los profesionales, muestra una
+   * vez los cupos equivalentes y trae la sala de cada cupo. El servidor
+   * comprueba la ocupación solo hasta llenar la página, así que la siguiente
+   * se pide únicamente cuando la vista la necesita, con el `nextCursor`.
+   * Sin cupos compatibles, la primera página es falta de disponibilidad; una
+   * página posterior vacía solo indica que no hay más.
    */
-  async function readProfessionalSlots(
-    accompanimentId: string,
-    professionalId: string,
-  ): Promise<ProfessionalSlots | null> {
-    const range = availabilityRange(now());
-    const slots: SearchedSlot[] = [];
-    let cursor: string | undefined;
-    for (let pages = 0; pages < AGENDA_MAX_PAGES; pages += 1) {
-      const page = await client.query(api.presentation.availability.searchSlots, {
-        accompanimentId,
-        professionalId,
-        from: range.from,
-        to: range.to,
-        limit: SLOT_PAGE_LIMIT,
-        ...(cursor === undefined ? {} : { cursor }),
-        version: AVAILABILITY_CONTRACT_VERSION,
-      });
-      if (page.status === "no_compatible_slot") {
-        return { slots: [], coordination: page.coordination };
-      }
-      slots.push(...page.items);
-      if (!page.hasMore || page.nextCursor === null) {
-        return { slots };
-      }
-      cursor = page.nextCursor;
-    }
-    return null;
-  }
-
-  /**
-   * Una sola opción por hora, modalidad y sala: para el Estudiante son el mismo
-   * horario aunque los atiendan profesionales distintos. Queda el primero de la
-   * lista, y si ese cupo se ocupa, la búsqueda siguiente ofrece el del otro.
-   */
-  function withoutRepeatedOptions(slots: ReadonlyArray<SearchedSlot>): SearchedSlot[] {
-    const seen = new Set<string>();
-    return slots.filter((slot) => {
-      const option = [slot.startAt, slot.endAt, slot.modality, slot.spaceId ?? ""].join("|");
-      if (seen.has(option)) {
-        return false;
-      }
-      seen.add(option);
-      return true;
-    });
-  }
-
-  async function searchSlots(filter: SlotSearchFilter): Promise<SlotSearchResult> {
+  async function searchSlots(filter: SlotSearchFilter, cursor?: string): Promise<SlotSearchResult> {
     if (filter.context === undefined) {
       return { status: "error", message: MISSING_CONTEXT_MESSAGE };
     }
-    const { accompanimentId, professionalIds } = filter.context;
+    const { accompanimentId } = filter.context;
+    const range = availabilityRange(now());
+    const firstPage = cursor === undefined;
     try {
-      const perProfessional = await Promise.all(
-        professionalIds.map((id) => readProfessionalSlots(accompanimentId, id)),
-      );
-      const found: SearchedSlot[] = [];
-      const coordinations: OfficialChannelCoordination[] = [];
-      for (const result of perProfessional) {
-        if (result === null) {
-          return { status: "error", message: TOO_MANY_SLOTS_MESSAGE };
-        }
-        found.push(...result.slots);
-        if ("coordination" in result) {
-          coordinations.push(result.coordination);
-        }
-      }
-      if (found.length === 0) {
-        // El código y los canales dependen solo del acompañamiento; entre los
-        // profesionales se muestra el motivo de mayor prioridad del dominio.
-        const reason = combineNoCompatibleSlotReasons(coordinations.map((item) => item.reason));
-        const coordination = coordinations.find((item) => item.reason === reason);
-        return {
-          status: "no_availability",
-          code: NO_AVAILABILITY_ERROR_CODE,
-          ...(coordination === undefined ? {} : { coordination }),
-        };
-      }
-      found.sort((left, right) => left.startAt - right.startAt);
-      const options = withoutRepeatedOptions(found);
-      const matching =
-        filter.modality === "all"
-          ? options
-          : options.filter((slot) => slot.modality === filter.modality);
-      if (matching.length === 0) {
-        return { status: "empty" };
-      }
-      const labels = matching.some((slot) => slot.spaceId !== undefined)
-        ? await readSpaceLabels()
-        : new Map<string, string>();
-      const slots = matching.map((slot): AgendaSlot => {
-        const spaceLabel = slot.spaceId === undefined ? undefined : labels.get(slot.spaceId);
-        return {
-          id: slot.id,
-          professionalId: slot.professionalId,
-          date: slot.date,
-          startAt: slot.startAt,
-          endAt: slot.endAt,
-          modality: slot.modality,
-          ...(slot.spaceId === undefined ? {} : { spaceId: slot.spaceId }),
-          ...(spaceLabel === undefined ? {} : { spaceLabel }),
-          ...(slot.space === undefined ? {} : { space: slot.space }),
-        };
+      const page = await client.query(api.presentation.availability.searchAccompanimentSlots, {
+        accompanimentId,
+        from: range.from,
+        to: range.to,
+        limit: SLOT_PAGE_LIMIT,
+        ...(firstPage ? {} : { cursor }),
+        version: AVAILABILITY_CONTRACT_VERSION,
       });
-      return { status: "ok", slots };
+      if (page.status === "no_compatible_slot") {
+        return firstPage
+          ? {
+              status: "no_availability",
+              code: NO_AVAILABILITY_ERROR_CODE,
+              coordination: page.coordination,
+            }
+          : { status: "empty" };
+      }
+      const nextCursor = page.hasMore && page.nextCursor !== null ? page.nextCursor : undefined;
+      if (page.items.length === 0 && nextCursor === undefined) {
+        return firstPage
+          ? { status: "no_availability", code: NO_AVAILABILITY_ERROR_CODE }
+          : { status: "empty" };
+      }
+      return slotsResult(page.items.map(toAgendaSlot), filter.modality, nextCursor);
     } catch (error) {
       return mapSearchError(error);
     }
@@ -689,7 +654,7 @@ export function createConvexAgendaAdapter(
       return {
         status: "ok",
         blocks: [...own.blocks] as ReadonlyArray<AvailabilityBlock>,
-        exceptions: [...own.exceptions] as ReadonlyArray<AvailabilityException>,
+        exceptions: [...own.exceptions] as ReadonlyArray<EditorAvailabilityException>,
       };
     } catch (error) {
       return mapAvailabilityError(error);
@@ -707,25 +672,66 @@ export function createConvexAgendaAdapter(
         ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
         version: AVAILABILITY_CONTRACT_VERSION,
       });
-      // La mutación solo devuelve el identificador: se relee la disponibilidad
-      // para responder la entidad real y no fabricar una copia local.
-      const own = await readOwnAvailability();
-      const block = own.blocks.find((item) => item.id === blockId);
-      if (block === undefined) {
-        return {
-          status: "error",
-          error: {
-            code: CONFLICT_ERROR_CODE,
-            message: "No pudimos confirmar el bloque guardado. Vuelve a cargar la disponibilidad.",
-          },
-        };
-      }
-      return { status: "saved", block };
+      // El guardado se confirma con la respuesta de la mutación (TI4-70): la
+      // vista relee la disponibilidad aparte, y si esa lectura falla no
+      // invita a publicar el bloque otra vez.
+      return { status: "saved", blockId };
     } catch (error) {
       const classified = classifyError(error, SAVE_BLOCK_FALLBACK);
       return "denied" in classified
         ? { status: "denied" }
         : { status: "error", error: classified.error };
+    }
+  }
+
+  /** Traduce el rechazo de una edición de disponibilidad al resultado del puerto. */
+  function availabilityChangeFailure(error: unknown, fallback: string): AvailabilityChangeResult {
+    const classified = classifyError(error, fallback);
+    return "denied" in classified
+      ? { status: "denied" }
+      : { status: "error", error: classified.error };
+  }
+
+  async function updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult> {
+    try {
+      await client.mutation(api.presentation.availability.updateBlock, {
+        blockId: input.blockId,
+        weekday: input.weekday,
+        startMinute: input.startMinute,
+        endMinute: input.endMinute,
+        slotMinutes: input.slotMinutes,
+        modality: input.modality,
+        ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      return availabilityChangeFailure(error, UPDATE_BLOCK_FALLBACK);
+    }
+  }
+
+  async function setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult> {
+    try {
+      await client.mutation(api.presentation.availability.setBlockActive, {
+        blockId: input.blockId,
+        isActive: input.isActive,
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      return availabilityChangeFailure(error, SET_BLOCK_ACTIVE_FALLBACK);
+    }
+  }
+
+  async function removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult> {
+    try {
+      await client.mutation(api.presentation.availability.removeException, {
+        exceptionId: input.exceptionId,
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      return { status: "saved" };
+    } catch (error) {
+      return availabilityChangeFailure(error, REMOVE_EXCEPTION_FALLBACK);
     }
   }
 
@@ -741,25 +747,8 @@ export function createConvexAgendaAdapter(
           version: AVAILABILITY_CONTRACT_VERSION,
         },
       );
-      // La excepción se relee en su propia fecha: la lista solo trae el rango
-      // consultado y la fecha elegida puede quedar fuera de la ventana del editor.
-      const own = await client.query(api.presentation.availability.listOwnAvailability, {
-        from: input.date,
-        to: input.date,
-        version: AVAILABILITY_CONTRACT_VERSION,
-      });
-      const exception = own.exceptions.find((item) => item.id === exceptionId);
-      if (exception === undefined) {
-        return {
-          status: "error",
-          error: {
-            code: CONFLICT_ERROR_CODE,
-            message:
-              "No pudimos confirmar la excepción guardada. Vuelve a cargar la disponibilidad.",
-          },
-        };
-      }
-      return { status: "saved", exception };
+      // Confirmada por la mutación, igual que el bloque (TI4-70).
+      return { status: "saved", exceptionId };
     } catch (error) {
       const classified = classifyError(error, SAVE_EXCEPTION_FALLBACK);
       return "denied" in classified
@@ -843,9 +832,9 @@ export function createConvexAgendaAdapter(
     }
   }
 
-  async function listAppointments(): Promise<ListAppointmentsResult> {
+  async function listAppointments(range?: AgendaRange): Promise<ListAppointmentsResult> {
     try {
-      const args = appointmentsArgs(now());
+      const args = appointmentsArgs(now(), range);
       const first = await client.query(api.presentation.appointments.listAppointments, args);
       return await readAllAppointmentPages(first, args);
     } catch (error) {
@@ -882,17 +871,9 @@ export function createConvexAgendaAdapter(
           },
         };
       }
-      const updated = await readAppointment(input.appointmentId);
-      if (updated.status === "ok") {
-        return { status: "changed", appointment: updated.appointment };
-      }
-      if (updated.status === "denied") {
-        return { status: "denied" };
-      }
-      return {
-        status: "error",
-        error: { code: CONFLICT_ERROR_CODE, message: updated.message },
-      };
+      // Confirmado por la mutación (TI4-70); el detalle se actualiza por su
+      // suscripción, sin una lectura que pueda fallar después de escribir.
+      return { status: "changed" };
     } catch (error) {
       return mapStatusChangeError(error);
     }
@@ -908,15 +889,16 @@ export function createConvexAgendaAdapter(
    */
   function watchAppointments(
     onChange: (result: ListAppointmentsResult) => void,
+    range?: AgendaRange,
   ): AgendaUnsubscribe {
     if (client.watchQuery === undefined) {
-      void listAppointments().then(onChange);
+      void listAppointments(range).then(onChange);
       return () => {};
     }
     // `ConvexReactClient.watchQuery` usa `this.sync` internamente: se conserva
     // el receptor o el cliente real falla al ejecutarlo como función suelta.
     const watchQuery = client.watchQuery.bind(client);
-    const args = appointmentsArgs(now());
+    const args = appointmentsArgs(now(), range);
     const pages = new Map<
       string,
       { readonly unsubscribe: () => void; readonly local: () => AppointmentsPage | undefined }
@@ -967,6 +949,12 @@ export function createConvexAgendaAdapter(
           const page = subscribe(cursor);
           used.add(key);
           if (page === undefined) {
+            // TI4-70: lo ya recibido se muestra sin esperar el resto de la
+            // ventana; la página que falta vuelve a emitir al llegar.
+            const partial = toAppointmentsResult(items);
+            if (partial.status === "ok") {
+              onChange({ ...partial, loadingMore: true });
+            }
             return;
           }
           items.push(...page.items);
@@ -1110,6 +1098,9 @@ export function createConvexAgendaAdapter(
     listAvailability: readAvailability,
     saveBlock,
     saveException,
+    updateBlock,
+    setBlockActive,
+    removeException,
     listAppointments,
     getAppointment: readAppointment,
     changeAppointmentStatus,

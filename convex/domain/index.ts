@@ -21,6 +21,9 @@ export type {
 export { GOOGLE_PROVIDER_ID_BY_POPULATION } from "./auth/institutional_domain";
 export type { InstitutionalPopulation } from "./auth/institutional_domain";
 
+// Motivo opcional al revocar una cuenta de personal (TI4-84).
+export { ACCOUNT_REVOCATION_REASON_MAX_LENGTH } from "./accounts/enablement";
+
 // Solicitud de acompañamiento y sus estados.
 export {
   ACCESS_NEED_OPTIONS,

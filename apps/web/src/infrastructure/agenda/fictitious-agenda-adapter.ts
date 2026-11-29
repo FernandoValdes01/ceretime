@@ -6,7 +6,6 @@ import {
   toSpaceLabel,
   transitionAppointment,
   type AvailabilityBlock,
-  type AvailabilityException,
   type Space,
 } from "../../../../../convex/domain/index.ts";
 import {
@@ -14,15 +13,18 @@ import {
   type AgendaAppointmentResult,
   type AgendaPort,
   type AgendaSlot,
+  type AvailabilityChangeResult,
   type BookingProfessionalsResult,
   type CancelReservationInput,
   type CancelReservationResult,
   type ChangeAppointmentStatusInput,
   type ChangeAppointmentStatusResult,
+  type EditorAvailabilityException,
   type ListAppointmentsResult,
   type ListAvailabilityResult,
   type ListSpacesResult,
   type OnlineAccessResult,
+  type RemoveExceptionInput,
   type RescheduleAppointmentInput,
   type RescheduleAppointmentResult,
   type ReserveSlotInput,
@@ -33,6 +35,7 @@ import {
   type SaveExceptionResult,
   type SaveSpaceInput,
   type SaveSpaceResult,
+  type SetBlockActiveInput,
   type SetSpaceActiveInput,
   type SetSpaceActiveResult,
   type SlotModalityFilter,
@@ -43,7 +46,9 @@ import {
   type SetOnlineAccessLinkInput,
   type SetOnlineAccessLinkResult,
   type SubmitAppointmentJustificationResult,
+  type UpdateBlockInput,
 } from "../../application/agenda/agenda-port.ts";
+import { filterSlotsByModality } from "../../application/agenda/slot-modality.ts";
 
 /**
  * Adaptador ficticio de agenda (TI2-101, extendido TI2-102, TI2-103, TI2-04,
@@ -205,19 +210,22 @@ const FICTIONAL_BLOCKS: ReadonlyArray<AvailabilityBlock> = [
   },
 ];
 
-const FICTIONAL_EXCEPTIONS: ReadonlyArray<AvailabilityException> = [
+const FICTIONAL_EXCEPTIONS: ReadonlyArray<EditorAvailabilityException> = [
   {
+    id: "excepcion-ficticia-1",
     date: dateKey(4),
     kind: "cancelled",
     version: AVAILABILITY_CONTRACT_VERSION,
   },
   {
+    id: "excepcion-ficticia-2",
     date: dateKey(5),
     kind: "cancelled",
     blockId: "bloque-ficticio-1",
     version: AVAILABILITY_CONTRACT_VERSION,
   },
   {
+    id: "excepcion-ficticia-3",
     date: dateKey(6),
     kind: "added",
     windows: [
@@ -333,6 +341,11 @@ function appointmentsSorted(
 
 export function createFictitiousAgendaAdapter(): AgendaPort {
   let blockCounter = FICTIONAL_BLOCKS.length;
+  let exceptionCounter = FICTIONAL_EXCEPTIONS.length;
+  // Disponibilidad simulada en memoria: crear, editar, desactivar y retirar
+  // cambian la lista que devuelve `listAvailability`, como el Backend.
+  let blocks: ReadonlyArray<AvailabilityBlock> = FICTIONAL_BLOCKS;
+  let exceptions: ReadonlyArray<EditorAvailabilityException> = FICTIONAL_EXCEPTIONS;
   // Estado simulado en memoria: la lista es la "respuesta" del Backend
   // ficticio; un cambio de estado la actualiza dentro del mismo adaptador.
   let appointments: ReadonlyArray<AgendaAppointment> = FICTIONAL_APPOINTMENTS;
@@ -345,10 +358,7 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
       if (filter.modality === "online") {
         return { status: "no_availability", code: NO_AVAILABILITY_ERROR_CODE };
       }
-      const slots =
-        filter.modality === "all"
-          ? FICTIONAL_SLOTS
-          : FICTIONAL_SLOTS.filter((item) => item.modality === filter.modality);
+      const slots = filterSlotsByModality(FICTIONAL_SLOTS, filter.modality);
       if (slots.length === 0) {
         return { status: "empty" };
       }
@@ -429,7 +439,9 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
         : { status: "denied" };
     },
     async listAvailability(): Promise<ListAvailabilityResult> {
-      return { status: "ok", blocks: FICTIONAL_BLOCKS, exceptions: FICTIONAL_EXCEPTIONS };
+      return blocks.length === 0 && exceptions.length === 0
+        ? { status: "empty" }
+        : { status: "ok", blocks, exceptions };
     },
     async saveBlock(input: SaveBlockInput): Promise<SaveBlockResult> {
       blockCounter += 1;
@@ -444,19 +456,58 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
         ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
         version: AVAILABILITY_CONTRACT_VERSION,
       };
-      return { status: "saved", block };
+      blocks = [...blocks, block];
+      return { status: "saved", blockId: block.id };
     },
     async saveException(input: SaveExceptionInput): Promise<SaveExceptionResult> {
-      return {
-        status: "saved",
-        exception: {
-          date: input.date,
-          kind: input.kind,
-          ...(input.blockId === undefined ? {} : { blockId: input.blockId }),
-          ...(input.windows === undefined ? {} : { windows: input.windows }),
-          version: AVAILABILITY_CONTRACT_VERSION,
-        },
+      exceptionCounter += 1;
+      const exception: EditorAvailabilityException = {
+        id: `excepcion-ficticia-${exceptionCounter}`,
+        date: input.date,
+        kind: input.kind,
+        ...(input.blockId === undefined ? {} : { blockId: input.blockId }),
+        ...(input.windows === undefined ? {} : { windows: input.windows }),
+        version: AVAILABILITY_CONTRACT_VERSION,
       };
+      exceptions = [...exceptions, exception];
+      return { status: "saved", exceptionId: exception.id };
+    },
+    async updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult> {
+      const current = blocks.find((block) => block.id === input.blockId);
+      if (current === undefined) {
+        return { status: "denied" };
+      }
+      // La sala anterior no se arrastra: un bloque en línea queda sin sala.
+      const updated: AvailabilityBlock = {
+        id: current.id,
+        professionalId: current.professionalId,
+        version: current.version,
+        weekday: input.weekday,
+        startMinute: input.startMinute,
+        endMinute: input.endMinute,
+        slotMinutes: input.slotMinutes,
+        modality: input.modality,
+        ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
+      };
+      blocks = blocks.map((block) => (block.id === input.blockId ? updated : block));
+      return { status: "saved" };
+    },
+    async setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult> {
+      if (!blocks.some((block) => block.id === input.blockId)) {
+        return { status: "denied" };
+      }
+      // Solo se listan los bloques vigentes: desactivar lo saca de la lista.
+      if (!input.isActive) {
+        blocks = blocks.filter((block) => block.id !== input.blockId);
+      }
+      return { status: "saved" };
+    },
+    async removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult> {
+      if (!exceptions.some((exception) => exception.id === input.exceptionId)) {
+        return { status: "denied" };
+      }
+      exceptions = exceptions.filter((exception) => exception.id !== input.exceptionId);
+      return { status: "saved" };
     },
     // Agenda del Profesional (TI2-115): lectura y cambio de estado
     // simulados. La política de transición aplica `transitionAppointment`
@@ -511,7 +562,7 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
         ...(result.cancelReason === undefined ? {} : { cancelReason: result.cancelReason }),
       };
       appointments = appointments.map((item, position) => (position === index ? updated : item));
-      return { status: "changed", appointment: updated };
+      return { status: "changed" };
     },
     async listSpaces(): Promise<ListSpacesResult> {
       const spaces = Object.values(fictionalSpaces).sort((a, b) => (a.id < b.id ? -1 : 1));

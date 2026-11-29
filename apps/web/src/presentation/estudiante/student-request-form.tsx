@@ -97,8 +97,15 @@ type SubmitState =
   | { status: "failed" }
   | { status: "sent"; requestId: string };
 
+/**
+ * Fallo de causa desconocida: la solicitud pudo quedar registrada aunque la
+ * respuesta no llegara, y desde TI2-165 un reenvío crea otra. Por eso no se
+ * culpa a la red ni se promete que no habrá duplicado: se pide revisar
+ * «Mis solicitudes» antes de reenviar, como el registro por canal oficial
+ * (TI2-158). El borrador sigue guardado en la pestaña.
+ */
 const FAILED_MESSAGE =
-  "No pudimos enviar tu solicitud. Revisa tu conexión e inténtalo de nuevo: lo que escribiste se conserva y no se enviará dos veces.";
+  "No sabemos si tu solicitud quedó registrada. Lo que escribiste se conserva. Revisa «Mis solicitudes» antes de enviarla de nuevo; si no aparece, inténtalo otra vez.";
 
 /** Mensaje del resumen cuando el Backend no registró la solicitud; `null` si no hubo envío fallido. */
 function submitFailureMessage(state: SubmitState): string | null {
@@ -236,6 +243,16 @@ function RequestForm({ ownerEmail, ownerName }: { ownerEmail: string; ownerName:
               : "No se envió la solicitud"}
           </h2>
           {serverMessage !== null ? <p className="m-0 font-semibold">{serverMessage}</p> : null}
+          {submitState.status === "failed" ? (
+            <p className="mt-2 mb-0">
+              <Link
+                to="/estudiante/solicitudes"
+                className="inline-flex min-h-[44px] items-center font-semibold text-on-error-container underline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              >
+                Revisar «Mis solicitudes»
+              </Link>
+            </p>
+          ) : null}
           {listedErrors.length > 0 ? (
             <ul className="m-0 flex flex-col gap-1 pl-5">
               {listedErrors.map((field) => (

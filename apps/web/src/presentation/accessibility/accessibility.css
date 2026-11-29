@@ -51,7 +51,7 @@
   color: var(--ct-ink);
   padding: 1.5rem;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.05);
-  font-family: "Fira Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.6;
 }
 

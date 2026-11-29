@@ -1,11 +1,13 @@
 import type { PaginationOptions, UserIdentity } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { crossesDemoScope } from "../../domain/auth/demo_access";
 import {
   ACCOUNT_REVOCATION_REASON_MAX_LENGTH,
   checkEnablement,
   checkInternEnablement,
   checkTestProfessionalEnablement,
+  isFirstLoginBootstrapProfile,
   isPersonalProfessionalActive,
   toRevocationReason,
   validateBootstrapCandidate,
@@ -318,6 +320,7 @@ export async function enableStaffAccount(
   }
   const target = await accounts.getUserById(args.userId);
   if (target === null) return unauthorized();
+  if (crossesDemoScope(caller.email, target.email)) return unauthorized();
   const check = validateStaffEnablementTarget({
     role: target.role,
     email: target.email,
@@ -394,6 +397,7 @@ export async function revokeStaffAccount(
   }
   const target = await accounts.getUserById(args.userId);
   if (target === null) return unauthorized();
+  if (crossesDemoScope(caller.email, target.email)) return unauthorized();
   if (target._id === caller._id) return conflict("No puedes revocar tu propia cuenta.");
   const check = validateStaffRevocationTarget({
     role: target.role,
@@ -450,6 +454,7 @@ export async function enableInternAccount(
 
   const target = await accounts.getUserById(args.userId);
   if (target === null) deny();
+  if (crossesDemoScope(caller.email, target.email)) deny();
 
   const check = checkEnablement({
     caller: {
@@ -526,6 +531,7 @@ async function enableWithDecision(
   if (caller === null) return unauthorized();
   const target = await accounts.getUserById(args.userId);
   if (target === null) return unauthorized();
+  if (crossesDemoScope(caller.email, target.email)) return unauthorized();
   const decision = check({
     caller: {
       role: caller.role,
@@ -599,6 +605,13 @@ export type BootstrapAdminInput = {
  * entorno documentado en `domain/accounts/enablement.md`. El correo debe ser
  * institucional de personal (`@uct.cl`) y la cuenta nace habilitada y
  * vigente, con fecha de arranque y sin actor previo.
+ *
+ * Si la identidad ya entró y su primer ingreso le dejó el perfil de personal
+ * pendiente con ese mismo correo, el arranque convierte ese perfil en vez de
+ * crear otro (`isFirstLoginBootstrapProfile`): el `tokenIdentifier` solo
+ * existe después de iniciar sesión, así que sin esto el primer Administrador
+ * de un deployment nuevo no se podía crear. Cualquier otro perfil de esa
+ * identidad se sigue rechazando.
  */
 export async function ensureBootstrapAdmin(
   accounts: AccountStore,
@@ -623,7 +636,15 @@ export async function ensureBootstrapAdmin(
 
   const duplicate = await accounts.findProfileByTokenIdentifier(tokenIdentifier);
   if (duplicate !== null) {
-    throw new Error("Ya existe un perfil para esta identidad");
+    if (!isFirstLoginBootstrapProfile(duplicate, email)) {
+      throw new Error("Ya existe un perfil para esta identidad");
+    }
+    await accounts.promoteToBootstrapAdmin({
+      userId: duplicate._id,
+      fullName,
+      enabledAt: Date.now(),
+    });
+    return duplicate._id;
   }
 
   // Unicidad de correo (TI2-17): el arranque tampoco puede duplicar el

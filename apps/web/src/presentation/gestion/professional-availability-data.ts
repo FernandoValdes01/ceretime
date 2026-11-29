@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
+import { toSpaceLabel, type AvailabilityBlock } from "../../../../../convex/domain/index.ts";
+import { formatMinuteOfDay } from "./professional-availability-labels.ts";
 import type {
-  AgendaPort,
   ListAvailabilityResult,
   SaveBlockInput,
   SaveExceptionInput,
 } from "../../application/agenda/agenda-port.ts";
-import { convexClient } from "../../infrastructure/convex/convex-client.ts";
-import { createConvexAgendaAdapter } from "../../infrastructure/agenda/convex-agenda-adapter.ts";
+import { getAgendaPort, setAgendaPortForTests } from "../../composition/agenda.ts";
 import { civilDateIssue } from "../shared/date-format.ts";
 
 /**
@@ -25,47 +25,96 @@ import { civilDateIssue } from "../shared/date-format.ts";
  * duración, recurrencia y cruces viven en el Backend.
  */
 
-let agendaPort: AgendaPort | null = null;
+/** Puerto del punto de composición (TI4-70), reexportado para Gestión. */
+export { getAgendaPort, setAgendaPortForTests };
 
-/** Adaptador vigente; sin Backend configurado la vista muestra un error real. */
-export function getAgendaPort(): AgendaPort {
-  if (agendaPort === null) {
-    agendaPort = createConvexAgendaAdapter(convexClient);
-  }
-  return agendaPort;
-}
+/** Último listado entregado y estado de la lectura más reciente. */
+export type AvailabilityReading = {
+  /** `undefined` mientras la lectura en curso no responde. */
+  readonly current: ListAvailabilityResult | undefined;
+  /** Último listado que entregó el Backend; se conserva si una relectura falla (TI4-70). */
+  readonly lastLoaded: Extract<ListAvailabilityResult, { status: "ok" | "empty" }> | null;
+};
 
-/** Fija el adaptador en pruebas para simular lectura y guardado. */
-export function setAgendaPortForTests(next: AgendaPort | null): void {
-  agendaPort = next;
-}
-
-export function useProfessionalAvailability(attempt: number) {
-  const [result, setResult] = useState<ListAvailabilityResult | undefined>(undefined);
+export function useProfessionalAvailability(attempt: number): AvailabilityReading {
+  const [reading, setReading] = useState<AvailabilityReading>({
+    current: undefined,
+    lastLoaded: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
     getAgendaPort()
       .listAvailability()
       .then(
-        (next) => {
-          if (!cancelled) {
-            setResult(next);
-          }
-        },
-        () => {
-          if (!cancelled) {
-            setResult({
-              status: "error",
-              message: "No pudimos cargar la disponibilidad. Inténtalo de nuevo.",
-            });
-          }
-        },
-      );
+        (next) => next,
+        (): ListAvailabilityResult => ({
+          status: "error",
+          message: "No pudimos cargar la disponibilidad. Inténtalo de nuevo.",
+        }),
+      )
+      .then((next) => {
+        if (!cancelled) {
+          setReading((previous) => ({
+            current: next,
+            lastLoaded:
+              next.status === "ok" || next.status === "empty" ? next : previous.lastLoaded,
+          }));
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [attempt]);
+
+  return reading;
+}
+
+/** Sala vigente que se puede elegir en el editor, con su nombre legible. */
+export type SpaceOption = { readonly id: string; readonly label: string };
+
+/**
+ * Salas que ofrece el selector del editor (TI4-70): el mismo catálogo que
+ * edita Administración, que `listSpaces` entrega solo con las vigentes. Así el
+ * Profesional elige una sala en vez de escribir su identificador. `undefined`
+ * mientras carga.
+ */
+export type SpaceOptionsResult =
+  | { readonly status: "ok"; readonly options: ReadonlyArray<SpaceOption> }
+  | { readonly status: "empty" }
+  | { readonly status: "unavailable" };
+
+export function useActiveSpaceOptions(): SpaceOptionsResult | undefined {
+  const [result, setResult] = useState<SpaceOptionsResult | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAgendaPort()
+      .listSpaces()
+      .then(
+        (spaces): SpaceOptionsResult =>
+          spaces.status === "ok"
+            ? {
+                status: "ok",
+                options: spaces.spaces.map((space) => ({
+                  id: space.id,
+                  label: toSpaceLabel(space),
+                })),
+              }
+            : spaces.status === "empty"
+              ? { status: "empty" }
+              : { status: "unavailable" },
+        (): SpaceOptionsResult => ({ status: "unavailable" }),
+      )
+      .then((next) => {
+        if (!cancelled) {
+          setResult(next);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return result;
 }
@@ -170,10 +219,10 @@ function validateWindowFields(
     errors[`${prefix}modality`] = "Elige presencial o en línea.";
   }
   if (modality === "inPerson" && spaceId.trim() === "") {
-    errors[`${prefix}spaceId`] = "La atención presencial requiere referencia al espacio.";
+    errors[`${prefix}spaceId`] = "Elige la sala de la atención presencial.";
   }
   if (modality === "online" && spaceId.trim() !== "") {
-    errors[`${prefix}spaceId`] = "La atención en línea no lleva referencia a espacio.";
+    errors[`${prefix}spaceId`] = "La atención en línea no lleva sala.";
   }
   return { errors, startMinute, endMinute };
 }
@@ -202,6 +251,18 @@ export function validateBlockForm(form: BlockFormState): Record<string, string> 
     ...(window.errors.spaceId !== undefined ? { spaceId: window.errors.spaceId } : {}),
   });
   return errors;
+}
+
+/** Formulario de edición que parte de los datos de un bloque guardado. */
+export function toBlockFormState(block: AvailabilityBlock): BlockFormState {
+  return {
+    weekday: String(block.weekday),
+    startTime: formatMinuteOfDay(block.startMinute),
+    endTime: formatMinuteOfDay(block.endMinute),
+    slotMinutes: String(block.slotMinutes),
+    modality: block.modality,
+    spaceId: block.spaceId ?? "",
+  };
 }
 
 /** Convierte el formulario válido a la entrada tipada del puerto. */

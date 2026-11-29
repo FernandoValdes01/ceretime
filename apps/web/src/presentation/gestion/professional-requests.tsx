@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ModalDialog } from "../shared/modal-dialog.tsx";
 import {
   INITIAL_REQUEST_STATE,
   isOpenRequestState,
@@ -12,7 +13,7 @@ import {
   REQUEST_STATES,
   type RequestState,
 } from "../../../../../convex/domain/index.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import { formatAgendaShortDate } from "../shared/date-format.ts";
 import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -28,6 +29,7 @@ import {
   type RequestListSearch,
 } from "./paged-requests.ts";
 import {
+  PAGE_SIZE,
   useAcceptRequest,
   useAuthorizedRequests,
   useCloseRequestWithoutAccompaniment,
@@ -35,6 +37,7 @@ import {
   useRecordReferralAcceptance,
   useRecordReferralContact,
   useReferRequest,
+  useReleaseRequest,
   useRequestAdditionalInformation,
   useRequestDetail,
   useTakeRequest,
@@ -110,18 +113,18 @@ export function ProfessionalRequestsPage({ search }: { search: RequestListSearch
           <h2 id="open-inbox-title">Bandeja de triage</h2>
         </div>
         <p>Solicitudes recibidas con información mínima para descubrir.</p>
-        <StudentPanelErrorBoundary subject="la bandeja de solicitudes" level="section">
+        <PanelErrorBoundary subject="la bandeja de solicitudes">
           <OpenInboxBody />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       </section>
       <section aria-labelledby="authorized-requests-title" className="student-portal__section">
         <div className="student-portal__section-head">
           <h2 id="authorized-requests-title">Mis tomadas</h2>
         </div>
         <StatusFilter selected={search.estado} />
-        <StudentPanelErrorBoundary subject="tus solicitudes tomadas" level="section">
+        <PanelErrorBoundary subject="tus solicitudes tomadas">
           <AuthorizedRequestsBody search={search} />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       </section>
     </section>
   );
@@ -243,13 +246,16 @@ export function PagedItems<Item extends RequestListItem>({
   onIds,
   idsByCursor,
   status,
+  pageSizeOf = () => PAGE_SIZE,
 }: {
   cursors: ReadonlyArray<string | null>;
-  usePage: (cursor: string | null) => RequestListPage<Item> | undefined;
+  usePage: (cursor: string | null, numItems: number) => RequestListPage<Item> | undefined;
   renderItem: (item: Item) => ReactNode;
   onIds: (cursor: string | null, ids: ReadonlyArray<string> | undefined) => void;
   idsByCursor: ReadonlyMap<string, ReadonlyArray<string> | undefined>;
   status?: string;
+  /** Tamaño pedido por ventana: la primera crece al volver a anclar (TI4-70). */
+  pageSizeOf?: (cursor: string | null) => number;
 }) {
   const seen = new Set<string>();
   return (
@@ -263,6 +269,7 @@ export function PagedItems<Item extends RequestListItem>({
           <PageItems
             key={cursor ?? "first"}
             cursor={cursor}
+            numItems={pageSizeOf(cursor)}
             usePage={usePage}
             renderItem={renderItem}
             onIds={onIds}
@@ -277,6 +284,7 @@ export function PagedItems<Item extends RequestListItem>({
 
 function PageItems<Item extends RequestListItem>({
   cursor,
+  numItems,
   usePage,
   renderItem,
   onIds,
@@ -284,13 +292,14 @@ function PageItems<Item extends RequestListItem>({
   status,
 }: {
   cursor: string | null;
-  usePage: (cursor: string | null) => RequestListPage<Item> | undefined;
+  numItems: number;
+  usePage: (cursor: string | null, numItems: number) => RequestListPage<Item> | undefined;
   renderItem: (item: Item) => ReactNode;
   onIds: (cursor: string | null, ids: ReadonlyArray<string> | undefined) => void;
   exclude: ReadonlySet<string>;
   status: string | undefined;
 }) {
-  const page = usePage(cursor);
+  const page = usePage(cursor, numItems);
   // Reporte en layout effect (no en render ni en efecto pasivo): en render
   // dispara el aviso "Cannot update ... while rendering a different
   // component", y con efecto pasivo el reporte llega después del paint — un
@@ -362,7 +371,8 @@ function OpenInboxBody() {
     tailDone,
     loadMore,
     reportIds,
-  } = usePagedList(useOpenRequests);
+    pageSizeOf,
+  } = usePagedList(useOpenRequests, PAGE_SIZE);
   const takeRequest = useTakeRequest();
   const [takingId, setTakingId] = useState<string | null>(null);
   const [takeFailure, setTakeFailure] = useState<RequestActionFailure | null>(null);
@@ -414,6 +424,7 @@ function OpenInboxBody() {
           )}
           onIds={reportIds}
           idsByCursor={idsByCursor}
+          pageSizeOf={pageSizeOf}
         />
       </ul>
       {tailDone ? null : <LoadMore pending={tailPending} onLoadMore={loadMore} />}
@@ -432,7 +443,8 @@ function AuthorizedRequestsBody({ search }: { search: RequestListSearch }) {
     tailDone,
     loadMore,
     reportIds,
-  } = usePagedList(useAuthorizedRequests);
+    pageSizeOf,
+  } = usePagedList(useAuthorizedRequests, PAGE_SIZE);
   const { estado } = search;
 
   if (firstPage === undefined) {
@@ -472,6 +484,7 @@ function AuthorizedRequestsBody({ search }: { search: RequestListSearch }) {
           onIds={reportIds}
           idsByCursor={idsByCursor}
           status={estado}
+          pageSizeOf={pageSizeOf}
         />
       </ul>
       {tailDone ? null : <LoadMore pending={tailPending} onLoadMore={loadMore} />}
@@ -511,13 +524,9 @@ export function ProfessionalRequestDetailPage({
           <span aria-hidden="true">←</span> Volver a solicitudes
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        key={requestId}
-        subject="el detalle de la solicitud"
-        level="section"
-      >
+      <PanelErrorBoundary key={requestId} subject="el detalle de la solicitud">
         <RequestDetailBody requestId={requestId} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -562,6 +571,7 @@ const REVIEW_ACTIONS: ReadonlyArray<{
   { action: "requestInformation", to: "awaiting_information_or_acceptance" },
   { action: "close", to: "closed_without_accompaniment" },
   { action: "refer", to: "referred" },
+  { action: "release", to: INITIAL_REQUEST_STATE },
 ];
 
 function availableActions(status: string): ReadonlySet<RequestAction> {
@@ -576,9 +586,10 @@ function availableActions(status: string): ReadonlySet<RequestAction> {
 }
 
 /**
- * Quién resolvió (TI2-157). El detalle solo llega con toma activa y cada
- * solicitud se toma una sola vez, así que quien lo lee es el Profesional a
- * cargo; la cancelación es siempre del Estudiante.
+ * Quién resolvió (TI2-157). El detalle solo llega con toma activa: una
+ * solicitud liberada puede tomarse de nuevo (TI4-70), pero quien la liberó
+ * deja de leerla, así que quien lee el detalle es el Profesional a cargo. La
+ * cancelación es siempre del Estudiante.
  */
 function responsibleRow(status: string): { term: string; value: string } {
   if (status === "cancelled") {
@@ -607,7 +618,7 @@ function referralStepLabel(at: number | undefined): string {
   return at === undefined ? "Pendiente" : `Registrado el ${formatAgendaShortDate(at)}`;
 }
 
-type OpenDialog = "requestInformation" | "accept" | "close" | "refer";
+type OpenDialog = "requestInformation" | "accept" | "close" | "refer" | "release";
 type InlineAction = "take" | "recordReferralContact" | "recordReferralAcceptance";
 
 function RequestDetailView({ request }: { request: RequestDetail }) {
@@ -619,6 +630,8 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
   const recordReferralContact = useRecordReferralContact();
   const recordReferralAcceptance = useRecordReferralAcceptance();
   const referRequest = useReferRequest();
+  const releaseRequest = useReleaseRequest();
+  const navigate = useNavigate();
 
   // Acciones sin diálogo (tomar y los pasos de la derivación de entrada).
   const [inlineFailure, setInlineFailure] = useState<RequestActionFailure | null>(null);
@@ -880,7 +893,33 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
               Derivar a otra unidad
             </button>
           )}
+          {actions.has("release") && (
+            <button
+              type="button"
+              className={`student-portal__btn student-portal__btn--ghost ${GESTION_BUTTON_DISABLED}`}
+              disabled={dialogBusy}
+              onClick={(event) => handleOpen(event, "release")}
+              aria-haspopup="dialog"
+            >
+              Liberar solicitud
+            </button>
+          )}
         </div>
+      )}
+
+      {openDialog === "release" && (
+        <ReleaseDialog
+          onCancel={() => closeDialog(null)}
+          onConfirm={async () => {
+            const failure = await attempt("release", () => releaseRequest({ requestId }));
+            if (failure === null) {
+              // Sin la toma el detalle ya no se puede leer: se vuelve a la
+              // bandeja, donde la solicitud reaparece para otro Profesional.
+              void navigate({ to: "/profesional/solicitudes" });
+            }
+            return failure;
+          }}
+        />
       )}
 
       {openDialog === "requestInformation" && (
@@ -987,6 +1026,68 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Confirmación de liberar la solicitud (TI4-70 sobre TI4-84). No pide texto:
+ * liberar solo devuelve la solicitud a la bandeja. Un rechazo se muestra
+ * dentro del diálogo, sin cerrarlo.
+ */
+function ReleaseDialog({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => Promise<RequestActionFailure | null>;
+}) {
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<RequestActionFailure | null>(null);
+  // Guarda inmediata: el estado `pending` aún no se ve en un segundo clic seguido.
+  const pendingRef = useRef(false);
+
+  async function handleConfirm() {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    setFailure(null);
+    const result = await onConfirm();
+    pendingRef.current = false;
+    // Con éxito la pantalla navega a la bandeja: no queda estado que actualizar.
+    if (result !== null) {
+      setPending(false);
+      setFailure(result);
+    }
+  }
+
+  return (
+    <ModalDialog
+      title="Liberar solicitud"
+      description="La solicitud vuelve a la bandeja de triage y otro profesional podrá tomarla. Dejarás de ver su detalle."
+      onClose={onCancel}
+      busy={pending}
+    >
+      {failure && <ActionFailureNotice failure={failure} />}
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <button
+          type="button"
+          className={`student-portal__btn student-portal__btn--ghost ${GESTION_BUTTON_DISABLED}`}
+          onClick={onCancel}
+          disabled={pending}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className={`student-portal__btn student-portal__btn--primary ${GESTION_BUTTON_DISABLED}`}
+          onClick={handleConfirm}
+          disabled={pending}
+          aria-busy={pending}
+        >
+          {pending ? "Liberando…" : "Liberar solicitud"}
+        </button>
+      </div>
+    </ModalDialog>
   );
 }
 

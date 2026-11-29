@@ -106,8 +106,9 @@ export function StudentHome() {
 }
 
 /**
- * Límite de error reutilizable: ante una query caída muestra el aviso y un
- * reintento acotado a su nivel, sin contenido protegido. El nivel `page`
+ * Límite de error del portal del Estudiante: ante una query caída muestra el
+ * aviso y un reintento acotado a su nivel, sin contenido protegido. Las
+ * secciones del personal usan `PanelErrorBoundary` (TI4-70). El nivel `page`
  * titula con h1; el nivel `section` no repite encabezados.
  */
 export class StudentPanelErrorBoundary extends Component<

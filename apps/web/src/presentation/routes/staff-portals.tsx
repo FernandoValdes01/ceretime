@@ -31,15 +31,32 @@ export function AdminLayout() {
   return <AppShell area="admin" />;
 }
 
+/**
+ * El inicio enlaza las secciones que ya existen (TI4-91 y TI4-70): antes las
+ * anunciaba como futuras. El orden y los nombres son los de la navegación.
+ */
 export function ProfessionalHome() {
   return (
     <section aria-labelledby="professional-home-title">
       <h1 id="professional-home-title">Portal del Profesional</h1>
-      <p>Tus solicitudes y acompañamientos asignados estarán disponibles aquí.</p>
-      <p>
-        Habilita practicantes desde <Link to="/profesional/practicantes">Practicantes</Link>; la
-        asignación se hace en el detalle de cada acompañamiento.
-      </p>
+      <ul>
+        <li>
+          Revisa, toma y responde las solicitudes desde{" "}
+          <Link to="/profesional/solicitudes">Solicitudes</Link>.
+        </li>
+        <li>
+          Consulta tus acompañamientos y registra su seguimiento desde{" "}
+          <Link to="/profesional/acompanamientos">Acompañamientos</Link>.
+        </li>
+        <li>
+          Habilita practicantes desde <Link to="/profesional/practicantes">Practicantes</Link>; la
+          asignación se hace en el detalle de cada acompañamiento.
+        </li>
+        <li>
+          Revisa tus atenciones desde <Link to="/profesional/agenda">Agenda</Link> y publica tus
+          horarios desde <Link to="/profesional/disponibilidad">Disponibilidad</Link>.
+        </li>
+      </ul>
     </section>
   );
 }

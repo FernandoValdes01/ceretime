@@ -501,6 +501,35 @@ describe("derivación por rol (TI2-20)", () => {
   });
 });
 
+describe("inicio del Profesional (TI4-91 y TI4-70)", () => {
+  test("enlaza las secciones disponibles en vez de anunciarlas como futuras", async () => {
+    sessionMocks.setPair({
+      session: sesionPersonal("pro@uct.cl"),
+      role: rolDe("professional", "pro@uct.cl"),
+    });
+    const { router } = renderAt("/profesional");
+
+    const heading = await screen.findByRole("heading", { name: "Portal del Profesional" });
+    const home = heading.closest("section") as HTMLElement;
+    expect(home.textContent).not.toMatch(/estarán disponibles/);
+    const destinos = Object.fromEntries(
+      within(home)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    );
+    expect(destinos).toEqual({
+      Solicitudes: "/profesional/solicitudes",
+      Acompañamientos: "/profesional/acompanamientos",
+      Practicantes: "/profesional/practicantes",
+      Agenda: "/profesional/agenda",
+      Disponibilidad: "/profesional/disponibilidad",
+    });
+
+    fireEvent.click(within(home).getByRole("link", { name: "Solicitudes" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profesional/solicitudes"));
+  });
+});
+
 describe("transiciones de sesión con el guard montado (TI2-20)", () => {
   test("perder la sesión oculta el portal y navega al acceso aunque el rol siga vigente", async () => {
     sessionMocks.setPair({

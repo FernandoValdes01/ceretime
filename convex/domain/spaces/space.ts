@@ -47,7 +47,9 @@ export interface SpaceCatalogPage {
 }
 
 /** Resumen legible de un espacio para listados de Web y Mobile. */
-export function toSpaceLabel(space: Space): string {
+export function toSpaceLabel(
+  space: Pick<SpaceFields, "campus" | "building" | "floor" | "room">,
+): string {
   return `${space.campus} · ${space.building} · ${space.floor} · ${space.room}`;
 }
 

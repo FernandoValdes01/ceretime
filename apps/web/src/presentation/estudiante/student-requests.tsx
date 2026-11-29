@@ -3,14 +3,14 @@ import { Link } from "@tanstack/react-router";
 // Fuente canónica del contrato de errores (TI2-23, TI2-88): el Backend
 // responde toda denegación con este código genérico, sin motivo ni
 // existencia del recurso. Se importa del barrel, no se duplica el literal.
-import { isOpenRequestState, UNAUTHORIZED_ERROR_CODE } from "../../../../../convex/domain/index.ts";
-import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
+import { isOpenRequestState } from "../../../../../convex/domain/index.ts";
 import {
   formatPanelDate,
   requestStatusDescription,
   requestStatusLabel,
 } from "../routes/student-panel-labels.ts";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import {
   PAGE_SIZE,
   useOwnRequestDetail,
@@ -361,21 +361,6 @@ function LoadMoreButton({ pending, onLoadMore }: { pending: boolean; onLoadMore:
       ) : null}
     </>
   );
-}
-
-/**
- * La denegación del Backend es el código genérico documentado: no revela
- * si la solicitud existe ni de quién es. También cubre la sesión expirada,
- * que se recupera desde el acceso (el layout enlaza la sesión).
- *
- * El valor canónico viaja en `error.data`: el SDK del cliente decora
- * `error.message` con su contexto (query y request ID), así que comparar el
- * mensaje falla contra el Backend real. Desde TI2-181 `getRequest` responde
- * `{ code: "unauthorized" }`; el texto de Sprint 1 se sigue aceptando mientras
- * Web y Convex se despliegan por separado.
- */
-function isAuthorizationDenial(error: unknown): boolean {
-  return publicErrorOf(error)?.code === UNAUTHORIZED_ERROR_CODE;
 }
 
 /**

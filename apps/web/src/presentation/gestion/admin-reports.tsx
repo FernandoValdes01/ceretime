@@ -11,7 +11,7 @@ import {
   type ReportModalityFilter,
 } from "../../../../../convex/domain/index.ts";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import {
   AGENDA_TIME_ZONE_LABEL,
@@ -25,7 +25,6 @@ import {
   ErrorState,
   LoadingState,
 } from "../shared/view-states.tsx";
-import { adminLoadFallback } from "./admin-load-fallback.tsx";
 import {
   defaultReportPeriod,
   downloadReportFile,
@@ -172,13 +171,9 @@ export function AdminReportsPage() {
         </p>
       ) : null}
 
-      <StudentPanelErrorBoundary
-        subject="los reportes agregados"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="los reportes agregados" tone="admin">
         <AdminReportsContent filters={appliedFilters} notify={showToast} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
 
       {toast !== null ? (
         <p role="status" className="toast">

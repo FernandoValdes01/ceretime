@@ -316,6 +316,89 @@ test("arranque crea al primer administrador y rechaza el segundo", async () => {
   ).rejects.toThrow("Ya existe una cuenta administrativa");
 });
 
+test("el arranque convierte en Administrador el perfil del primer ingreso de esa identidad", async () => {
+  const t = convexTest(schema, modules);
+  // Primer ingreso real: el correo de personal deja al Profesional pendiente.
+  const asFirst = t.withIdentity(identityFor("bootstrap-ingreso", "inicial@uct.cl"));
+  const profile = await asFirst.mutation(api.presentation.session.ensureMyProfile, {});
+  expect(profile).toMatchObject({ role: "professional", institutionalStatus: "pending" });
+
+  const adminId = await t.mutation(internal.operations.accounts.ensureBootstrapAdmin, {
+    email: "  Inicial@uct.cl ",
+    fullName: "Administradora Inicial",
+    tokenIdentifier: `${ISSUER}|bootstrap-ingreso`,
+  });
+  const stored = await t.run(async (ctx) => ({
+    user: await ctx.db.get(adminId),
+    users: (await ctx.db.query("users").take(5)).length,
+    events: await ctx.db
+      .query("accountEnablements")
+      .withIndex("by_user_and_enabledAt", (q) => q.eq("userId", adminId))
+      .collect(),
+  }));
+  // El mismo perfil, sin crear otro, ya habilitado como Administrador y sin actor.
+  expect(stored.users).toBe(1);
+  expect(stored.user).toMatchObject({
+    role: "admin",
+    institutionalStatus: "enabled",
+    accountStatus: "active",
+    fullName: "Administradora Inicial",
+  });
+  expect(stored.user).not.toHaveProperty("enabledBy");
+  expect(stored.events).toEqual([
+    expect.objectContaining({ role: "admin", enabledAt: stored.user?.enabledAt }),
+  ]);
+  expect(stored.events[0]).not.toHaveProperty("enabledBy");
+
+  // Desde la misma sesión ya administra.
+  const accounts = await asFirst.query(api.presentation.accounts.listAccounts, {
+    role: "admin",
+    paginationOpts: { numItems: 10, cursor: null },
+  });
+  expect(accounts.page.map((account) => account._id)).toEqual([adminId]);
+});
+
+test("el arranque no convierte un perfil de esa identidad que no sea el del primer ingreso", async () => {
+  const t = convexTest(schema, modules);
+  const cases = [
+    {
+      subject: "boot-otro-correo",
+      email: "previo@uct.cl",
+      declared: "otro@uct.cl",
+      status: "pending",
+    },
+    {
+      subject: "boot-habilitado",
+      email: "habil@uct.cl",
+      declared: "habil@uct.cl",
+      status: "enabled",
+    },
+    {
+      subject: "boot-revocado",
+      email: "revocado@uct.cl",
+      declared: "revocado@uct.cl",
+      status: "disabled",
+    },
+  ] as const;
+  for (const item of cases) {
+    const { id } = await seedUser(t, {
+      subject: item.subject,
+      email: item.email,
+      fullName: "Profesional Ficticio",
+      role: "professional",
+      institutionalStatus: item.status,
+    });
+    await expect(
+      t.mutation(internal.operations.accounts.ensureBootstrapAdmin, {
+        email: item.declared,
+        fullName: "Administrador Ficticio",
+        tokenIdentifier: `${ISSUER}|${item.subject}`,
+      }),
+    ).rejects.toThrow("Ya existe un perfil para esta identidad");
+    expect(await t.run(async (ctx) => (await ctx.db.get(id))?.role)).toBe("professional");
+  }
+});
+
 test("arranque rechaza correo no institucional e identidad duplicada", async () => {
   const t = convexTest(schema, modules);
   await expect(

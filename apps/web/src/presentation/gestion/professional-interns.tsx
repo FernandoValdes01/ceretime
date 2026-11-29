@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UNAUTHORIZED_ERROR_CODE } from "../../../../../convex/domain/index.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import "./admin-lists.css";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
@@ -19,7 +19,6 @@ import {
   EmptyState,
   LoadingState,
 } from "../shared/view-states.tsx";
-import { adminLoadFallback } from "./admin-load-fallback.tsx";
 import { staffAccountStatusLabel, staffInstitutionalStatusLabel } from "./admin-accounts-data.ts";
 
 /**
@@ -55,13 +54,9 @@ export function ProfessionalInternsPage() {
         Habilitar una cuenta permite operar según su rol. No concede acceso a acompañamientos ni a
         notas internas.
       </p>
-      <StudentPanelErrorBoundary
-        subject="los practicantes"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="los practicantes" tone="admin">
         <InternAccountsSection notify={showToast} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
       {toast !== null ? (
         <p role="status" className="toast">
           {toast}

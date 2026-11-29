@@ -29,6 +29,9 @@ let mockedBackendConfigured = true;
 
 let mockedResult: SlotSearchResult | undefined;
 let resultThrows: Error | null = null;
+let mockedLoadingMore = false;
+let mockedMoreError: string | null = null;
+const loadMoreMock = vi.fn();
 
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
@@ -50,7 +53,13 @@ vi.mock("./schedule-search-data.ts", () => ({
     if (resultThrows !== null) {
       throw resultThrows;
     }
-    return mockedResult;
+    return {
+      result: mockedResult,
+      canLoadMore: mockedResult?.status === "ok" && mockedResult.nextCursor !== undefined,
+      loadingMore: mockedLoadingMore,
+      moreError: mockedMoreError,
+      loadMore: loadMoreMock,
+    };
   },
 }));
 
@@ -130,6 +139,9 @@ beforeEach(() => {
   mockedBackendConfigured = true;
   mockedResult = undefined;
   resultThrows = null;
+  mockedLoadingMore = false;
+  mockedMoreError = null;
+  loadMoreMock.mockReset();
 });
 
 afterEach(() => {
@@ -239,6 +251,66 @@ describe("búsqueda de horarios (TI2-101)", () => {
 
     expect(await screen.findByRole("status")).toBeDefined();
     expect(screen.getByRole("status").textContent?.trim()).toBe("2 cupos disponibles.");
+  });
+
+  test("TI4-70: con más páginas ofrece «Ver más horarios» y la pide solo al pulsarlo", async () => {
+    comoEstudiante();
+    mockedResult = { status: "ok", slots: [cupoFicticio({ id: "cupo-1" })], nextCursor: "c2" };
+    renderAt("/estudiante/horarios");
+
+    const verMas = await screen.findByRole("button", { name: "Ver más horarios" });
+    expect(screen.getByText("Campus Norte · Edificio A · Piso 1 · Sala 101")).toBeDefined();
+    expect(screen.getByRole("status").textContent?.trim()).toBe(
+      "1 cupo disponible. Hay más horarios para cargar.",
+    );
+    expect(loadMoreMock).not.toHaveBeenCalled();
+
+    fireEvent.click(verMas);
+    expect(loadMoreMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("TI4-70: sin más páginas no ofrece «Ver más horarios»", async () => {
+    comoEstudiante();
+    mockedResult = { status: "ok", slots: [cupoFicticio({ id: "cupo-1" })] };
+    renderAt("/estudiante/horarios");
+
+    expect(await screen.findByText("Campus Norte · Edificio A · Piso 1 · Sala 101")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Ver más horarios" })).toBeNull();
+  });
+
+  test("TI4-70: si falla la página siguiente avisa junto al botón y conserva los cupos", async () => {
+    comoEstudiante();
+    mockedResult = { status: "ok", slots: [cupoFicticio({ id: "cupo-1" })], nextCursor: "c2" };
+    mockedMoreError = "No pudimos cargar más horarios. Inténtalo de nuevo.";
+    renderAt("/estudiante/horarios");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No pudimos cargar más horarios. Inténtalo de nuevo.",
+    );
+    expect(screen.getByText("Campus Norte · Edificio A · Piso 1 · Sala 101")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Ver más horarios" })).toBeDefined();
+  });
+
+  test("TI4-70: mientras carga la página siguiente el botón queda ocupado", async () => {
+    comoEstudiante();
+    mockedResult = { status: "ok", slots: [cupoFicticio({ id: "cupo-1" })], nextCursor: "c2" };
+    mockedLoadingMore = true;
+    renderAt("/estudiante/horarios");
+
+    const ocupado = await screen.findByRole("button", { name: "Cargando…" });
+    expect(ocupado.hasAttribute("disabled")).toBe(true);
+    expect(ocupado.getAttribute("aria-busy")).toBe("true");
+  });
+
+  test("TI4-70: sin cupos de la modalidad entre los cargados, ofrece ver más", async () => {
+    comoEstudiante();
+    mockedResult = { status: "ok", slots: [], nextCursor: "c2" };
+    renderAt("/estudiante/horarios");
+
+    expect(
+      await screen.findByText("No hay horarios de esta modalidad entre los cargados."),
+    ).toBeDefined();
+    expect(screen.getByRole("button", { name: "Ver más horarios" })).toBeDefined();
   });
 
   test("vacío muestra mensaje distinto del fallo técnico", async () => {

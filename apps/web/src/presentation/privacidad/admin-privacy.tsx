@@ -18,7 +18,7 @@ import {
   type PrivacyResponseOutcome,
 } from "../../../../../convex/domain/index.ts";
 import type { Id } from "../../../../../convex/_generated/dataModel";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { formatCivilDateWithYear } from "../shared/date-format.ts";
 import { DeniedState, EmptyState, LoadingState } from "../shared/view-states.tsx";
@@ -42,7 +42,6 @@ import {
   useStartPrivacyRequestReview,
   type PrivacyRequestView,
 } from "./privacy-data.ts";
-import { adminLoadFallback } from "../gestion/admin-load-fallback.tsx";
 import { privacyActionErrorMessage } from "./privacy-errors.ts";
 import { PrivacyRequestSummary } from "./privacy-request-summary.tsx";
 
@@ -104,14 +103,10 @@ export function AdminPrivacyPage() {
           ))}
         </select>
       </div>
-      <StudentPanelErrorBoundary
-        subject="las solicitudes de privacidad"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="las solicitudes de privacidad" tone="admin">
         {/* La clave vuelve a la primera página al cambiar el filtro. */}
         <PrivacyQueue key={status ?? "all"} status={status} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -203,13 +198,9 @@ export function AdminPrivacyRequestDetailPage({ requestId }: { requestId: string
           Volver a las solicitudes
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        subject="la solicitud de privacidad"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="la solicitud de privacidad" tone="admin">
         <ReviewBody requestId={requestId} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
