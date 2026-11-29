@@ -53,6 +53,7 @@ export const AUTHORIZATION_ACTIONS = [
   "report:read",
   "report:export",
   "report:configureThreshold",
+  "audit:read",
 ] as const;
 
 export type AuthorizationAction = (typeof AUTHORIZATION_ACTIONS)[number];
@@ -546,6 +547,25 @@ export function canConfigureReportThreshold(context: ReportAuthorizationContext)
 }
 
 /**
+ * Consulta de la bitácora de auditoría (TI2-176).
+ *
+ * Solo el Administrador con cuenta habilitada y vigente consulta la bitácora
+ * de auditoría paginada. La consulta devuelve solo metadatos (actor, rol,
+ * fecha, acción, recurso y resultado) sin contenido sensible, notas internas
+ * ni necesidades de acceso, y nunca habilita edición ni borrado.
+ */
+export type AuditAuthorizationContext = {
+  readonly role: Role;
+  readonly institutionalStatus: InstitutionalStatus;
+  readonly accountStatus: AccountStatus;
+};
+
+/** Verdadero solo cuando el actor puede consultar la bitácora de auditoría (TI2-176). */
+export function canReadAuditLog(context: AuditAuthorizationContext): boolean {
+  return context.role === "admin" && isProfileActive(context);
+}
+
+/**
  * Matriz explícita para documentación y revisión con CERETI. Cada celda indica
  * el resultado esperado en Backend; la UI no sustituye esta decisión (RN-08).
  */
@@ -747,5 +767,13 @@ export const PERMISSION_MATRIX: ReadonlyArray<{
     professional: "denegado",
     intern: "denegado",
     admin: "permitido con cuenta vigente, solo hacia arriba desde 5 con auditoría",
+  },
+  {
+    action: "audit:read",
+    student: "denegado con rechazo registrado",
+    professional: "denegado con rechazo registrado",
+    intern: "denegado con rechazo registrado",
+    admin:
+      "permitido con cuenta vigente, solo lectura paginada de metadatos sin contenido sensible",
   },
 ];
