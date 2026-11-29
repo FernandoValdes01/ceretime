@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { recordOperationAudit } from "../application/audit/recorder";
 import {
   createSpaceCatalogEntry,
   getSpaceCatalogEntry,
@@ -13,6 +14,7 @@ import { mutation, query } from "../_generated/server";
 import { SPACE_CATALOG_CONTRACT_VERSION } from "../domain/spaces/space";
 import { accompanimentNeedsAtDateReader } from "../infrastructure/accompaniments/repository";
 import { futureAppointmentsReader } from "../infrastructure/appointments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { availabilityReader } from "../infrastructure/availability/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import {
@@ -107,7 +109,7 @@ export const createSpace = mutation({
   returns: managedSpaceValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const created = unwrap(
       await createSpaceCatalogEntry(
         privacyAwareAuthorizationReader(ctx),
         { ...spaceReader(ctx), ...spaceWriter(ctx) },
@@ -117,6 +119,17 @@ export const createSpace = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "space:created",
+        resourceType: "space",
+        resourceId: created.space.id,
+        result: "succeeded",
+      },
+    );
+    return created;
   },
 });
 
@@ -126,7 +139,7 @@ export const updateSpace = mutation({
   returns: managedSpaceValidator,
   handler: async (ctx, { spaceId, version: _version, ...fields }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const updated = unwrap(
       await updateSpaceCatalogEntry(
         privacyAwareAuthorizationReader(ctx),
         { ...spaceReader(ctx), ...spaceWriter(ctx) },
@@ -146,6 +159,17 @@ export const updateSpace = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "space:updated",
+        resourceType: "space",
+        resourceId: updated.space.id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -159,7 +183,7 @@ export const setSpaceActive = mutation({
   returns: managedSpaceValidator,
   handler: async (ctx, { spaceId, isActive }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const updated = unwrap(
       await setSpaceCatalogActive(
         privacyAwareAuthorizationReader(ctx),
         { ...spaceReader(ctx), ...spaceWriter(ctx) },
@@ -179,6 +203,17 @@ export const setSpaceActive = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "space:status_changed",
+        resourceType: "space",
+        resourceId: updated.space.id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 

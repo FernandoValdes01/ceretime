@@ -3024,7 +3024,7 @@ test("TI2-128 API: un evento escrito en una transacción que aborta se descarta 
   expect(await getAppointment(t, appointmentId)).toMatchObject({ status: "scheduled" });
 });
 
-test("TI2-128 API: la bitácora no tiene entrada pública ni operaciones de edición", async () => {
+test("TI2-128 / TI2-176 API: la bitácora es append-only y no tiene operaciones de edición ni borrado", async () => {
   const presentationSources = import.meta.glob("../presentation/*.ts", {
     query: "?raw",
     import: "default",
@@ -3035,14 +3035,23 @@ test("TI2-128 API: la bitácora no tiene entrada pública ni operaciones de edic
     expect(source).not.toContain("appointmentAuditEvents");
     expect(source).not.toMatch(/paginateAppointmentAudit|recordAppointmentAuditEvent/);
   }
+  const auditPresentation = presentationSources["../presentation/audit.ts"];
+  expect(auditPresentation).toBeDefined();
+  expect(auditPresentation).not.toMatch(/\bmutation\s*\(/);
+  expect(auditPresentation).not.toMatch(/\.(patch|replace|delete)\s*\(/);
 
   const repository = await import("../infrastructure/audit/repository");
   expect(Object.keys(repository).sort()).toEqual(
     [
       "appointmentAuditRecorder",
+      "auditActorReader",
+      "auditEventRecorder",
+      "auditLogReader",
       "paginateAppointmentAuditEvents",
       "paginateAppointmentAuditEventsByActor",
+      "paginateAuditLog",
       "recordAppointmentAuditEvent",
+      "recordAuditEvent",
     ].sort(),
   );
 });
@@ -3139,8 +3148,16 @@ test("TI2-119 API: el rechazo deja la inasistencia sin justificar y sin sanción
     justificationReview: "rejected",
     supportingDocumentReceived: false,
   });
-  // Sin sanción automática: la revisión solo cambia el estado de la atención.
-  expect(await readAuditRows(t)).toHaveLength(0);
+  // Sin sanción automática: la revisión registra auditoría de entrega y revisión
+  // (TI2-176) sin copiar explicaciones ni generar cancelaciones automáticas.
+  const auditRows = await readAuditRows(t);
+  expect(auditRows.map((row) => row.action)).toEqual([
+    "appointment:justification_submitted",
+    "appointment:justification_reviewed",
+  ]);
+  for (const row of auditRows) {
+    expect(JSON.stringify(row)).not.toContain("Explicación");
+  }
 });
 
 test("TI2-155 API: el Estudiante lee la explicación del rechazo en su vista compartida", async () => {

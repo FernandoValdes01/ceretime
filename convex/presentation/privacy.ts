@@ -1,5 +1,6 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
+import { recordOperationAudit } from "../application/audit/recorder";
 import {
   extendPrivacyRequestDeadline as extendPrivacyRequestDeadlineUseCase,
   recordPrivacyResponseDelivery as recordPrivacyResponseDeliveryUseCase,
@@ -39,6 +40,7 @@ import {
   privacyResponseRuleUnion,
   roleUnion,
 } from "../infrastructure/validators";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import { unwrapApiResult } from "./session";
 
@@ -151,7 +153,7 @@ export const submitPrivacyRequest = mutation({
   returns: ownPrivacyRequestValidator,
   handler: async (ctx, args): Promise<PublicOwnPrivacyRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const created = unwrapApiResult(
       await submitPrivacyRequestUseCase(
         {
           profiles: privacyProfileReader(ctx),
@@ -161,6 +163,18 @@ export const submitPrivacyRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, kind: args.kind },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "privacy_request:submitted",
+        resourceType: "privacy_request",
+        resourceId: created.id,
+        result: "succeeded",
+        occurredAt: created.receivedAt,
+      },
+    );
+    return created;
   },
 });
 
@@ -226,7 +240,7 @@ export const startPrivacyRequestReview = mutation({
   returns: reviewPrivacyRequestValidator,
   handler: async (ctx, args): Promise<PublicReviewPrivacyRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await startPrivacyRequestReviewUseCase(
         {
           profiles: privacyProfileReader(ctx),
@@ -236,6 +250,17 @@ export const startPrivacyRequestReview = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, requestId: args.requestId },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "privacy_request:review_started",
+        resourceType: "privacy_request",
+        resourceId: updated.id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -254,7 +279,7 @@ export const resolvePrivacyRequest = mutation({
   returns: reviewPrivacyRequestValidator,
   handler: async (ctx, args): Promise<PublicReviewPrivacyRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const resolved = unwrapApiResult(
       await resolvePrivacyRequestUseCase(
         {
           profiles: privacyProfileReader(ctx),
@@ -274,6 +299,17 @@ export const resolvePrivacyRequest = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "privacy_request:resolved",
+        resourceType: "privacy_request",
+        resourceId: resolved.id,
+        result: "succeeded",
+      },
+    );
+    return resolved;
   },
 });
 
@@ -288,7 +324,7 @@ export const extendPrivacyRequestDeadline = mutation({
   returns: reviewPrivacyRequestValidator,
   handler: async (ctx, args): Promise<PublicReviewPrivacyRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const extended = unwrapApiResult(
       await extendPrivacyRequestDeadlineUseCase(
         {
           profiles: privacyProfileReader(ctx),
@@ -303,6 +339,17 @@ export const extendPrivacyRequestDeadline = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "privacy_request:extended",
+        resourceType: "privacy_request",
+        resourceId: extended.id,
+        result: "succeeded",
+      },
+    );
+    return extended;
   },
 });
 
@@ -320,7 +367,7 @@ export const recordPrivacyResponseDelivery = mutation({
   returns: reviewPrivacyRequestValidator,
   handler: async (ctx, args): Promise<PublicReviewPrivacyRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const delivered = unwrapApiResult(
       await recordPrivacyResponseDeliveryUseCase(
         {
           profiles: privacyProfileReader(ctx),
@@ -335,6 +382,17 @@ export const recordPrivacyResponseDelivery = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "privacy_request:delivery_recorded",
+        resourceType: "privacy_request",
+        resourceId: delivered.id,
+        result: "succeeded",
+      },
+    );
+    return delivered;
   },
 });
 
@@ -350,8 +408,7 @@ const personalDataExportValidator = v.object({
   content: v.string(),
 });
 
-async function runPersonalDataExport(ctx: MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
+async function runPersonalDataExport(ctx: MutationCtx, tokenIdentifier: string | null) {
   const deps = {
     profiles: privacyProfileReader(ctx),
     requests: privacyRequestReader(ctx),
@@ -377,7 +434,7 @@ async function runPersonalDataExport(ctx: MutationCtx) {
     },
   };
   return await exportPersonalDataUseCase(deps, {
-    tokenIdentifier: identity?.tokenIdentifier ?? null,
+    tokenIdentifier,
   });
 }
 
@@ -385,8 +442,21 @@ export const exportPersonalData = mutation({
   args: { version: v.optional(version) },
   returns: personalDataExportValidator,
   handler: async (ctx) => {
-    const result = await runPersonalDataExport(ctx);
-    return unwrapApiResult(result);
+    const identity = await ctx.auth.getUserIdentity();
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const exported = unwrapApiResult(await runPersonalDataExport(ctx, tokenIdentifier));
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier,
+        action: "personal_data:exported",
+        resourceType: "personal_data_export",
+        resourceId: exported.exportId,
+        result: "succeeded",
+        occurredAt: exported.exportedAt,
+      },
+    );
+    return exported;
   },
 });
 
@@ -395,16 +465,29 @@ export const downloadPersonalData = mutation({
   returns: personalDataExportValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
     const deps = {
       profiles: privacyProfileReader(ctx),
       blocks: privacyBlockReader(ctx),
       now: Date.now,
       getExport: (id: Id<"personalDataExports">) => getPersonalDataExport(ctx, id),
     };
-    const result = await downloadPersonalDataExportUseCase(deps, {
-      tokenIdentifier: identity?.tokenIdentifier ?? null,
-      exportId: args.exportId,
-    });
-    return unwrapApiResult(result);
+    const downloaded = unwrapApiResult(
+      await downloadPersonalDataExportUseCase(deps, {
+        tokenIdentifier,
+        exportId: args.exportId,
+      }),
+    );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier,
+        action: "personal_data:downloaded",
+        resourceType: "personal_data_export",
+        resourceId: downloaded.exportId,
+        result: "allowed",
+      },
+    );
+    return downloaded;
   },
 });

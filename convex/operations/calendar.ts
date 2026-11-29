@@ -16,6 +16,7 @@
 import { v } from "convex/values";
 import { env, internalAction, internalMutation, internalQuery } from "../_generated/server";
 import { internal } from "../_generated/api";
+import { recordOperationAudit } from "../application/audit/recorder";
 import { loadCalendarAppointment } from "../application/calendar/calendar";
 import {
   syncAppointmentToGoogleCalendar,
@@ -27,6 +28,7 @@ import {
   markCalendarDisconnected as markCalendarDisconnectedUseCase,
 } from "../application/calendar/calendar_link";
 import { authorizationReader } from "../infrastructure/accompaniments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   calendarLinkStore,
   readCalendarConnectionMetadata,
@@ -185,7 +187,7 @@ export const markCalendarDisconnected = internalMutation({
     }),
   ),
   handler: async (ctx, args) => {
-    return await markCalendarDisconnectedUseCase(
+    const result = await markCalendarDisconnectedUseCase(
       {
         auth: authorizationReader(ctx),
         store: calendarLinkStore(ctx),
@@ -193,6 +195,19 @@ export const markCalendarDisconnected = internalMutation({
       },
       { tokenIdentifier: args.tokenIdentifier, revoked: args.revoked },
     );
+    if (result.status === "ok" && result.data.status === "unlinked") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "calendar:disconnected",
+          resourceType: "calendar",
+          result: "deleted",
+          ...(result.data.revokedAt === undefined ? {} : { occurredAt: result.data.revokedAt }),
+        },
+      );
+    }
+    return result;
   },
 });
 

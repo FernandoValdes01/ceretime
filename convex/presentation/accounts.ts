@@ -10,8 +10,10 @@ import {
   listInternAccountsUseCase,
   revokeStaffAccount,
 } from "../application/accounts/enablement";
+import { recordOperationAudit } from "../application/audit/recorder";
 import { mutation, query } from "../_generated/server";
 import { accountReader, accountStore } from "../infrastructure/accounts/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { requestStore } from "../infrastructure/requests/repository";
 import {
   accountStatusUnion,
@@ -105,7 +107,18 @@ export const enableAccount = mutation({
   returns: accountIdValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await enableStaffAccount(accountStore(ctx), identity, args));
+    const enabled = unwrapApiResult(await enableStaffAccount(accountStore(ctx), identity, args));
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "account:enabled",
+        resourceType: "account",
+        resourceId: enabled.userId,
+        result: "succeeded",
+      },
+    );
+    return enabled;
   },
 });
 
@@ -134,9 +147,20 @@ export const revokeAccount = mutation({
   returns: accountIdValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const revoked = unwrapApiResult(
       await revokeStaffAccount(accountStore(ctx), identity, args, { requests: requestStore(ctx) }),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "account:revoked",
+        resourceType: "account",
+        resourceId: revoked.userId,
+        result: "succeeded",
+      },
+    );
+    return revoked;
   },
 });
 
@@ -153,7 +177,20 @@ export const enableIntern = mutation({
   returns: accountIdValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await enableInternByProfessional(accountStore(ctx), identity, args));
+    const enabled = unwrapApiResult(
+      await enableInternByProfessional(accountStore(ctx), identity, args),
+    );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "account:enabled",
+        resourceType: "account",
+        resourceId: enabled.userId,
+        result: "succeeded",
+      },
+    );
+    return enabled;
   },
 });
 
@@ -171,7 +208,20 @@ export const enableTestProfessional = mutation({
   returns: accountIdValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await enableTestProfessionalAccount(accountStore(ctx), identity, args));
+    const enabled = unwrapApiResult(
+      await enableTestProfessionalAccount(accountStore(ctx), identity, args),
+    );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "account:enabled",
+        resourceType: "account",
+        resourceId: enabled.userId,
+        result: "succeeded",
+      },
+    );
+    return enabled;
   },
 });
 

@@ -21,6 +21,7 @@ import {
   previewAccompanimentClosure,
   reactivateAccompaniment as reactivateAccompanimentUseCase,
 } from "../application/accompaniments/status";
+import { recordOperationAudit } from "../application/audit/recorder";
 import { mutation, query, type MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import {
@@ -39,7 +40,11 @@ import {
 } from "../infrastructure/appointments/repository";
 import { availabilityReader } from "../infrastructure/availability/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
-import { appointmentAuditRecorder } from "../infrastructure/audit/repository";
+import {
+  appointmentAuditRecorder,
+  auditActorReader,
+  auditEventRecorder,
+} from "../infrastructure/audit/repository";
 import { calendarSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import { accompanimentStatusUnion, assignmentRoleUnion } from "../infrastructure/validators";
@@ -280,7 +285,7 @@ export const assignAccompanimentAccess = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const { accompanimentId, userId, assignedRole, validFrom, validUntil } = args;
     const schedule = schedulingFor(ctx);
-    return unwrapApiResult(
+    const assignmentId = unwrapApiResult(
       await assignAccompaniment(
         accompanimentAssignmentStore(ctx),
         identity,
@@ -289,6 +294,17 @@ export const assignAccompanimentAccess = mutation({
         { schedule },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "assignment:granted",
+        resourceType: "assignment",
+        resourceId: assignmentId,
+        result: "succeeded",
+      },
+    );
+    return assignmentId;
   },
 });
 
@@ -314,7 +330,7 @@ export const updateAccompanimentAccess = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const { accompanimentId, userId, assignedRole, validFrom, validUntil } = args;
     const schedule = schedulingFor(ctx);
-    return unwrapApiResult(
+    const assignmentId = unwrapApiResult(
       await updateAccompanimentAssignment(
         accompanimentAssignmentStore(ctx),
         identity,
@@ -323,6 +339,17 @@ export const updateAccompanimentAccess = mutation({
         { schedule },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "assignment:updated",
+        resourceType: "assignment",
+        resourceId: assignmentId,
+        result: "succeeded",
+      },
+    );
+    return assignmentId;
   },
 });
 
@@ -343,9 +370,23 @@ export const revokeAccompanimentAccess = mutation({
   returns: v.union(v.number(), v.null()),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const revokedAt = unwrapApiResult(
       await revokeAccompaniment(accompanimentAssignmentStore(ctx), identity, args),
     );
+    if (revokedAt !== null) {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: identity?.tokenIdentifier ?? null,
+          action: "assignment:revoked",
+          resourceType: "assignment",
+          resourceId: args.accompanimentId,
+          result: "succeeded",
+          occurredAt: revokedAt,
+        },
+      );
+    }
+    return revokedAt;
   },
 });
 
@@ -381,6 +422,16 @@ export const pauseAccompaniment = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "accompaniment:status_changed",
+        resourceType: "accompaniment",
+        resourceId: accompanimentId,
+        result: "succeeded",
+      },
+    );
     return { accompanimentId, status: result.status };
   },
 });
@@ -403,6 +454,16 @@ export const reactivateAccompaniment = mutation({
         },
         { tokenIdentifier: identity?.tokenIdentifier ?? null, accompanimentId },
       ),
+    );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "accompaniment:status_changed",
+        resourceType: "accompaniment",
+        resourceId: accompanimentId,
+        result: "succeeded",
+      },
     );
     return { accompanimentId, status: result.status };
   },
@@ -472,6 +533,16 @@ export const closeAccompaniment = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "accompaniment:status_changed",
+        resourceType: "accompaniment",
+        resourceId: accompanimentId,
+        result: "succeeded",
+      },
+    );
     return {
       accompanimentId,
       status: result.status,
@@ -496,7 +567,7 @@ export const updateAccompanimentNeeds = mutation({
   returns: v.null(),
   handler: async (ctx, { accompanimentId, accessNeeds }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await updateAccompanimentNeedsUseCase(
         privacyAwareAuthorizationReader(ctx),
         accompanimentNeedsWriter(ctx),
@@ -514,5 +585,16 @@ export const updateAccompanimentNeeds = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "accompaniment:needs_updated",
+        resourceType: "accompaniment",
+        resourceId: accompanimentId,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });

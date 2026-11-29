@@ -1,5 +1,6 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
+import { recordOperationAudit } from "../application/audit/recorder";
 import {
   acceptRequest as acceptRequestUseCase,
   cancelRequest as cancelRequestUseCase,
@@ -34,6 +35,7 @@ import {
   accompanimentOpener,
   resultingAccompanimentReader,
 } from "../infrastructure/accompaniments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   activeProfessionalReader,
   activeRequestViewerReader,
@@ -162,7 +164,7 @@ export const createRequest = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const created = unwrapApiResult(
       await registerRequest(
         {
           students: activeStudentReader(ctx),
@@ -173,6 +175,17 @@ export const createRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, submission: args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:created",
+        resourceType: "request",
+        resourceId: created._id,
+        result: "succeeded",
+      },
+    );
+    return created;
   },
 });
 
@@ -267,7 +280,7 @@ export const takeRequest = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await takeRequestUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -278,6 +291,17 @@ export const takeRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:taken",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -292,7 +316,7 @@ export const releaseRequest = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await releaseRequestUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -302,6 +326,17 @@ export const releaseRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:released",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -315,7 +350,7 @@ export const requestAdditionalInformation = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await requestAdditionalInformationUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -326,6 +361,17 @@ export const requestAdditionalInformation = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:info_requested",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -339,7 +385,7 @@ export const acceptRequest = mutation({
   returns: acceptedAccompanimentValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const accepted = unwrapApiResult(
       await acceptRequestUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -351,6 +397,17 @@ export const acceptRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:accepted",
+        resourceType: "request",
+        resourceId: args.requestId,
+        result: "succeeded",
+      },
+    );
+    return accepted;
   },
 });
 
@@ -364,7 +421,7 @@ export const cancelRequest = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await cancelRequestUseCase(
         {
           students: activeStudentReader(ctx),
@@ -375,6 +432,17 @@ export const cancelRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:cancelled",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -388,7 +456,7 @@ export const closeRequestWithoutAccompaniment = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await closeRequestWithoutAccompanimentUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -399,6 +467,17 @@ export const closeRequestWithoutAccompaniment = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:closed",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -413,7 +492,7 @@ export const respondToInformationRequest = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await respondToInformationRequestUseCase(
         {
           students: activeStudentReader(ctx),
@@ -424,6 +503,17 @@ export const respondToInformationRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:info_responded",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -446,7 +536,7 @@ export const registerOfficialRequest = mutation({
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
     const { studentEmail, receivedAt, originUnit, ...submission } = args;
-    return unwrapApiResult(
+    const created = unwrapApiResult(
       await registerOfficialRequestUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -464,6 +554,17 @@ export const registerOfficialRequest = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:created",
+        resourceType: "request",
+        resourceId: created._id,
+        result: "succeeded",
+      },
+    );
+    return created;
   },
 });
 
@@ -477,7 +578,7 @@ export const recordReferralContact = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await recordReferralContactUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -487,6 +588,17 @@ export const recordReferralContact = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:referral_updated",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -500,7 +612,7 @@ export const recordReferralAcceptance = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await recordReferralAcceptanceUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -510,6 +622,17 @@ export const recordReferralAcceptance = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:referral_updated",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -524,7 +647,7 @@ export const referRequest = mutation({
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await referRequestUseCase(
         {
           professionals: activeProfessionalReader(ctx),
@@ -535,5 +658,16 @@ export const referRequest = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "request:referred",
+        resourceType: "request",
+        resourceId: updated._id,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { recordOperationAudit } from "../application/audit/recorder";
 import {
   listBookableProfessionals as listBookableProfessionalsUseCase,
   listOwnAvailability as listOwnAvailabilityUseCase,
@@ -25,6 +26,7 @@ import {
   professionalLoadReader,
   slotOccupancyReader,
 } from "../infrastructure/appointments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { availabilityReader, availabilityWriter } from "../infrastructure/availability/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
@@ -73,7 +75,7 @@ export const publishBlock = mutation({
   returns: v.object({ blockId: v.string() }),
   handler: async (ctx, { version: _version, ...block }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const published = unwrap(
       await publishAvailabilityBlock(
         privacyAwareAuthorizationReader(ctx),
         availabilityWriter(ctx),
@@ -83,6 +85,17 @@ export const publishBlock = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "availability:block_created",
+        resourceType: "availability",
+        resourceId: published.blockId,
+        result: "succeeded",
+      },
+    );
+    return published;
   },
 });
 
@@ -92,7 +105,7 @@ export const updateBlock = mutation({
   returns: v.null(),
   handler: async (ctx, { blockId, version: _version, ...block }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const updated = unwrap(
       await updateAvailabilityBlock(
         privacyAwareAuthorizationReader(ctx),
         { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
@@ -105,6 +118,17 @@ export const updateBlock = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "availability:block_updated",
+        resourceType: "availability",
+        resourceId: blockId,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -114,7 +138,7 @@ export const setBlockActive = mutation({
   returns: v.null(),
   handler: async (ctx, { blockId, isActive }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const updated = unwrap(
       await setAvailabilityBlockActive(
         privacyAwareAuthorizationReader(ctx),
         { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
@@ -127,6 +151,17 @@ export const setBlockActive = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "availability:block_status_changed",
+        resourceType: "availability",
+        resourceId: blockId,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -145,7 +180,7 @@ export const publishException = mutation({
   returns: v.object({ exceptionId: v.string() }),
   handler: async (ctx, { version: _version, ...exception }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const published = unwrap(
       await publishAvailabilityException(
         privacyAwareAuthorizationReader(ctx),
         { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
@@ -161,6 +196,17 @@ export const publishException = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "availability:exception_created",
+        resourceType: "availability",
+        resourceId: published.exceptionId,
+        result: "succeeded",
+      },
+    );
+    return published;
   },
 });
 
@@ -170,7 +216,7 @@ export const removeException = mutation({
   returns: v.null(),
   handler: async (ctx, { exceptionId }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
+    const removed = unwrap(
       await removeAvailabilityException(
         privacyAwareAuthorizationReader(ctx),
         { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
@@ -183,6 +229,17 @@ export const removeException = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "availability:exception_deleted",
+        resourceType: "availability",
+        resourceId: exceptionId,
+        result: "deleted",
+      },
+    );
+    return removed;
   },
 });
 

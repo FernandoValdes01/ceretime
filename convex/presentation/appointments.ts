@@ -8,6 +8,7 @@ import {
   type AppointmentCalendarResult,
   type CalendarAppointmentContext,
 } from "../application/calendar/calendar";
+import { recordOperationAudit } from "../application/audit/recorder";
 import { bookAppointment as bookAppointmentUseCase } from "../application/appointments/booking";
 import {
   getOnlineAccess as getOnlineAccessUseCase,
@@ -32,7 +33,11 @@ import {
   accompanimentNeedsAtDateReader,
   accompanimentNeedsReader,
 } from "../infrastructure/accompaniments/repository";
-import { appointmentAuditRecorder } from "../infrastructure/audit/repository";
+import {
+  appointmentAuditRecorder,
+  auditActorReader,
+  auditEventRecorder,
+} from "../infrastructure/audit/repository";
 import {
   appointmentAgendaReader,
   appointmentCalendarReader,
@@ -274,7 +279,7 @@ export const submitAppointmentJustification = mutation({
     { version: _version, appointmentId, explanation, supportingDocumentReceived },
   ) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await submitAppointmentJustificationUseCase(
         {
           auth: privacyAwareAuthorizationReader(ctx),
@@ -290,6 +295,18 @@ export const submitAppointmentJustification = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "appointment:justification_submitted",
+        resourceType: "appointment",
+        resourceId: updated.appointmentId,
+        appointmentId: updated.appointmentId,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 
@@ -308,7 +325,7 @@ export const reviewAppointmentJustification = mutation({
   returns: appointmentResultValidator,
   handler: async (ctx, { version: _version, appointmentId, review, explanation }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const reviewed = unwrapApiResult(
       await reviewAppointmentJustificationUseCase(
         {
           auth: privacyAwareAuthorizationReader(ctx),
@@ -324,6 +341,18 @@ export const reviewAppointmentJustification = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "appointment:justification_reviewed",
+        resourceType: "appointment",
+        resourceId: reviewed.appointmentId,
+        appointmentId: reviewed.appointmentId,
+        result: "succeeded",
+      },
+    );
+    return reviewed;
   },
 });
 
@@ -600,23 +629,51 @@ export const addAppointmentToGoogleCalendar = action({
       internal.operations.calendar.loadAppointmentCalendarContext,
       { tokenIdentifier, appointmentId: args.appointmentId },
     );
-    return unwrapApiResult(
-      await addAppointmentToGoogleCalendarUseCase(
-        {
-          loadAppointment: async () => appointment,
-          recordEvent: async (input) => {
-            await ctx.runMutation(internal.operations.calendar.recordCalendarEventReference, input);
-          },
-          google: googleCalendarGateway(ctx),
-          now: () => Date.now(),
+    const outcome = await addAppointmentToGoogleCalendarUseCase(
+      {
+        loadAppointment: async () => appointment,
+        recordEvent: async (input) => {
+          await ctx.runMutation(internal.operations.calendar.recordCalendarEventReference, input);
         },
-        {
-          tokenIdentifier,
-          appointmentId: args.appointmentId,
-          timeZone: AGENDA_TIME_ZONE,
-        },
-      ),
+        google: googleCalendarGateway(ctx),
+        now: () => Date.now(),
+      },
+      {
+        tokenIdentifier,
+        appointmentId: args.appointmentId,
+        timeZone: AGENDA_TIME_ZONE,
+      },
     );
+    if (outcome.status === "error" && outcome.error.code === "unauthorized") {
+      const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+        tokenIdentifier,
+      });
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:exported",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "calendar",
+        result: "denied",
+        occurredAt: Date.now(),
+      });
+    } else if (
+      outcome.status === "ok" &&
+      (outcome.data.status === "created" || outcome.data.status === "updated")
+    ) {
+      const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+        tokenIdentifier,
+      });
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:exported",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "calendar",
+        ...(appointment === null ? {} : { resourceId: appointment.appointmentId }),
+        result: "succeeded",
+        occurredAt: Date.now(),
+      });
+    }
+    return unwrapApiResult(outcome);
   },
 });
 
@@ -638,7 +695,7 @@ export const setOnlineAccessLink = mutation({
   returns: appointmentResultValidator,
   handler: async (ctx, { version: _version, appointmentId, link }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const updated = unwrapApiResult(
       await setOnlineAccessLinkUseCase(
         {
           auth: privacyAwareAuthorizationReader(ctx),
@@ -648,6 +705,18 @@ export const setOnlineAccessLink = mutation({
         { tokenIdentifier: identity?.tokenIdentifier ?? null, appointmentId, link },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "appointment:online_access_updated",
+        resourceType: "appointment",
+        resourceId: updated.appointmentId,
+        appointmentId: updated.appointmentId,
+        result: "succeeded",
+      },
+    );
+    return updated;
   },
 });
 

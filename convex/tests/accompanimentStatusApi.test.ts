@@ -439,14 +439,27 @@ test("TI2-152 API: cerrar cancela las atenciones futuras de todos los profesiona
   expect(rows.completed?.status).toBe("completed");
   expect(rows.alreadyCancelled?.status).toBe("cancelled_by_student");
   expect(rows.alreadyCancelled).not.toHaveProperty("cancelReason");
-  expect(rows.audit.map((event) => event.appointmentId).sort()).toEqual([own, others].sort());
-  for (const event of rows.audit) {
+  const cancelledAudit = rows.audit.filter((event) => event.appointmentId !== undefined);
+  expect(cancelledAudit.map((event) => event.appointmentId).sort()).toEqual([own, others].sort());
+  for (const event of cancelledAudit) {
     expect(event).toMatchObject({
       action: "cancelled",
       actorId: seed.pro,
       result: "cancelled_by_cereti",
     });
   }
+  const accompanimentAudit = rows.audit.filter(
+    (event) => event.action === "accompaniment:status_changed",
+  );
+  expect(accompanimentAudit).toHaveLength(1);
+  expect(accompanimentAudit[0]).toMatchObject({
+    action: "accompaniment:status_changed",
+    actorId: seed.pro,
+    actorRole: "professional",
+    resourceType: "accompaniment",
+    resourceId: seed.accompanimentId,
+    result: "succeeded",
+  });
 
   const state = await readState(t, seed.accompanimentId);
   expect(state).toMatchObject({

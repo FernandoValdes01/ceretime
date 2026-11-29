@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { recordOperationAudit } from "../application/audit/recorder";
 import { saveFollowUpRecord as saveFollowUpRecordUseCase } from "../application/follow_up/commands";
 import {
   getFollowUpRecord as getFollowUpRecordUseCase,
@@ -7,6 +8,7 @@ import {
 import { mutation, query } from "../_generated/server";
 import type { FollowUpProjection } from "../domain/follow_up/follow_up";
 import { appointmentAgendaReader } from "../infrastructure/appointments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { followUpRecorder, followUpRecordReader } from "../infrastructure/follow_up/repository";
 import {
   appointmentStatusUnion,
@@ -108,7 +110,7 @@ export const saveFollowUpRecord = mutation({
   returns: v.object({ appointmentId: v.string() }),
   handler: async (ctx, { version: _version, ...content }) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const saved = unwrapApiResult(
       await saveFollowUpRecordUseCase(
         {
           auth: privacyAwareAuthorizationReader(ctx),
@@ -118,6 +120,17 @@ export const saveFollowUpRecord = mutation({
         { ...content, tokenIdentifier: identity?.tokenIdentifier ?? null },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "follow_up:saved",
+        resourceType: "follow_up",
+        resourceId: saved.appointmentId,
+        result: "succeeded",
+      },
+    );
+    return saved;
   },
 });
 

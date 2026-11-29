@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { mutation, query } from "../_generated/server";
+import { recordOperationAudit } from "../application/audit/recorder";
 import type {
   ReportActorReader,
   ReportExportRecorder,
@@ -15,6 +17,7 @@ import {
 } from "../application/reports/use_cases";
 import { AGENDA_TIME_ZONE } from "../domain/availability/availability";
 import { findProfileByTokenIdentifier } from "../infrastructure/accounts/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   readBoundedAppointmentSamples,
   readBoundedRequestSamples,
@@ -208,7 +211,19 @@ export const exportAggregateReport = mutation({
         format: args.format,
       },
     );
-    return unwrapApiResult(result);
+    const exported = unwrapApiResult(result);
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "report:exported",
+        resourceType: "report",
+        resourceId: exported.exportId,
+        result: "succeeded",
+        occurredAt: exported.exportedAt,
+      },
+    );
+    return exported;
   },
 });
 
@@ -238,6 +253,19 @@ export const updateMinimumGroupSize = mutation({
         minimumGroupSize: args.minimumGroupSize,
       },
     );
-    return unwrapApiResult(result);
+    const updated = unwrapApiResult(result);
+    if (updated.auditEventId !== null) {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: identity?.tokenIdentifier ?? null,
+          action: "report:threshold_updated",
+          resourceType: "report",
+          resourceId: updated.auditEventId,
+          result: "succeeded",
+        },
+      );
+    }
+    return updated;
   },
 });

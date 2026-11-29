@@ -1,5 +1,6 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
+import { recordOperationAudit } from "../application/audit/recorder";
 import {
   listOwnNotifications as listOwnNotificationsUseCase,
   markNotificationRead as markNotificationReadUseCase,
@@ -12,6 +13,7 @@ import {
 } from "../application/notifications/push";
 import { env, mutation, query } from "../_generated/server";
 import { appointmentAgendaReader } from "../infrastructure/appointments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   notificationInboxReader,
   notificationReadMarker,
@@ -195,7 +197,7 @@ export const activatePushSubscription = mutation({
   returns: v.object({ created: v.boolean() }),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const activated = unwrapApiResult(
       await activateOwnPushSubscriptionUseCase(
         {
           auth: privacyAwareAuthorizationReader(ctx),
@@ -213,6 +215,16 @@ export const activatePushSubscription = mutation({
         },
       ),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "push_subscription:activated",
+        resourceType: "push_subscription",
+        result: "succeeded",
+      },
+    );
+    return activated;
   },
 });
 
@@ -222,7 +234,7 @@ export const deactivatePushSubscription = mutation({
   returns: v.object({ deleted: v.boolean() }),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const deactivated = unwrapApiResult(
       await deactivateOwnPushSubscriptionUseCase(
         {
           auth: privacyAwareAuthorizationReader(ctx),
@@ -235,5 +247,17 @@ export const deactivatePushSubscription = mutation({
         },
       ),
     );
+    if (deactivated.deleted) {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: identity?.tokenIdentifier ?? null,
+          action: "push_subscription:deleted",
+          resourceType: "push_subscription",
+          result: "deleted",
+        },
+      );
+    }
+    return deactivated;
   },
 });
