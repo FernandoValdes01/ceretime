@@ -76,6 +76,7 @@ import type * as domain_appointments_audit from "../domain/appointments/audit.js
 import type * as domain_appointments_justification_deadline from "../domain/appointments/justification_deadline.js";
 import type * as domain_appointments_online_access from "../domain/appointments/online_access.js";
 import type * as domain_appointments_participants from "../domain/appointments/participants.js";
+import type * as domain_auth_demo_access from "../domain/auth/demo_access.js";
 import type * as domain_auth_institutional_domain from "../domain/auth/institutional_domain.js";
 import type * as domain_authorization_permissions from "../domain/authorization/permissions.js";
 import type * as domain_availability_accompaniment_slots from "../domain/availability/accompaniment_slots.js";
@@ -110,6 +111,7 @@ import type * as infrastructure_accompaniments_repository from "../infrastructur
 import type * as infrastructure_accounts_repository from "../infrastructure/accounts/repository.js";
 import type * as infrastructure_appointments_repository from "../infrastructure/appointments/repository.js";
 import type * as infrastructure_audit_repository from "../infrastructure/audit/repository.js";
+import type * as infrastructure_auth_demo_sign_in from "../infrastructure/auth/demo_sign_in.js";
 import type * as infrastructure_auth_google_providers from "../infrastructure/auth/google_providers.js";
 import type * as infrastructure_availability_repository from "../infrastructure/availability/repository.js";
 import type * as infrastructure_calendar_google_calendar from "../infrastructure/calendar/google_calendar.js";
@@ -128,6 +130,7 @@ import type * as operations_accounts from "../operations/accounts.js";
 import type * as operations_appointments from "../operations/appointments.js";
 import type * as operations_assignments from "../operations/assignments.js";
 import type * as operations_calendar from "../operations/calendar.js";
+import type * as operations_demoAccess from "../operations/demoAccess.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
 import type * as operations_migrations from "../operations/migrations.js";
 import type * as operations_notifications from "../operations/notifications.js";
@@ -222,6 +225,7 @@ declare const fullApi: ApiFromModules<{
   "domain/appointments/justification_deadline": typeof domain_appointments_justification_deadline;
   "domain/appointments/online_access": typeof domain_appointments_online_access;
   "domain/appointments/participants": typeof domain_appointments_participants;
+  "domain/auth/demo_access": typeof domain_auth_demo_access;
   "domain/auth/institutional_domain": typeof domain_auth_institutional_domain;
   "domain/authorization/permissions": typeof domain_authorization_permissions;
   "domain/availability/accompaniment_slots": typeof domain_availability_accompaniment_slots;
@@ -256,6 +260,7 @@ declare const fullApi: ApiFromModules<{
   "infrastructure/accounts/repository": typeof infrastructure_accounts_repository;
   "infrastructure/appointments/repository": typeof infrastructure_appointments_repository;
   "infrastructure/audit/repository": typeof infrastructure_audit_repository;
+  "infrastructure/auth/demo_sign_in": typeof infrastructure_auth_demo_sign_in;
   "infrastructure/auth/google_providers": typeof infrastructure_auth_google_providers;
   "infrastructure/availability/repository": typeof infrastructure_availability_repository;
   "infrastructure/calendar/google_calendar": typeof infrastructure_calendar_google_calendar;
@@ -274,6 +279,7 @@ declare const fullApi: ApiFromModules<{
   "operations/appointments": typeof operations_appointments;
   "operations/assignments": typeof operations_assignments;
   "operations/calendar": typeof operations_calendar;
+  "operations/demoAccess": typeof operations_demoAccess;
   "operations/fictitiousData": typeof operations_fictitiousData;
   "operations/migrations": typeof operations_migrations;
   "operations/notifications": typeof operations_notifications;

@@ -75,7 +75,8 @@
   background: #005045;
 }
 
-.auth-button:disabled {
+.auth-button:disabled,
+.auth-button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: wait;
 }
@@ -100,4 +101,50 @@
 .auth-link:focus-visible {
   outline: 3px solid #2563eb;
   outline-offset: 2px;
+}
+
+/* Acceso de prueba para la evaluación: separado del acceso institucional por
+   espacio y jerarquía, sin otra caja dentro de la tarjeta. */
+.auth-demo {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.auth-demo h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0 0 8px;
+  color: #1b1c1c;
+}
+
+.auth-demo__roles {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.auth-demo__role {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 16px;
+  text-align: left;
+  background: #ffffff;
+  color: #00695b;
+  border: 1px solid #00695b;
+}
+
+.auth-demo__role:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #e6f2f0;
+}
+
+.auth-demo__role .auth-email {
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }

@@ -1,0 +1,316 @@
+import { v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { env, internalAction, internalMutation, type MutationCtx } from "../_generated/server";
+import { assignAccompaniment } from "../application/accompaniments/commands";
+import { acceptRequest, registerRequest, takeRequest } from "../application/requests/commands";
+import { createAuth } from "../auth";
+import {
+  DEMO_ACCOUNTS,
+  DEMO_PROVIDER_ID,
+  isDemoLoginEnabled,
+  type DemoAccount,
+} from "../domain/auth/demo_access";
+import type { ApiResult } from "../domain/errors/api_error";
+import type { Role } from "../domain/identity/roles";
+import {
+  accompanimentAssignmentStore,
+  accompanimentOpener,
+  findProfileByTokenIdentifier,
+} from "../infrastructure/accompaniments/repository";
+import { findUserByEmail } from "../infrastructure/accounts/repository";
+import { internalNotificationEventRecorder } from "../infrastructure/notifications/repository";
+import {
+  activeProfessionalReader,
+  activeStudentReader,
+  requestStore,
+} from "../infrastructure/requests/repository";
+import { roleUnion } from "../infrastructure/validators";
+
+/**
+ * Acceso de prueba para la evaluación.
+ *
+ * `load` deja listas las cuatro cuentas de `DEMO_ACCOUNTS`, marcadas para la
+ * entrada directa por rol, y los datos ficticios mínimos para que cada rol
+ * complete su recorrido. Se ejecuta a mano con
+ * `bunx convex run operations/demoAccess:load` y es idempotente: volver a
+ * ejecutarla rehabilita los perfiles sin duplicar datos. Exige
+ * `DEMO_LOGIN_ENABLED === "true"`. `disable` deshabilita los perfiles al
+ * terminar, para que una sesión ya abierta tampoco siga operando. El
+ * procedimiento completo vive en `docs/operaciones/acceso-de-prueba.md`.
+ */
+
+function enabledOrThrow(): void {
+  if (!isDemoLoginEnabled(env.DEMO_LOGIN_ENABLED)) {
+    throw new Error("El acceso de prueba no está habilitado en este entorno");
+  }
+}
+
+/**
+ * Proveedores que solo esta carga pudo vincular: la marca `demo` y la
+ * contraseña de su primera versión, porque el proyecto nunca abrió el registro
+ * con contraseña.
+ */
+function isDemoOwned(providerId: string): boolean {
+  return providerId === DEMO_PROVIDER_ID || providerId === "credential";
+}
+
+function accountOf(role: Role): DemoAccount {
+  const account = DEMO_ACCOUNTS.find((candidate) => candidate.role === role);
+  if (account === undefined) throw new Error(`No hay cuenta de prueba para el rol ${role}`);
+  return account;
+}
+
+export const load = internalAction({
+  args: {},
+  returns: v.object({ accounts: v.number(), datasetLoaded: v.boolean() }),
+  handler: async (ctx): Promise<{ accounts: number; datasetLoaded: boolean }> => {
+    enabledOrThrow();
+    const adapter = (await createAuth(ctx).$context).internalAdapter;
+
+    const accounts: { role: Role; tokenIdentifier: string }[] = [];
+    for (const account of DEMO_ACCOUNTS) {
+      const found = await adapter.findUserByEmail(account.email, { includeAccounts: true });
+      let userId: string;
+      if (found === null) {
+        const user = await adapter.createUser({
+          email: account.email,
+          name: account.fullName,
+          emailVerified: true,
+        });
+        userId = user.id;
+      } else {
+        // Solo se reutiliza una cuenta que ya era de prueba: una cuenta real
+        // con ese correo (por ejemplo, de Google) nunca queda abierta por la
+        // entrada directa.
+        if (!found.accounts.every((linked) => isDemoOwned(linked.providerId))) {
+          throw new Error(
+            `El correo ${account.email} ya pertenece a una cuenta que no es de prueba`,
+          );
+        }
+        userId = found.user.id;
+      }
+      if (!found?.accounts.some((linked) => linked.providerId === DEMO_PROVIDER_ID)) {
+        await adapter.linkAccount({ userId, providerId: DEMO_PROVIDER_ID, accountId: userId });
+      }
+      // Misma forma que `ctx.auth.getUserIdentity().tokenIdentifier`: emisor
+      // (Site URL de Convex) y sujeto (id del usuario de Better Auth).
+      accounts.push({ role: account.role, tokenIdentifier: `${env.CONVEX_SITE_URL}|${userId}` });
+    }
+
+    const datasetLoaded: boolean = await ctx.runMutation(internal.operations.demoAccess.seed, {
+      accounts,
+    });
+    return { accounts: accounts.length, datasetLoaded };
+  },
+});
+
+/** Perfil habilitado y vigente para cada cuenta de prueba. */
+async function ensureDemoProfile(
+  ctx: MutationCtx,
+  role: Role,
+  tokenIdentifier: string,
+): Promise<Id<"users">> {
+  const { email, fullName } = accountOf(role);
+  const profile = {
+    role,
+    fullName,
+    institutionalStatus: "enabled" as const,
+    accountStatus: "active" as const,
+  };
+  // Si alguien entró antes de la carga, `ensureMyProfile` ya creó un perfil
+  // pendiente con esta identidad: se corrige en vez de duplicarlo.
+  const existing = await findProfileByTokenIdentifier(ctx, tokenIdentifier);
+  if (existing !== null) {
+    await ctx.db.patch(existing._id, profile);
+    return existing._id;
+  }
+  if ((await findUserByEmail(ctx, email)) !== null) {
+    throw new Error(`Ya existe un perfil con el correo ${email} y otra identidad`);
+  }
+  return await ctx.db.insert("users", {
+    ...profile,
+    email,
+    tokenIdentifier,
+    enabledAt: Date.now(),
+  });
+}
+
+/** La carga usa casos de uso que devuelven sus rechazos: aquí son un dataset roto. */
+function registered<T>(result: ApiResult<T>): T {
+  if (result.status === "error") throw new Error(result.error.message);
+  return result.data;
+}
+
+// Estudiantes de apoyo sin acceso: el emisor inventado no coincide con ningún
+// inicio de sesión. Dan contenido a las bandejas sin ocupar la cuenta de
+// prueba del Estudiante, que hace su recorrido desde cero.
+const SUPPORT_ISSUER = "demo-ficticio";
+const SUPPORT_STUDENTS = {
+  received: { email: "demo.apoyo1@alu.uct.cl", fullName: "Estudiante de Apoyo Uno" },
+  accepted: { email: "demo.apoyo2@alu.uct.cl", fullName: "Estudiante de Apoyo Dos" },
+} as const;
+
+/**
+ * Agenda y solicitudes de la demo, una sola vez por deployment: si la
+ * Profesional de prueba ya tiene bloques, no escribe nada.
+ */
+async function seedDataset(
+  ctx: MutationCtx,
+  ids: { professionalId: Id<"users">; internId: Id<"users"> },
+  professionalToken: string,
+): Promise<boolean> {
+  const existingBlock = await ctx.db
+    .query("availabilityBlocks")
+    .withIndex("by_professionalId", (q) => q.eq("professionalId", ids.professionalId))
+    .first();
+  if (existingBlock !== null) return false;
+
+  const spaceId = await ctx.db.insert("spaces", {
+    campus: "San Francisco",
+    building: "Demo",
+    floor: "1",
+    room: "Sala de Prueba",
+    accessConditions: "Sala con acceso sin escaleras.",
+    accessInstructions: "Entrada principal del primer piso.",
+    isActive: true,
+  });
+
+  // Lunes a viernes: en línea de 09:00 a 12:00 y presencial de 14:00 a 17:00,
+  // en minutos civiles de la zona de la agenda. Al ser recurrentes, siempre
+  // hay cupos futuros para reservar durante la evaluación.
+  for (const weekday of [1, 2, 3, 4, 5]) {
+    await ctx.db.insert("availabilityBlocks", {
+      professionalId: ids.professionalId,
+      weekday,
+      startMinute: 540,
+      endMinute: 720,
+      slotMinutes: 60,
+      modality: "online",
+      isActive: true,
+    });
+    await ctx.db.insert("availabilityBlocks", {
+      professionalId: ids.professionalId,
+      weekday,
+      startMinute: 840,
+      endMinute: 1020,
+      slotMinutes: 60,
+      modality: "inPerson",
+      spaceId,
+      isActive: true,
+    });
+  }
+
+  const supportToken = (key: keyof typeof SUPPORT_STUDENTS) => `${SUPPORT_ISSUER}|${key}`;
+  for (const key of ["received", "accepted"] as const) {
+    if ((await findUserByEmail(ctx, SUPPORT_STUDENTS[key].email)) !== null) continue;
+    await ctx.db.insert("users", {
+      ...SUPPORT_STUDENTS[key],
+      role: "student",
+      institutionalStatus: "enabled",
+      accountStatus: "active",
+      tokenIdentifier: supportToken(key),
+    });
+  }
+
+  const register = async (key: keyof typeof SUPPORT_STUDENTS, accessNeeds: string) =>
+    registered(
+      await registerRequest(
+        {
+          students: activeStudentReader(ctx),
+          requests: requestStore(ctx),
+          notifications: internalNotificationEventRecorder(ctx),
+          now: Date.now,
+        },
+        { tokenIdentifier: supportToken(key), submission: { accessNeeds } },
+      ),
+    );
+  const asProfessional = {
+    professionals: activeProfessionalReader(ctx),
+    requests: requestStore(ctx),
+    accompaniments: accompanimentOpener(ctx),
+    notifications: internalNotificationEventRecorder(ctx),
+    now: Date.now,
+  };
+
+  // Una solicitud recibida que la Profesional puede tomar en vivo.
+  await register(
+    "received",
+    "Material de clases en formato digital compatible con lector de pantalla.",
+  );
+
+  // Un acompañamiento ya aceptado y asignado al Practicante de prueba.
+  const accepted = await register("accepted", "Tiempo adicional en evaluaciones escritas.");
+  registered(
+    await takeRequest(asProfessional, {
+      tokenIdentifier: professionalToken,
+      requestId: accepted._id,
+    }),
+  );
+  const accompaniment = registered(
+    await acceptRequest(asProfessional, {
+      tokenIdentifier: professionalToken,
+      requestId: accepted._id,
+      objective: "Coordinar el tiempo adicional en las evaluaciones del semestre.",
+    }),
+  );
+  const professionalIdentity = {
+    issuer: env.CONVEX_SITE_URL,
+    subject: professionalToken.slice(professionalToken.indexOf("|") + 1),
+    tokenIdentifier: professionalToken,
+  };
+  const granted = await assignAccompaniment(
+    accompanimentAssignmentStore(ctx),
+    professionalIdentity,
+    {
+      accompanimentId: accompaniment._id,
+      userId: ids.internId,
+      assignedRole: "intern",
+    },
+  );
+  if (granted.status === "error") throw new Error(granted.error.message);
+  return true;
+}
+
+export const seed = internalMutation({
+  args: { accounts: v.array(v.object({ role: roleUnion, tokenIdentifier: v.string() })) },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    enabledOrThrow();
+    const ids = new Map<Role, Id<"users">>();
+    const tokens = new Map<Role, string>();
+    for (const { role, tokenIdentifier } of args.accounts) {
+      ids.set(role, await ensureDemoProfile(ctx, role, tokenIdentifier));
+      tokens.set(role, tokenIdentifier);
+    }
+    const professionalId = ids.get("professional");
+    const internId = ids.get("intern");
+    const professionalToken = tokens.get("professional");
+    if (professionalId === undefined || internId === undefined || professionalToken === undefined) {
+      throw new Error("Faltan las cuentas de prueba de Profesional y Practicante");
+    }
+    return await seedDataset(ctx, { professionalId, internId }, professionalToken);
+  },
+});
+
+/**
+ * Cierra el acceso de prueba: deshabilita los perfiles de las cuatro cuentas.
+ * Retirar `DEMO_LOGIN_ENABLED` impide entradas nuevas, pero una sesión ya
+ * abierta sigue vigente hasta expirar; con el perfil deshabilitado, el backend
+ * la trata como no autenticada. Funciona con o sin la variable y una nueva
+ * carga vuelve a habilitarlos.
+ */
+export const disable = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    let disabled = 0;
+    for (const { email } of DEMO_ACCOUNTS) {
+      const profile = await findUserByEmail(ctx, email);
+      if (profile === null || profile.institutionalStatus === "disabled") continue;
+      await ctx.db.patch(profile._id, { institutionalStatus: "disabled" });
+      disabled += 1;
+    }
+    return disabled;
+  },
+});

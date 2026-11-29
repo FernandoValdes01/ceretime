@@ -40,6 +40,8 @@ COPY apps/web ./apps/web
 ARG VITE_CONVEX_URL
 ARG VITE_CONVEX_SITE_URL
 ARG VITE_SITE_URL
+# Opcional: "true" solo mientras dure el acceso de prueba de la evaluación.
+ARG VITE_DEMO_LOGIN
 RUN test -n "$VITE_CONVEX_URL" && test -n "$VITE_CONVEX_SITE_URL" \
     || { echo "Faltan los build args VITE_CONVEX_URL y VITE_CONVEX_SITE_URL." >&2; exit 1; }
 RUN bun run --cwd apps/web build \
