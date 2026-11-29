@@ -19,6 +19,7 @@ import {
   SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from "../estudiante/student-page-classes.ts";
+import { privacyRequestStatusToneClasses } from "../estudiante/student-status-tones.ts";
 import {
   PRIVACY_PAGE_SIZE,
   useOwnPrivacyRequests,
@@ -106,7 +107,7 @@ function SubmitPrivacyRequestForm() {
   return (
     <section
       aria-labelledby="student-privacy-submit-title"
-      className="flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-6"
+      className="flex flex-col gap-4 rounded-lg border border-border-low border-t-4 border-t-primary bg-surface-container-lowest p-6"
     >
       <h2 id="student-privacy-submit-title" className={SECTION_TITLE_CLASS}>
         Presentar una solicitud
@@ -129,7 +130,9 @@ function SubmitPrivacyRequestForm() {
           {SUBMITTABLE_PRIVACY_REQUEST_KINDS.map((option, index) => (
             <label
               key={option}
-              className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-border-low p-3"
+              className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                kind === option ? "border-primary bg-primary-fixed/25" : "border-border-low"
+              }`}
             >
               <input
                 ref={index === 0 ? firstKindRef : undefined}
@@ -213,32 +216,44 @@ function OwnPrivacyRequests() {
         Mis solicitudes de privacidad
       </h2>
       {results.length === 0 && !canLoadMore ? (
-        <EmptyState title="Todavía no presentas solicitudes de privacidad.">
+        <EmptyState accent="primary" title="Todavía no presentas solicitudes de privacidad.">
           <p>Cuando presentes una, aparecerá aquí con su estado y su plazo de respuesta.</p>
         </EmptyState>
       ) : (
         <ul role="list" className="m-0 grid list-none gap-3 p-0">
-          {results.map((request) => (
-            <li key={request.id}>
-              <Link
-                to="/estudiante/privacidad/$requestId"
-                params={{ requestId: request.id }}
-                className={`flex flex-col gap-1 rounded-lg border border-border-low bg-surface-container-lowest p-5 text-on-surface no-underline hover:bg-surface-container-low ${FOCUS_CLASS}`}
-              >
-                <span className="font-semibold">
-                  {PRIVACY_REQUEST_KIND_LABELS[request.kind]} ·{" "}
-                  {PRIVACY_REQUEST_STATUS_LABELS[request.status]}
-                </span>
-                <span className="text-sm text-on-surface-variant">
-                  Plazo hasta el{" "}
-                  {formatCivilDateWithYear(
-                    request.extension?.extendedUntilDate ?? request.initialDueDate,
-                  )}
-                </span>
-                <span className="font-semibold text-primary">Ver detalle ›</span>
-              </Link>
-            </li>
-          ))}
+          {results.map((request) => {
+            const tone = privacyRequestStatusToneClasses(
+              request.status,
+              request.extension !== undefined,
+            );
+            return (
+              <li key={request.id}>
+                <Link
+                  to="/estudiante/privacidad/$requestId"
+                  params={{ requestId: request.id }}
+                  className={`flex flex-col gap-2 rounded-lg border border-border-low border-t-4 bg-surface-container-lowest p-5 text-on-surface no-underline hover:bg-surface-container-low ${tone.border} ${FOCUS_CLASS}`}
+                >
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      {PRIVACY_REQUEST_KIND_LABELS[request.kind]}
+                    </span>
+                    <span
+                      className={`inline-flex w-fit items-center rounded-full px-3 py-0.5 text-sm font-bold ${tone.chip}`}
+                    >
+                      {PRIVACY_REQUEST_STATUS_LABELS[request.status]}
+                    </span>
+                  </span>
+                  <span className="text-sm text-on-surface-variant">
+                    Plazo hasta el{" "}
+                    {formatCivilDateWithYear(
+                      request.extension?.extendedUntilDate ?? request.initialDueDate,
+                    )}
+                  </span>
+                  <span className="font-semibold text-primary">Ver detalle ›</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       {canLoadMore ? (
@@ -299,5 +314,5 @@ function OwnPrivacyRequestBody({ requestId }: { requestId: string }) {
     throw error;
   }
   if (request === undefined) return <LoadingState label="Cargando la solicitud…" />;
-  return <PrivacyRequestSummary request={request} />;
+  return <PrivacyRequestSummary request={request} showStatusTone />;
 }

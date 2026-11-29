@@ -64,12 +64,38 @@
   color: var(--ct-danger-ink);
 }
 
+.view-state--empty-green,
 .student-portal__empty--green {
   border-top-color: var(--ct-ok);
 }
 
+.view-state--empty-blue,
 .student-portal__empty--blue {
   border-top-color: var(--ct-info);
+}
+
+.view-state--empty-tertiary,
+.student-portal__empty--tertiary {
+  border-top-color: var(--color-tertiary);
+}
+
+.view-state--empty-primary,
+.student-portal__empty--primary {
+  border-top-color: var(--ct-primary);
+}
+
+.hc .view-state--empty,
+.hc .student-portal__empty {
+  border: 1px solid var(--ct-ink);
+  border-top-width: 4px;
+}
+
+@media (prefers-contrast: more) {
+  .view-state--empty,
+  .student-portal__empty {
+    border: 1px solid var(--ct-ink);
+    border-top-width: 4px;
+  }
 }
 
 .view-state--empty p,

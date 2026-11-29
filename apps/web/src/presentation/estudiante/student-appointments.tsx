@@ -12,6 +12,7 @@ import {
   useConfirmCalendarLinkOnReturn,
 } from "../avisos/calendar-link-actions.ts";
 import { downloadCalendarFile } from "./calendar-download.ts";
+import { appointmentStatusToneClasses } from "./student-status-tones.ts";
 import {
   useAddAppointmentToGoogleCalendar,
   useAppointmentCalendarFile,
@@ -347,9 +348,12 @@ function AppointmentItem({
 }) {
   const actionable = isCalendarActionableStatus(appointment.status);
   const dateLabel = formatAppointmentDateTime(appointment.startAt, appointment.endAt);
+  const statusTone = appointmentStatusToneClasses(appointment.status);
 
   return (
-    <li className="rounded-lg border border-border-low bg-surface-container-lowest p-6">
+    <li
+      className={`rounded-lg border border-border-low border-t-4 bg-surface-container-lowest p-6 ${statusTone.border}`}
+    >
       <p className="mb-1 font-semibold text-on-surface">{dateLabel}</p>
       <p className="mb-3 text-sm text-on-surface-variant">
         {appointmentStatusLabel(appointment.status)} · {modalityLabel(appointment.modality)}

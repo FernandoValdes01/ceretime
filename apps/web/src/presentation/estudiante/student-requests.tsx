@@ -20,6 +20,7 @@ import {
 } from "./student-requests-data.ts";
 import { REQUEST_PROCESS_STEPS } from "./request-process.ts";
 import { StudentRequestActions } from "./student-request-actions-panel.tsx";
+import { requestStatusToneClasses } from "./student-status-tones.ts";
 import {
   FOCUS_CLASS,
   LINK_CLASS,
@@ -144,6 +145,12 @@ function OwnRequestsBody() {
   );
 }
 
+const PROCESS_STEP_BADGE_CLASSES = [
+  "bg-secondary-fixed text-on-secondary-fixed",
+  "border-2 border-calm-blue bg-surface-container text-on-surface",
+  "bg-primary-fixed text-on-primary-fixed",
+] as const;
+
 /**
  * Sin solicitudes: explica el proceso con los mismos pasos de Inicio y
  * ofrece empezar, en vez de dejar la página vacía.
@@ -163,7 +170,7 @@ function NoRequestsYet() {
           <li key={step.title} className="flex gap-3">
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-fixed font-bold text-on-primary-fixed"
+              className={`flex size-8 shrink-0 items-center justify-center rounded-full font-bold ${PROCESS_STEP_BADGE_CLASSES[index % PROCESS_STEP_BADGE_CLASSES.length]}`}
             >
               {index + 1}
             </span>
@@ -230,8 +237,8 @@ const VISIBLE_ACCESS_NEEDS = 3;
  * estado se lee en texto e ícono; el color del borde solo lo refuerza.
  */
 function RequestCard({ request }: { request: OwnRequestItem }) {
-  const toneName = requestStatusTone(request.status);
-  const tone = REQUEST_STATUS_TONES[toneName];
+  const iconTone = requestStatusIconTone(request.status);
+  const tone = requestStatusToneClasses(request.status);
   // El Backend une las necesidades seleccionadas y el texto libre con saltos de línea.
   const needs = request.accessNeeds
     .split("\n")
@@ -248,7 +255,7 @@ function RequestCard({ request }: { request: OwnRequestItem }) {
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${tone.chip}`}
         >
-          <StatusIcon tone={toneName} />
+          <StatusIcon tone={iconTone} />
           {requestStatusLabel(request.status)}
         </span>
         <span className="text-sm text-on-surface-variant">
@@ -280,10 +287,16 @@ function RequestCard({ request }: { request: OwnRequestItem }) {
   );
 }
 
-type RequestStatusTone = "pending" | "inReview" | "attention" | "success" | "referred" | "closed";
+type RequestStatusIconTone =
+  | "pending"
+  | "inReview"
+  | "attention"
+  | "success"
+  | "referred"
+  | "closed";
 
-/** Presentación de cada estado: solo refuerza la etiqueta, que es la fuente del significado. */
-function requestStatusTone(status: string): RequestStatusTone {
+/** Ícono decorativo de cada estado: solo refuerza la etiqueta, que es la fuente del significado. */
+function requestStatusIconTone(status: string): RequestStatusIconTone {
   switch (status) {
     case "received":
       return "pending";
@@ -300,22 +313,7 @@ function requestStatusTone(status: string): RequestStatusTone {
   }
 }
 
-const REQUEST_STATUS_TONES: Record<RequestStatusTone, { border: string; chip: string }> = {
-  pending: {
-    border: "border-t-secondary-container",
-    chip: "bg-secondary-fixed text-on-secondary-fixed",
-  },
-  inReview: { border: "border-t-calm-blue", chip: "bg-surface-container text-on-surface" },
-  attention: { border: "border-t-tertiary", chip: "bg-tertiary-fixed text-on-tertiary-fixed" },
-  success: { border: "border-t-support-green", chip: "bg-primary-fixed text-on-primary-fixed" },
-  referred: { border: "border-t-calm-blue", chip: "bg-surface-container text-on-surface" },
-  closed: {
-    border: "border-t-outline-variant",
-    chip: "bg-surface-container-high text-on-surface-variant",
-  },
-};
-
-const STATUS_ICON_PATHS: Record<RequestStatusTone, string> = {
+const STATUS_ICON_PATHS: Record<RequestStatusIconTone, string> = {
   pending: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
   inReview: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4 4",
   attention: "M12 8v5m0 3h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
@@ -325,7 +323,7 @@ const STATUS_ICON_PATHS: Record<RequestStatusTone, string> = {
 };
 
 /** Ícono decorativo del estado; la etiqueta de texto ya dice el estado. */
-function StatusIcon({ tone }: { tone: RequestStatusTone }) {
+function StatusIcon({ tone }: { tone: RequestStatusIconTone }) {
   return (
     <svg
       aria-hidden="true"
@@ -445,8 +443,8 @@ function OwnRequestDetailBody({ requestId }: { requestId: string }) {
  */
 function OwnRequestDetailContent({ request }: { request: OwnRequestDetail }) {
   const statusRef = useRef<HTMLParagraphElement>(null);
-  const toneName = requestStatusTone(request.status);
-  const tone = REQUEST_STATUS_TONES[toneName];
+  const iconTone = requestStatusIconTone(request.status);
+  const tone = requestStatusToneClasses(request.status);
   const description = requestStatusDescription(request.status);
   const pendingInformation =
     request.status === "awaiting_information_or_acceptance"
@@ -463,7 +461,7 @@ function OwnRequestDetailContent({ request }: { request: OwnRequestDetail }) {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-base font-bold ${tone.chip}`}
           >
-            <StatusIcon tone={toneName} />
+            <StatusIcon tone={iconTone} />
             {requestStatusLabel(request.status)}
           </span>
         </p>

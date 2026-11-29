@@ -27,10 +27,29 @@ export function LoadingState({ label }: { label: string }) {
   );
 }
 
+/** Acentos disponibles en `DESIGN.md` para el borde superior de `EmptyState`. */
+export type EmptyStateAccent = "secondary" | "green" | "blue" | "tertiary" | "primary";
+
+const EMPTY_ACCENT_CLASS: Record<EmptyStateAccent, string> = {
+  secondary: "",
+  green: " view-state--empty-green",
+  blue: " view-state--empty-blue",
+  tertiary: " view-state--empty-tertiary",
+  primary: " view-state--empty-primary",
+};
+
 /** Sin datos: explica por qué está vacío y qué hacer para que se llene. */
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  accent = "secondary",
+  children,
+}: {
+  title: string;
+  accent?: EmptyStateAccent;
+  children?: ReactNode;
+}) {
   return (
-    <div role="status" className="view-state view-state--empty">
+    <div role="status" className={`view-state view-state--empty${EMPTY_ACCENT_CLASS[accent]}`}>
       <p className="view-state__title">{title}</p>
       {children}
     </div>

@@ -7,6 +7,7 @@ import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { AccessNeedsEditor } from "./access-needs-editor.tsx";
 import { StudentAppointmentsSection } from "./student-appointments.tsx";
 import { StudentFollowUpHistory } from "./student-follow-up.tsx";
+import { accompanimentStatusToneClasses } from "./student-status-tones.ts";
 import { useOwnAccompanimentDetail } from "./student-accompaniments-data.ts";
 import type { OwnAccompanimentDetail } from "./student-accompaniments-data.ts";
 
@@ -106,6 +107,7 @@ function OwnAccompanimentDetailBody({
   }
 
   const closed = accompaniment.status === "closed";
+  const statusTone = accompanimentStatusToneClasses(accompaniment.status);
 
   return (
     <>
@@ -114,10 +116,18 @@ function OwnAccompanimentDetailBody({
           Este acompañamiento está cerrado y se muestra en solo lectura.
         </p>
       ) : null}
-      <dl className="rounded-lg border border-border-low bg-surface-container-lowest p-8">
+      <dl
+        className={`rounded-lg border border-border-low border-t-4 bg-surface-container-lowest p-8 ${statusTone.border}`}
+      >
         <div className="py-2">
           <dt className="font-semibold text-on-surface">Estado</dt>
-          <dd className="m-0 text-on-surface">{accompanimentStatusLabel(accompaniment.status)}</dd>
+          <dd className="m-0 mt-1 text-on-surface">
+            <span
+              className={`inline-flex w-fit items-center rounded-full px-3 py-0.5 text-sm font-bold ${statusTone.chip}`}
+            >
+              {accompanimentStatusLabel(accompaniment.status)}
+            </span>
+          </dd>
         </div>
         <div className="py-2">
           <dt className="font-semibold text-on-surface">Objetivo</dt>

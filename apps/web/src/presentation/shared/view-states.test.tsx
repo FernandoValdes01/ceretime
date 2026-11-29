@@ -41,6 +41,17 @@ describe("estados de vista compartidos", () => {
     ).toBeDefined();
   });
 
+  test("el vacío aplica la clase de acento opcional sin cambiar el anuncio", () => {
+    const { rerender } = render(<EmptyState accent="blue" title="Sin atenciones." />);
+    expect(screen.getByRole("status").className).toContain("view-state--empty-blue");
+
+    rerender(<EmptyState accent="tertiary" title="Sin avisos." />);
+    expect(screen.getByRole("status").className).toContain("view-state--empty-tertiary");
+
+    rerender(<EmptyState accent="primary" title="Sin solicitudes de privacidad." />);
+    expect(screen.getByRole("status").className).toContain("view-state--empty-primary");
+  });
+
   test("el error se anuncia y permite reintentar la operación", () => {
     const onRetry = vi.fn();
     render(<ErrorState message="No pudimos cargar la agenda." onRetry={onRetry} />);

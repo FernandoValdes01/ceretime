@@ -2,6 +2,10 @@ import { Component, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { REQUEST_PROCESS_STEPS } from "../estudiante/request-process.ts";
+import {
+  accompanimentStatusToneClasses,
+  requestStatusToneClasses,
+} from "../estudiante/student-status-tones.ts";
 import { Speakable } from "../accessibility/Speakable.tsx";
 import {
   accompanimentStatusLabel,
@@ -286,7 +290,7 @@ function StudentPanelContent() {
         <div className="student-portal__section-head">
           <h2 id="student-follow-up-title">Acuerdos, tareas y necesidades de acceso</h2>
         </div>
-        <div className="student-portal__empty student-portal__empty--green">
+        <div className="student-portal__empty student-portal__empty--tertiary">
           <p className="student-portal__empty-title">Están en el detalle de cada acompañamiento.</p>
           <p>
             Abre un acompañamiento para ver los acuerdos y tareas de cada atención y actualizar tus
@@ -304,7 +308,7 @@ function StudentPanelContent() {
         <div className="student-portal__section-head">
           <h2 id="student-privacy-title">Solicitudes de privacidad</h2>
         </div>
-        <div className="student-portal__empty student-portal__empty--blue">
+        <div className="student-portal__empty student-portal__empty--primary">
           <p className="student-portal__empty-title">Ejerce tus derechos sobre tus datos.</p>
           <p>Presenta una solicitud y sigue su estado y su plazo de respuesta.</p>
           <div className="student-portal__cta">
@@ -358,14 +362,19 @@ function StudentRequestsBody() {
   return (
     <>
       <ul className="student-portal__list">
-        {requests.page.map((request) => (
-          <li key={request._id} className="student-portal__item">
-            <span className="student-portal__chip">{requestStatusLabel(request.status)}</span>
-            <span className="student-portal__item-meta">
-              Registrada el {formatPanelDate(request.createdAt)}
-            </span>
-          </li>
-        ))}
+        {requests.page.map((request) => {
+          const { tone } = requestStatusToneClasses(request.status);
+          return (
+            <li key={request._id} className={`student-portal__item student-portal__item--${tone}`}>
+              <span className={`student-portal__chip student-portal__chip--${tone}`}>
+                {requestStatusLabel(request.status)}
+              </span>
+              <span className="student-portal__item-meta">
+                Registrada el {formatPanelDate(request.createdAt)}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {requests.isDone ? null : (
         <p className="student-portal__hint">Mostrando las más recientes.</p>
@@ -415,20 +424,26 @@ function StudentAccompanimentsBody() {
   return (
     <>
       <ul className="student-portal__list">
-        {accompaniments.page.map((accompaniment) => (
-          <li key={accompaniment._id} className="student-portal__item">
-            <Link
-              to="/estudiante/acompanamientos/$accompanimentId"
-              params={{ accompanimentId: accompaniment._id }}
-              className="student-portal__item-link"
+        {accompaniments.page.map((accompaniment) => {
+          const { tone } = accompanimentStatusToneClasses(accompaniment.status);
+          return (
+            <li
+              key={accompaniment._id}
+              className={`student-portal__item student-portal__item--${tone}`}
             >
-              <span className="student-portal__chip">
-                {accompanimentStatusLabel(accompaniment.status)}
-              </span>
-              <span className="student-portal__item-meta">{accompaniment.objective}</span>
-            </Link>
-          </li>
-        ))}
+              <Link
+                to="/estudiante/acompanamientos/$accompanimentId"
+                params={{ accompanimentId: accompaniment._id }}
+                className="student-portal__item-link"
+              >
+                <span className={`student-portal__chip student-portal__chip--${tone}`}>
+                  {accompanimentStatusLabel(accompaniment.status)}
+                </span>
+                <span className="student-portal__item-meta">{accompaniment.objective}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {accompaniments.isDone ? null : (
         <p className="student-portal__hint">Mostrando los más recientes.</p>

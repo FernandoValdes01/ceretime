@@ -34,6 +34,7 @@ import {
   SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from "./student-page-classes.ts";
+import { appointmentStatusToneClasses } from "./student-status-tones.ts";
 import { useNow } from "../shared/use-now.ts";
 import { formatCivilDateWithYear } from "../shared/date-format.ts";
 
@@ -65,8 +66,7 @@ const ATENCION_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-
 const SUMMARY_CARD_CLASS = `m-0 grid gap-x-6 gap-y-4 ${CARD_SURFACE_CLASS} sm:grid-cols-2`;
 
 /** Estado como chip, igual en la fila de la lista y en el resumen del detalle. */
-const STATUS_CHIP_CLASS =
-  "inline-flex w-fit items-center rounded-full bg-surface-container-low px-3 py-1 text-sm font-bold";
+const STATUS_CHIP_CLASS = "inline-flex w-fit items-center rounded-full px-3 py-1 text-sm font-bold";
 
 /**
  * Período que cubre la lista con su fecha de inicio y de término (TI4-70).
@@ -178,7 +178,7 @@ function AppointmentsBody({
 
   if (result.status === "empty") {
     return (
-      <EmptyState title={`No tienes atenciones ${periodLabel(range)}.`}>
+      <EmptyState accent="blue" title={`No tienes atenciones ${periodLabel(range)}.`}>
         <p>Cuando reserves un horario, aparecerá aquí con su estado.</p>
       </EmptyState>
     );
@@ -190,20 +190,24 @@ function AppointmentsBody({
         <SpaceNotice spaceLabels={spaceLabels} onFocusTitle={onFocusTitle} />
       ) : null}
       <ul className="mt-4 grid list-none gap-3 p-0">
-        {result.appointments.map((appointment) => (
-          <li key={appointment.id} className={ATENCION_ITEM}>
-            <Link
-              to="/estudiante/atenciones/$appointmentId"
-              params={{ appointmentId: appointment.id }}
-              className={ATENCION_ITEM_LINK}
-            >
-              <AppointmentRowContent
-                appointment={appointment}
-                spaceLabel={spaceLabelOf(appointment, spaceLabels.labels)}
-              />
-            </Link>
-          </li>
-        ))}
+        {result.appointments.map((appointment) => {
+          const tone = appointmentStatusToneClasses(appointment.status);
+          return (
+            <li key={appointment.id} className={`${ATENCION_ITEM} border-t-4 ${tone.border}`}>
+              <Link
+                to="/estudiante/atenciones/$appointmentId"
+                params={{ appointmentId: appointment.id }}
+                className={ATENCION_ITEM_LINK}
+              >
+                <AppointmentRowContent
+                  appointment={appointment}
+                  spaceLabel={spaceLabelOf(appointment, spaceLabels.labels)}
+                  chipClassName={`${STATUS_CHIP_CLASS} ${tone.chip}`}
+                />
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {result.loadingMore === true ? <LoadingState label="Cargando más atenciones…" /> : null}
     </>
@@ -260,9 +264,11 @@ function SpaceNotice({
 function AppointmentRowContent({
   appointment,
   spaceLabel,
+  chipClassName,
 }: {
   appointment: AgendaAppointment;
   spaceLabel: string | undefined;
+  chipClassName: string;
 }) {
   return (
     <>
@@ -270,7 +276,7 @@ function AppointmentRowContent({
         <span className="text-lg font-semibold">
           {formatAppointmentDateTime(appointment.startAt, appointment.endAt)}
         </span>
-        <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(appointment.status)}</span>
+        <span className={chipClassName}>{appointmentStatusLabel(appointment.status)}</span>
       </span>
       <span className="flex flex-col text-base text-on-surface-variant sm:flex-row sm:flex-wrap sm:gap-x-2">
         <span>{modalityLabel(appointment.modality)}</span>
@@ -384,6 +390,7 @@ function AppointmentDetailBody({
   }
 
   const shown = result.appointment;
+  const statusTone = appointmentStatusToneClasses(shown.status);
   const spaceLabel = spaceLabelOf(shown, spaceLabels.labels);
   const changes = studentAppointmentChanges(shown, nowMs);
   const justification = justificationSituationOf(shown, nowMs);
@@ -406,14 +413,16 @@ function AppointmentDetailBody({
           {notice}
         </p>
       )}
-      <dl className={SUMMARY_CARD_CLASS}>
+      <dl className={`${SUMMARY_CARD_CLASS} border-t-4 ${statusTone.border}`}>
         <DetailRow label="Fecha y hora" wide>
           <span className="text-lg font-semibold">
             {formatAppointmentDateTime(shown.startAt, shown.endAt)}
           </span>
         </DetailRow>
         <DetailRow label="Estado">
-          <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(shown.status)}</span>
+          <span className={`${STATUS_CHIP_CLASS} ${statusTone.chip}`}>
+            {appointmentStatusLabel(shown.status)}
+          </span>
         </DetailRow>
         <DetailRow label="Modalidad">{modalityLabel(shown.modality)}</DetailRow>
         {spaceLabel === undefined ? null : (

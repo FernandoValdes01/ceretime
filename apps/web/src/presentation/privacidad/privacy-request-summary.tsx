@@ -8,6 +8,7 @@ import {
 } from "../../../../../convex/domain/index.ts";
 import { formatAgendaInstant, formatCivilDateWithYear } from "../shared/date-format.ts";
 import { SECTION_TITLE_CLASS } from "../estudiante/student-page-classes.ts";
+import { privacyRequestStatusToneClasses } from "../estudiante/student-status-tones.ts";
 import type { PrivacyRequestView } from "./privacy-data.ts";
 
 /**
@@ -20,18 +21,42 @@ import type { PrivacyRequestView } from "./privacy-data.ts";
  * Web no las calcula. El derecho a reclamar se explica desde que el titular
  * ve una respuesta que rechaza; la fecha límite aparece con la constancia.
  */
-export function PrivacyRequestSummary({ request }: { request: PrivacyRequestView }) {
+export function PrivacyRequestSummary({
+  request,
+  showStatusTone = false,
+}: {
+  request: PrivacyRequestView;
+  /** Activa borde superior y chip de color según estado en el portal del Estudiante. */
+  showStatusTone?: boolean;
+}) {
   const dueDate = request.extension?.extendedUntilDate ?? request.initialDueDate;
   const response = request.response;
   const receipt = request.deliveryReceipt;
   // El reclamo ante la Agencia procede cuando la respuesta rechaza en todo o en parte.
   const claimApplies = response !== undefined && response.outcome !== "granted";
+  const statusTone = showStatusTone
+    ? privacyRequestStatusToneClasses(request.status, request.extension !== undefined)
+    : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <dl className="m-0 flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-6">
+      <dl
+        className={`m-0 flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-6${
+          statusTone === null ? "" : ` border-t-4 ${statusTone.border}`
+        }`}
+      >
         <Row term="Derecho">{PRIVACY_REQUEST_KIND_LABELS[request.kind]}</Row>
-        <Row term="Estado">{PRIVACY_REQUEST_STATUS_LABELS[request.status]}</Row>
+        <Row term="Estado">
+          {statusTone === null ? (
+            PRIVACY_REQUEST_STATUS_LABELS[request.status]
+          ) : (
+            <span
+              className={`inline-flex w-fit items-center rounded-full px-3 py-0.5 text-sm font-bold ${statusTone.chip}`}
+            >
+              {PRIVACY_REQUEST_STATUS_LABELS[request.status]}
+            </span>
+          )}
+        </Row>
         <Row term="Recibida">{formatAgendaInstant(request.receivedAt)}</Row>
         <Row term="Plazo de respuesta">
           Hasta el {formatCivilDateWithYear(dueDate)}
