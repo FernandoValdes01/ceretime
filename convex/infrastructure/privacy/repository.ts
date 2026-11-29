@@ -1276,8 +1276,8 @@ export async function getPersonalDataExport(
   };
 }
 
-/** Solicitudes de servicio (con necesidades de acceso) del titular. */
-export async function listServiceRequestsByStudent(
+/** Solicitudes de acompañamiento del titular. */
+export async function listAccompanimentRequestsByStudent(
   ctx: DbReader,
   studentId: Id<"users">,
 ): Promise<

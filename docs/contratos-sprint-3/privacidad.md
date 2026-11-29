@@ -151,6 +151,7 @@ El campo `content` es un JSON con las claves exactas:
 
 - `profile`: `{ fullName, email, role, institutionalStatus, accountStatus }`.
 - `privacyRequests`: arreglo de `{ id, kind, status, receivedAt, dueAt, effect? }`, donde `effect` solo aparece cuando hay respuesta (`"authorized"` o `"preserved"`).
+- `accompanimentRequests`: arreglo de `{ id, status, createdAt }`, presente solo cuando existe una solicitud de acceso o portabilidad concedida y no hay un bloqueo vigente de `accompaniment_requests`.
 - `exportedAt`: instante epoch de la generación.
 
 El JSON no incluye notas internas ni datos de terceros. Todas las solicitudes del titular se leen sin tope silencioso.

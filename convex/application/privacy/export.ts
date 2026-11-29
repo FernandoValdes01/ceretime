@@ -44,7 +44,7 @@ export interface PersonalDataExportData {
     readonly accountStatus: string;
   };
   readonly privacyRequests: readonly PersonalDataExportRequest[];
-  readonly requests?: readonly {
+  readonly accompanimentRequests?: readonly {
     readonly id: string;
     readonly status: string;
     readonly createdAt: number;
@@ -59,7 +59,7 @@ export interface PersonalDataExportOutput<ExportId extends string = string> {
   readonly content: string;
 }
 
-export interface PersonalDataServiceRequestReader<UserId extends string> {
+export interface PersonalDataAccompanimentRequestReader<UserId extends string> {
   listByStudent(
     studentId: UserId,
   ): Promise<
@@ -70,7 +70,7 @@ export interface PersonalDataServiceRequestReader<UserId extends string> {
 export interface PersonalDataExportDeps<UserId extends string, ExportId extends string> {
   readonly profiles: PrivacyProfileReader<UserId>;
   readonly requests: PrivacyRequestReader<string, UserId>;
-  readonly serviceRequests: PersonalDataServiceRequestReader<UserId>;
+  readonly accompanimentRequests: PersonalDataAccompanimentRequestReader<UserId>;
   readonly blocks: PrivacyBlockGuardReader<UserId>;
   readonly now: () => number;
   readonly recordExport: (input: {
@@ -139,6 +139,13 @@ export async function exportPersonalDataUseCase<UserId extends string, ExportId 
       request.effect === "authorized",
   );
 
+  const accompanimentBlock = await guardPrivacyTreatment(
+    { blocks: deps.blocks, now: deps.now },
+    { subjectId: profile._id, category: "accompaniment_requests", treatment: "export" },
+  );
+  const includeAccompanimentRequests =
+    hasAuthorizedFormalRequest && accompanimentBlock.status === "ok";
+
   const data: PersonalDataExportData = {
     profile: {
       fullName: profile.fullName ?? "",
@@ -148,8 +155,8 @@ export async function exportPersonalDataUseCase<UserId extends string, ExportId 
       accountStatus: profile.accountStatus,
     },
     privacyRequests,
-    ...(hasAuthorizedFormalRequest
-      ? { requests: await deps.serviceRequests.listByStudent(profile._id) }
+    ...(includeAccompanimentRequests
+      ? { accompanimentRequests: await deps.accompanimentRequests.listByStudent(profile._id) }
       : {}),
   };
 

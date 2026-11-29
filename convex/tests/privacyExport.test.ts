@@ -44,8 +44,9 @@ const privacyApi = (api as any).presentation.privacy;
 
 test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", async () => {
   const t = convexTest(schema, modules);
-  await seedUser(t, "ti173-est", "student");
+  const studentId = await seedUser(t, "ti173-est", "student");
   await seedUser(t, "ti173-adm", "admin");
+  const professionalId = await seedUser(t, "ti173-prof", "admin");
   const asStudent = t.withIdentity(identityFor("ti173-est"));
   const asAdmin = t.withIdentity(identityFor("ti173-adm"));
 
@@ -64,10 +65,20 @@ test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", 
     version: VERSION,
   });
 
+  await t.run(async (ctx: any) => {
+    await ctx.db.insert("requests", {
+      studentId,
+      status: "under_review",
+      accessNeeds: "necesidad",
+      createdAt: NOW,
+      takenBy: professionalId,
+    });
+  });
+
   const result = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
   const data = JSON.parse(result.content);
   expect(Object.keys(data).sort()).toEqual(
-    ["exportedAt", "privacyRequests", "profile", "requests"].sort(),
+    ["accompanimentRequests", "exportedAt", "privacyRequests", "profile"].sort(),
   );
   expect(Object.keys(data.profile).sort()).toEqual(
     ["accountStatus", "email", "fullName", "institutionalStatus", "role"].sort(),
@@ -75,6 +86,10 @@ test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", 
   expect(data.privacyRequests).toHaveLength(1);
   expect(Object.keys(data.privacyRequests[0]).sort()).toEqual(
     ["dueAt", "effect", "id", "kind", "receivedAt", "status"].sort(),
+  );
+  expect(data.accompanimentRequests).toHaveLength(1);
+  expect(Object.keys(data.accompanimentRequests[0]).sort()).toEqual(
+    ["createdAt", "id", "status"].sort(),
   );
   expect(data.profile.email).toBe("ti173-est@uct.cl");
 });
@@ -167,5 +182,5 @@ test("TI2-173: sin solicitud, con denegada y con autorizada", async () => {
   const keysAut = Object.keys(JSON.parse(expAut.content)).sort();
   expect(keysSin).toEqual(["exportedAt", "privacyRequests", "profile"]);
   expect(keysDen).toEqual(["exportedAt", "privacyRequests", "profile"]);
-  expect(keysAut).toEqual(["exportedAt", "privacyRequests", "profile", "requests"]);
+  expect(keysAut).toEqual(["accompanimentRequests", "exportedAt", "privacyRequests", "profile"]);
 });

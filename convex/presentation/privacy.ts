@@ -22,7 +22,7 @@ import type { Id } from "../_generated/dataModel";
 import {
   createPersonalDataExport,
   getPersonalDataExport,
-  listServiceRequestsByStudent,
+  listAccompanimentRequestsByStudent,
   privacyBlockReader,
   privacyBlockWriter,
   privacyProfileReader,
@@ -355,8 +355,8 @@ async function runPersonalDataExport(ctx: MutationCtx) {
   const deps = {
     profiles: privacyProfileReader(ctx),
     requests: privacyRequestReader(ctx),
-    serviceRequests: {
-      listByStudent: (studentId: Id<"users">) => listServiceRequestsByStudent(ctx, studentId),
+    accompanimentRequests: {
+      listByStudent: (studentId: Id<"users">) => listAccompanimentRequestsByStudent(ctx, studentId),
     },
     blocks: privacyBlockReader(ctx),
     now: Date.now,
