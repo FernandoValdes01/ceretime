@@ -166,3 +166,40 @@ test("el Administrador de prueba no habilita ni revoca una cuenta real", async (
   const real = await t.run(async (ctx) => await ctx.db.get(realId));
   expect(real?.institutionalStatus).toBe("enabled");
 });
+
+test("el Administrador de prueba no habilita a un practicante ni a un profesional de prueba reales", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const insertPending = (email: string, role: "intern" | "professional") =>
+    t.run(
+      async (ctx) =>
+        await ctx.db.insert("users", {
+          email,
+          fullName: "Persona Real",
+          role,
+          institutionalStatus: "pending",
+          accountStatus: "active",
+          tokenIdentifier: `${SITE}|${email}`,
+        }),
+    );
+  const internId = await insertPending("practicante.real@alu.uct.cl", "intern");
+  const testProfessionalId = await insertPending("profesional.real@alu.uct.cl", "professional");
+  const admin = t.withIdentity(identityOf("admin"));
+
+  await expect(
+    admin.mutation(api.presentation.accounts.enableIntern, { userId: internId }),
+  ).rejects.toThrow("No autorizado");
+  await expect(
+    admin.mutation(internal.operations.accounts.enableIntern, { userId: internId }),
+  ).rejects.toThrow("No autorizado");
+  await expect(
+    admin.mutation(api.presentation.accounts.enableTestProfessional, {
+      userId: testProfessionalId,
+    }),
+  ).rejects.toThrow("No autorizado");
+  for (const id of [internId, testProfessionalId]) {
+    const profile = await t.run(async (ctx) => await ctx.db.get(id));
+    expect(profile?.institutionalStatus).toBe("pending");
+  }
+});

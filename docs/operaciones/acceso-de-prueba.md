@@ -17,7 +17,7 @@ Ninguna tiene contraseña. Solo eligen rol los correos `@alu.uct.cl` listados en
 
 ## Antes de activarlo en producción
 
-Las cuentas de prueba solo habilitan, revocan o modifican cuentas ficticias (correo `demo.*`): ante una cuenta real, el backend rechaza la operación. Siguen pudiendo leer los datos que su rol permite, por ejemplo la lista de cuentas de personal o la bandeja de solicitudes, así que en un deployment con datos reales deja el acceso activo solo el tiempo necesario. Además, `ensureBootstrapAdmin` solo crea el primer Administrador cuando no existe ninguno, así que después de la carga rechazará el arranque del Administrador real. Si el equipo necesita ese arranque en producción, hazlo antes de cargar el acceso de prueba.
+Las cuentas de prueba solo habilitan o revocan cuentas ficticias (correo `demo.*`): ante una cuenta real, el backend rechaza la operación. Fuera de las cuentas no hay ese límite: la Profesional de prueba puede leer, tomar, aceptar, pedir más información o cerrar cualquier solicitud real de la bandeja, y el Administrador de prueba puede editar o desactivar una sala real, lo que avisa a quienes tienen atenciones reales en ella. Durante la demostración, trabaja solo con la solicitud que registra el Estudiante de prueba, las que crea la carga y la «Sala de Prueba», y en un deployment con datos reales deja el acceso activo solo el tiempo necesario. Además, `ensureBootstrapAdmin` solo crea el primer Administrador cuando no existe ninguno, así que después de la carga rechazará el arranque del Administrador real. Si el equipo necesita ese arranque en producción, hazlo antes de cargar el acceso de prueba.
 
 ## Datos ficticios
 
@@ -26,10 +26,10 @@ La carga deja la agenda de la Profesional de prueba de lunes a viernes, en líne
 ## Recorrido sugerido
 
 1. **Estudiante** (`/estudiante/solicitudes`): registra una solicitud de apoyo.
-2. **Profesional** (`/profesional/solicitudes`): toma esa solicitud, la acepta y asigna al Practicante; en `/profesional/agenda` y `/profesional/disponibilidad` revisa su agenda.
+2. **Profesional** (`/profesional/solicitudes`): toma esa solicitud (no otra de la bandeja), la acepta y asigna al Practicante; en `/profesional/agenda` y `/profesional/disponibilidad` revisa su agenda.
 3. **Estudiante** (`/estudiante/reservar`): reserva un cupo de la agenda y luego lo cambia o lo cancela desde `/estudiante/atenciones`.
 4. **Practicante** (`/practicante/acompanamientos`): ve los acompañamientos asignados con la información que su rol permite.
-5. **Administrador** (`/administrador/cuentas` y `/administrador/espacios`): revisa las cuentas y los espacios, sin acceso al detalle de los acompañamientos.
+5. **Administrador** (`/administrador/cuentas` y `/administrador/espacios`): revisa las cuentas y los espacios, sin acceso al detalle de los acompañamientos; si edita un espacio, que sea la «Sala de Prueba».
 
 Para mostrar dos roles a la vez, abre cada rol en su propia pestaña: con `VITE_DEMO_LOGIN=true`, cada pestaña guarda su propia sesión y una no reemplaza a la otra. Al cerrar una pestaña, hay que volver a iniciar sesión en ella.
 

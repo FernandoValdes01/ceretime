@@ -67,19 +67,26 @@ describe("elección de rol del acceso de prueba", () => {
     expect(response.headers.get("set-cookie")).toContain("session_token");
   });
 
-  test("sin sesión, fuera de la lista o con otro proveedor no abre nada", async () => {
+  test("sin sesión o fuera de la lista no abre nada", async () => {
     const { adapter, signIn, sessionCookie } = await setup(true);
     await loadDemoProfessional(adapter);
-    const cookies = [
-      undefined,
-      await sessionCookie("otra.persona@alu.uct.cl", "google-alu"),
-      await sessionCookie(OPERATOR.replace("operadora", "operadora2"), "google-uct"),
-    ];
+    const cookies = [undefined, await sessionCookie("otra.persona@alu.uct.cl", "google-alu")];
     for (const cookie of cookies) {
       const response = await signIn({ role: "professional" }, cookie);
       expect(response.status).toBe(401);
       expect(response.headers.get("set-cookie") ?? "").not.toContain("session_token=");
     }
+  });
+
+  test("un correo de la lista con otro proveedor no elige rol", async () => {
+    const { adapter, signIn, sessionCookie } = await setup(true);
+    await loadDemoProfessional(adapter);
+    const response = await signIn(
+      { role: "professional" },
+      await sessionCookie(OPERATOR, "google-uct"),
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get("set-cookie") ?? "").not.toContain("session_token=");
   });
 
   test("con la lista vacía nadie elige rol", async () => {
