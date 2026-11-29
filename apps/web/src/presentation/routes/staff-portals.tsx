@@ -79,8 +79,9 @@ export function AdminHome() {
       <h1 id="admin-home-title">Portal de Administración</h1>
       <p>
         Gestiona las cuentas del personal desde <Link to="/administrador/cuentas">Cuentas</Link>,
-        los espacios de atención desde <Link to="/administrador/espacios">Espacios</Link> y los
-        indicadores agregados desde <Link to="/administrador/reportes">Reportes</Link>.
+        los espacios de atención desde <Link to="/administrador/espacios">Espacios</Link>, los
+        indicadores agregados desde <Link to="/administrador/reportes">Reportes</Link> y la bitácora
+        de eventos desde <Link to="/administrador/auditoria">Auditoría</Link>.
       </p>
     </section>
   );
