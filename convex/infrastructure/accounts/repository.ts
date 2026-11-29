@@ -265,6 +265,7 @@ export function accountStore(ctx: MutationCtx): AccountStore {
     patchEnablement: (input) => patchEnablement(ctx, input),
     patchRevocation: (input) => patchRevocation(ctx, input),
     insertBootstrapAdmin: (input) => insertBootstrapAdmin(ctx, input),
+    promoteToBootstrapAdmin: (input) => promoteToBootstrapAdmin(ctx, input),
   };
 }
 
@@ -325,6 +326,30 @@ export function ownProfileStore(ctx: MutationCtx): OwnProfileStore {
       };
     },
   };
+}
+
+/**
+ * Convierte el perfil del primer ingreso en la cuenta administrativa inicial
+ * (TI2-11, TI4-84): rol `admin`, habilitada y vigente, con la fecha del
+ * arranque y sin actor, y abre su evento en el historial como el arranque
+ * desde cero.
+ */
+async function promoteToBootstrapAdmin(
+  ctx: MutationCtx,
+  input: { readonly userId: Id<"users">; readonly fullName: string; readonly enabledAt: number },
+): Promise<void> {
+  await ctx.db.patch(input.userId, {
+    role: "admin",
+    fullName: input.fullName,
+    institutionalStatus: "enabled",
+    accountStatus: "active",
+    enabledAt: input.enabledAt,
+  });
+  await insertEnablementEvent(ctx, {
+    userId: input.userId,
+    role: "admin",
+    enabledAt: input.enabledAt,
+  });
 }
 
 /** Crea la cuenta administrativa inicial del entorno, ya habilitada. */
