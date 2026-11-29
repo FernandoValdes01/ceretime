@@ -88,7 +88,8 @@
   margin-top: 1.25rem;
 }
 
-.admin-audit__count {
+.admin-audit__count,
+.admin-audit__order-note {
   margin: 0;
   font-size: 0.9375rem;
   color: var(--ct-muted);
@@ -104,16 +105,9 @@
 
 .admin-audit__table {
   width: 100%;
+  min-width: 46rem;
   border-collapse: collapse;
   text-align: left;
-}
-
-.admin-audit__table caption {
-  text-align: left;
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
-  color: var(--ct-muted);
-  border-bottom: 1px solid var(--ct-line);
 }
 
 .admin-audit__table th,
@@ -162,6 +156,7 @@
 
 .admin-audit__badge {
   display: inline-block;
+  align-self: flex-start;
   padding: 0.1875rem 0.625rem;
   border-radius: 9999px;
   font-size: 0.8125rem;
@@ -195,17 +190,72 @@
   min-height: 44px;
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 48rem) {
   .admin-audit__filters {
     padding: 0.875rem;
   }
 
-  .admin-audit__table th,
-  .admin-audit__table td {
-    padding: 0.625rem 0.75rem;
+  .admin-audit__table-wrap {
+    overflow-x: visible;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+  }
+
+  .admin-audit__table {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin-audit__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-audit__table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .admin-audit__table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.875rem 1rem;
+    background: var(--ct-card);
+    border: 1px solid var(--ct-line);
+    border-radius: 0.75rem;
+  }
+
+  .admin-audit__table tbody th,
+  .admin-audit__table tbody td {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0;
+    border-bottom: none;
+    font-weight: 400;
+    min-width: 0;
+  }
+
+  .admin-audit__table tbody th::before,
+  .admin-audit__table tbody td::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ct-muted);
+    letter-spacing: 0.02em;
   }
 
   .admin-audit__opaque-id {
-    max-width: 12rem;
+    max-width: 100%;
   }
 }

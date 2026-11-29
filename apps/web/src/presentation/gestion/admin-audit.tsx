@@ -433,10 +433,13 @@ function AdminAuditConsole() {
                 ? "Mostrando 1 registro de auditoría"
                 : `Mostrando ${state.items.length} registros de auditoría`}
             </p>
+            <p className="admin-audit__order-note">Ordenados del más reciente al más antiguo</p>
           </div>
           <div className="admin-audit__table-wrap">
             <table className="admin-audit__table">
-              <caption>Registros de auditoría ordenados del más reciente al más antiguo</caption>
+              <caption className="sr-only">
+                Registros de auditoría ordenados del más reciente al más antiguo
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Fecha y hora</th>
@@ -487,20 +490,28 @@ function AuditLogRow({ entry }: { readonly entry: AuditLogEntryData }) {
 
   return (
     <tr>
-      <td>{formatAgendaInstant(entry.occurredAt)}</td>
-      <th scope="row">
+      <td data-label="Fecha y hora">{formatAgendaInstant(entry.occurredAt)}</td>
+      <th scope="row" data-label="Acción">
         <span className="admin-audit__primary">{auditActionLabel(entry.action)}</span>
       </th>
-      <td>{auditCategoryLabel(entry.category)}</td>
-      <td>
+      <td data-label="Categoría">{auditCategoryLabel(entry.category)}</td>
+      <td data-label="Recurso">
         <span className="admin-audit__primary">{auditResourceTypeLabel(entry.resourceType)}</span>
-        <span className="admin-audit__opaque-id">{entry.resourceId ?? "Sin referencia"}</span>
+        {entry.resourceId === null ? (
+          <span className="admin-audit__sub">Sin referencia</span>
+        ) : (
+          <span className="admin-audit__opaque-id">{entry.resourceId}</span>
+        )}
       </td>
-      <td>
+      <td data-label="Actor">
         <span className="admin-audit__primary">{auditActorRoleLabel(entry.actorRole)}</span>
-        <span className="admin-audit__opaque-id">{entry.actorId ?? "Sin cuenta vinculada"}</span>
+        {entry.actorId === null ? (
+          <span className="admin-audit__sub">Sin cuenta vinculada</span>
+        ) : (
+          <span className="admin-audit__opaque-id">{entry.actorId}</span>
+        )}
       </td>
-      <td>
+      <td data-label="Resultado">
         <span
           className={
             entry.outcome === "denied"
