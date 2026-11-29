@@ -11,11 +11,11 @@ import type {
   ListAppointmentsResult,
   OnlineAccessResult,
   SlotSearchContext,
-  SlotSearchResult,
 } from "../../application/agenda/agenda-port.ts";
 import { isAppointmentUpcoming } from "../estudiante/student-appointment-changes.ts";
 import { appointmentChangeLabel } from "./gestion-labels.ts";
 import { getAgendaPort, setAgendaPortForTests } from "./professional-availability-data.ts";
+import { type PagedSlotSearch, usePagedSlotSearch } from "../shared/use-paged-slot-search.ts";
 
 /**
  * Lectura y cambios de estado de la agenda del Profesional (TI2-115/TI2-125).
@@ -293,40 +293,18 @@ export function usePendingOnlineLinks(
  * Cupos del profesional para coordinar o reagendar una atención (TI2-164).
  *
  * Usa la misma búsqueda de la reserva (`searchSlots`), que el Backend autoriza
- * para el Profesional asignado. `undefined` mientras carga; cambiar el intento
- * vuelve a buscar.
+ * para el Profesional asignado, por páginas: la siguiente se pide con «Ver más
+ * horarios» (TI4-70). Sin contexto no busca; cambiar el intento vuelve a la
+ * primera página.
  */
 export function useProfessionalSlots(
   context: SlotSearchContext | undefined,
   attempt: number,
-): SlotSearchResult | undefined {
-  const [entry, setEntry] = useState<{ key: string; result: SlotSearchResult } | null>(null);
-  const accompanimentId = context?.accompanimentId;
-  const professionalIds = context?.professionalIds.join(",");
-  const key = `${accompanimentId ?? ""}:${professionalIds ?? ""}:${attempt}`;
-
-  useEffect(() => {
-    if (accompanimentId === undefined || professionalIds === undefined) {
-      return;
-    }
-    let cancelled = false;
-    const apply = (result: SlotSearchResult) => {
-      if (!cancelled) {
-        setEntry({ key, result });
-      }
-    };
-    getAgendaPort()
-      .searchSlots({
-        modality: "all",
-        context: { accompanimentId, professionalIds: professionalIds.split(",") },
-      })
-      .then(apply, () =>
-        apply({ status: "error", message: "No pudimos cargar los horarios. Inténtalo de nuevo." }),
-      );
-    return () => {
-      cancelled = true;
-    };
-  }, [accompanimentId, professionalIds, key]);
-
-  return entry?.key === key ? entry.result : undefined;
+): PagedSlotSearch {
+  return usePagedSlotSearch(
+    context?.accompanimentId,
+    context?.professionalIds.join(","),
+    attempt,
+    context !== undefined,
+  );
 }

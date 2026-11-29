@@ -5,10 +5,7 @@ import {
   toOfficialChannelCoordination,
   type NoCompatibleSlotReason,
 } from "../../../../../convex/domain/index.ts";
-import type {
-  ListAppointmentsResult,
-  SlotSearchResult,
-} from "../../application/agenda/agenda-port.ts";
+import type { ListAppointmentsResult } from "../../application/agenda/agenda-port.ts";
 import { createConvexAgendaAdapter, type ConvexAgendaClient } from "./convex-agenda-adapter.ts";
 
 /**
@@ -766,77 +763,55 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     arrivalInstructions: "",
   };
 
-  test("TI4-70: una consulta por página del acompañamiento y la sala del propio cupo", async () => {
+  test("TI4-70: con `hasMore` hace una sola consulta y entrega el cursor de la siguiente", async () => {
     const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.cursor === undefined
-            ? slotsPage([{ ...SLOT_IN_PERSON, space: LOCATION }], "c2")
-            : slotsPage([SLOT_ONLINE]),
-      },
+      query: { [SEARCH_SLOTS]: () => slotsPage([{ ...SLOT_IN_PERSON, space: LOCATION }], "c2") },
     });
 
     const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
 
-    // Dos páginas, dos consultas: sin una búsqueda por profesional ni el catálogo de salas.
+    // Una página, una consulta: sin búsqueda por profesional ni catálogo de salas.
     expect(fake.calls.map((call) => [call.name, call.args])).toEqual([
       [
         SEARCH_SLOTS,
         { ...SEARCH_ARGS, from: "2026-10-31", to: "2027-01-30", limit: 50, version: "v1" },
       ],
-      [
-        SEARCH_SLOTS,
-        {
-          ...SEARCH_ARGS,
-          from: "2026-10-31",
-          to: "2027-01-30",
-          limit: 50,
-          cursor: "c2",
-          version: "v1",
-        },
-      ],
     ]);
     expect(result).toEqual({
       status: "ok",
-      slots: [
-        { ...IN_PERSON, space: LOCATION, spaceLabel: "San Juan Pablo II · A · 1 · 101" },
-        ONLINE,
-      ],
+      slots: [{ ...IN_PERSON, space: LOCATION, spaceLabel: "San Juan Pablo II · A · 1 · 101" }],
+      nextCursor: "c2",
     });
   });
 
-  test("TI4-70: con la segunda página lenta, la primera llega antes marcada como parcial", async () => {
-    let soltarSegunda: () => void = () => {};
-    const segunda = new Promise<void>((resolve) => {
-      soltarSegunda = resolve;
-    });
+  test("TI4-70: con el cursor pide la página siguiente; la última no trae cursor", async () => {
     const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: async (args) => {
-          if (args.cursor === undefined) {
-            return slotsPage([SLOT_ONLINE], "c2");
-          }
-          await segunda;
-          return slotsPage([{ ...SLOT_IN_PERSON, startAt: SLOT_ONLINE.startAt + 86_400_000 }]);
-        },
-      },
+      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE]) },
     });
-    const parciales: SlotSearchResult[] = [];
 
-    const pendiente = fake
-      .adapter()
-      .searchSlots({ modality: "all", context: CONTEXT }, (parcial) => parciales.push(parcial));
-    await flush();
+    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT }, "c2");
 
-    expect(parciales).toEqual([{ status: "ok", slots: [ONLINE], loadingMore: true }]);
-
-    soltarSegunda();
-    const final = await pendiente;
-    expect(final.status === "ok" ? final.slots.map((slot) => slot.id) : []).toEqual([
-      "cupo-2",
-      "cupo-1",
+    expect(fake.calls.map((call) => call.args)).toEqual([
+      {
+        ...SEARCH_ARGS,
+        from: "2026-10-31",
+        to: "2027-01-30",
+        limit: 50,
+        cursor: "c2",
+        version: "v1",
+      },
     ]);
-    expect(final).not.toHaveProperty("loadingMore");
+    expect(result).toEqual({ status: "ok", slots: [ONLINE] });
+  });
+
+  test("TI4-70: una página posterior sin cupos compatibles es vacío, no falta de cupo", async () => {
+    const fake = createFakeClient({
+      query: { [SEARCH_SLOTS]: noCompatibleSlot("no_published_slots") },
+    });
+
+    await expect(
+      fake.adapter().searchSlots({ modality: "all", context: CONTEXT }, "c2"),
+    ).resolves.toEqual({ status: "empty" });
   });
 
   test("TI4-70: cupos equivalentes los resuelve el servidor; la Web no descarta ninguno", async () => {
@@ -853,18 +828,14 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     ]);
   });
 
-  test("superar el tope de páginas responde error y nunca una lista parcial", async () => {
+  test("TI4-70: filtrar una modalidad sin filas en una página con más conserva el cursor", async () => {
     const fake = createFakeClient({
-      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE], "siguiente") },
+      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE], "c2") },
     });
 
     await expect(
-      fake.adapter().searchSlots({ modality: "all", context: CONTEXT }),
-    ).resolves.toEqual({
-      status: "error",
-      message: "Hay más horarios de los que esta vista puede cargar. Inténtalo de nuevo más tarde.",
-    });
-    expect(fake.calls).toHaveLength(40);
+      fake.adapter().searchSlots({ modality: "inPerson", context: CONTEXT }),
+    ).resolves.toEqual({ status: "ok", slots: [], nextCursor: "c2" });
   });
 
   test("filtrar una modalidad sin filas responde vacío, no falta de cupo", async () => {

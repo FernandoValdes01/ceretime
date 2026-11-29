@@ -846,6 +846,34 @@ describe("asistencia, reagendar y cancelar según el inicio (TI2-164)", () => {
     ).toBeDefined();
     expect(screen.getByText("Programada")).toBeDefined();
   });
+
+  test("TI4-70: el selector pide la página siguiente solo con «Ver más horarios»", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    const SEGUNDO = { ...CUPO_FUTURO, id: "cupo-ficticio-segunda-pagina" };
+    const searchSlots = vi.fn<AgendaPort["searchSlots"]>((_filter, cursor) =>
+      Promise.resolve(
+        cursor === undefined
+          ? { status: "ok", slots: [CUPO_FUTURO], nextCursor: "c2" }
+          : { status: "ok", slots: [SEGUNDO] },
+      ),
+    );
+    port.searchSlots = searchSlots;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir otro horario" }));
+    const nuevo = await screen.findByLabelText("Nuevo horario");
+    expect(within(nuevo).getAllByRole("option")).toHaveLength(2);
+    expect(searchSlots).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver más horarios" }));
+
+    await waitFor(() => expect(within(nuevo).getAllByRole("option")).toHaveLength(3));
+    expect(searchSlots.mock.calls.map((call) => call[1])).toEqual([undefined, "c2"]);
+    expect(screen.queryByRole("button", { name: "Ver más horarios" })).toBeNull();
+  });
 });
 
 describe("atenciones afectadas por cambios (TI2-164)", () => {

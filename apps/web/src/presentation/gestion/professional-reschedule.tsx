@@ -37,7 +37,7 @@ export function RescheduleSection({
   const [pending, setPending] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const confirmationRef = useRef<HTMLParagraphElement>(null);
-  const search = useProfessionalSlots(
+  const slots = useProfessionalSlots(
     open
       ? {
           accompanimentId: appointment.accompanimentId,
@@ -46,6 +46,7 @@ export function RescheduleSection({
       : undefined,
     attempt,
   );
+  const search = slots.result;
 
   useEffect(() => {
     if (confirmed) {
@@ -111,6 +112,7 @@ export function RescheduleSection({
             id="reschedule-slot"
             label="Nuevo horario"
             search={search}
+            more={slots}
             value={slotId}
             onChange={(next) => {
               setSlotId(next);

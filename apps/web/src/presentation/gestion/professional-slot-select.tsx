@@ -1,5 +1,8 @@
 import type { AgendaSlot, SlotSearchResult } from "../../application/agenda/agenda-port.ts";
 import { ErrorState, LoadingState } from "../shared/view-states.tsx";
+import { LoadMoreSlots } from "../shared/load-more-slots.tsx";
+import type { PagedSlotSearch } from "../shared/use-paged-slot-search.ts";
+import { SECONDARY_BUTTON_CLASS } from "../estudiante/student-page-classes.ts";
 import { availabilityModalityLabel } from "./professional-availability-labels.ts";
 import { formatAppointmentDate, formatAppointmentTimeRange } from "./gestion-labels.ts";
 import {
@@ -14,13 +17,15 @@ import {
  *
  * Presenta los estados de la búsqueda (carga, error, sin cupos y falta de
  * disponibilidad) y, con cupos, una lista desplegable con fecha, horario,
- * modalidad y sala. No decide compatibilidad: los cupos ya vienen filtrados
- * por el Backend, que vuelve a revalidarlos al confirmar.
+ * modalidad y sala, más «Ver más horarios» mientras queden páginas (TI4-70).
+ * No decide compatibilidad: los cupos ya vienen filtrados por el Backend, que
+ * vuelve a revalidarlos al confirmar.
  */
 export function SlotSelectField({
   id,
   label,
   search,
+  more,
   value,
   onChange,
   onRetry,
@@ -30,6 +35,8 @@ export function SlotSelectField({
   id: string;
   label: string;
   search: SlotSearchResult | undefined;
+  /** Páginas de la búsqueda: pide la siguiente. */
+  more: PagedSlotSearch;
   value: string;
   onChange: (slotId: string) => void;
   onRetry: () => void;
@@ -88,6 +95,11 @@ export function SlotSelectField({
           {error}
         </p>
       )}
+      <LoadMoreSlots
+        search={more}
+        buttonClassName={`${SECONDARY_BUTTON_CLASS} w-fit`}
+        errorClassName="student-portal__error"
+      />
     </div>
   );
 }

@@ -119,8 +119,6 @@ const TOO_MANY_APPOINTMENTS_MESSAGE =
   "La agenda tiene más atenciones de las que esta vista puede cargar en este rango.";
 const TOO_MANY_SPACES_MESSAGE =
   "El catálogo de espacios tiene más salas de las que esta vista puede cargar.";
-const TOO_MANY_SLOTS_MESSAGE =
-  "Hay más horarios de los que esta vista puede cargar. Inténtalo de nuevo más tarde.";
 const MISSING_CONTEXT_MESSAGE = "No pudimos identificar tu acompañamiento. Vuelve a ingresar.";
 
 const SEARCH_SLOTS_FALLBACK = "No pudimos cargar los horarios. Inténtalo de nuevo.";
@@ -384,15 +382,23 @@ function toAgendaSlot(slot: SearchedSlot): AgendaSlot {
   };
 }
 
-/** Cupos ordenados por inicio y filtrados por modalidad; sin coincidencias es vacío. */
+/**
+ * Cupos de una página, ordenados por inicio y filtrados por modalidad. Sin
+ * coincidencias es vacío solo si no quedan páginas: con cursor, la página
+ * siguiente todavía puede traer cupos.
+ */
 function slotsResult(
   slots: ReadonlyArray<AgendaSlot>,
   modality: SlotSearchFilter["modality"],
+  nextCursor: string | undefined,
 ): SlotSearchResult {
   const matching = [...filterSlotsByModality(slots, modality)].sort(
     (left, right) => left.startAt - right.startAt,
   );
-  return matching.length === 0 ? { status: "empty" } : { status: "ok", slots: matching };
+  if (nextCursor === undefined) {
+    return matching.length === 0 ? { status: "empty" } : { status: "ok", slots: matching };
+  }
+  return { status: "ok", slots: matching, nextCursor };
 }
 
 /**
@@ -423,56 +429,46 @@ export function createConvexAgendaAdapter(
   }
 
   /**
-   * Cupos del acompañamiento con `searchAccompanimentSlots` (TI4-70 sobre
-   * TI4-84): el servidor reúne a los profesionales, muestra una vez los cupos
-   * equivalentes y trae la sala de cada cupo, así que no hay una búsqueda por
-   * profesional, ni descarte de repetidos, ni descarga del catálogo de salas. Cada
-   * página llega a `onPartial` apenas se lee; la respuesta final es la lista
-   * completa de la ventana.
+   * Una página de cupos del acompañamiento con `searchAccompanimentSlots`
+   * (TI4-70 sobre TI4-84): el servidor reúne a los profesionales, muestra una
+   * vez los cupos equivalentes y trae la sala de cada cupo. El servidor
+   * comprueba la ocupación solo hasta llenar la página, así que la siguiente
+   * se pide únicamente cuando la vista la necesita, con el `nextCursor`.
+   * Sin cupos compatibles, la primera página es falta de disponibilidad; una
+   * página posterior vacía solo indica que no hay más.
    */
-  async function searchSlots(
-    filter: SlotSearchFilter,
-    onPartial?: (result: SlotSearchResult) => void,
-  ): Promise<SlotSearchResult> {
+  async function searchSlots(filter: SlotSearchFilter, cursor?: string): Promise<SlotSearchResult> {
     if (filter.context === undefined) {
       return { status: "error", message: MISSING_CONTEXT_MESSAGE };
     }
     const { accompanimentId } = filter.context;
     const range = availabilityRange(now());
+    const firstPage = cursor === undefined;
     try {
-      const found: AgendaSlot[] = [];
-      let cursor: string | undefined;
-      for (let pages = 0; pages < AGENDA_MAX_PAGES; pages += 1) {
-        const page = await client.query(api.presentation.availability.searchAccompanimentSlots, {
-          accompanimentId,
-          from: range.from,
-          to: range.to,
-          limit: SLOT_PAGE_LIMIT,
-          ...(cursor === undefined ? {} : { cursor }),
-          version: AVAILABILITY_CONTRACT_VERSION,
-        });
-        if (page.status === "no_compatible_slot") {
-          return found.length === 0
-            ? {
-                status: "no_availability",
-                code: NO_AVAILABILITY_ERROR_CODE,
-                coordination: page.coordination,
-              }
-            : slotsResult(found, filter.modality);
-        }
-        found.push(...page.items.map(toAgendaSlot));
-        if (!page.hasMore || page.nextCursor === null) {
-          return found.length === 0
-            ? { status: "no_availability", code: NO_AVAILABILITY_ERROR_CODE }
-            : slotsResult(found, filter.modality);
-        }
-        const partial = slotsResult(found, filter.modality);
-        if (partial.status === "ok") {
-          onPartial?.({ ...partial, loadingMore: true });
-        }
-        cursor = page.nextCursor;
+      const page = await client.query(api.presentation.availability.searchAccompanimentSlots, {
+        accompanimentId,
+        from: range.from,
+        to: range.to,
+        limit: SLOT_PAGE_LIMIT,
+        ...(firstPage ? {} : { cursor }),
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
+      if (page.status === "no_compatible_slot") {
+        return firstPage
+          ? {
+              status: "no_availability",
+              code: NO_AVAILABILITY_ERROR_CODE,
+              coordination: page.coordination,
+            }
+          : { status: "empty" };
       }
-      return { status: "error", message: TOO_MANY_SLOTS_MESSAGE };
+      const nextCursor = page.hasMore && page.nextCursor !== null ? page.nextCursor : undefined;
+      if (page.items.length === 0 && nextCursor === undefined) {
+        return firstPage
+          ? { status: "no_availability", code: NO_AVAILABILITY_ERROR_CODE }
+          : { status: "empty" };
+      }
+      return slotsResult(page.items.map(toAgendaSlot), filter.modality, nextCursor);
     } catch (error) {
       return mapSearchError(error);
     }

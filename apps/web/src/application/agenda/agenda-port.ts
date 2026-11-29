@@ -92,8 +92,11 @@ export type SlotSearchResult =
   | {
       readonly status: "ok";
       readonly slots: ReadonlyArray<AgendaSlot>;
-      /** Lista parcial: faltan páginas de la ventana (TI4-70). */
-      readonly loadingMore?: boolean;
+      /**
+       * Cursor de la página siguiente, si la hay (TI4-70): la vista la pide
+       * solo cuando la persona quiere ver más horarios.
+       */
+      readonly nextCursor?: string;
     }
   | { readonly status: "empty" }
   | {
@@ -484,11 +487,8 @@ export type AgendaUnsubscribe = () => void;
 /** Capacidades de agenda que implementa el adaptador vigente. */
 export interface AgendaPort {
   findBookingProfessionals(accompanimentId: string): Promise<BookingProfessionalsResult>;
-  /** `onPartial` recibe cada página apenas llega; la promesa entrega la ventana completa. */
-  searchSlots(
-    filter: SlotSearchFilter,
-    onPartial?: (result: SlotSearchResult) => void,
-  ): Promise<SlotSearchResult>;
+  /** Una página de cupos; sin `cursor` es la primera. */
+  searchSlots(filter: SlotSearchFilter, cursor?: string): Promise<SlotSearchResult>;
   reserveSlot(input: ReserveSlotInput): Promise<ReserveSlotResult>;
   cancelReservation(input: CancelReservationInput): Promise<CancelReservationResult>;
   rescheduleAppointment(input: RescheduleAppointmentInput): Promise<RescheduleAppointmentResult>;
