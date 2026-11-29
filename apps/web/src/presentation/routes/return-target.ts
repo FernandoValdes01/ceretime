@@ -1,3 +1,5 @@
+import { STAFF_HOME_BY_ROLE } from "./staff-portal-roles.ts";
+
 /**
  * Ruta de retorno post-login (TI2-6).
  *
@@ -67,7 +69,7 @@ export function peekReturnTarget(): string | null {
   return readStoredTarget();
 }
 
-const PORTAL_HOMES = ["/estudiante", "/profesional", "/practicante", "/administrador"];
+const PORTAL_HOMES = ["/estudiante", ...Object.values(STAFF_HOME_BY_ROLE)];
 
 function portalOf(target: string): string | null {
   const pathname = target.split("?")[0] ?? target;
