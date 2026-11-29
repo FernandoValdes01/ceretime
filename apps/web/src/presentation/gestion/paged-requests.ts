@@ -41,7 +41,7 @@ const MAX_ANCHOR_SIZE = 100;
  * Rangos contiguos: los cursores son posiciones fijas; si el conjunto visible
  * cambia (p. ej. una toma insertada en cualquier página desplaza filas) con
  * más de una ventana cargada, las ventanas fijas dejarían huecos. Ante ese
- * cambio se reancla a una ventana única ([null], dato fresco del servidor)
+ * cambio se vuelve a anclar a una ventana única ([null], dato fresco del servidor)
  * del tamaño de lo visible, y las ventanas actuales siguen a la vista hasta
  * que esa lectura llega (TI4-70): la bandeja no vuelve a la primera página.
  * "Cargar más" regenera cursores vigentes (y limpia la referencia para no
@@ -118,7 +118,7 @@ export function usePagedList<Item extends RequestListItem>(
 
   // Firma del conjunto visible (multiconjunto ordenado: detecta cambios de
   // pertenencia, no reordenamientos). Si cambia con más de una ventana
-  // cargada, los cursores fijos ya no son contiguos: se reancla a ventana
+  // cargada, los cursores fijos ya no son contiguos: se vuelve a anclar a una ventana
   // única fresca y "Cargar más" regenera cursores vigentes. Ajuste en render
   // del mismo componente con condición de salida, sin loops ni aviso.
   // Firma de las ventanas estables (todas menos la última). La última no tiene
