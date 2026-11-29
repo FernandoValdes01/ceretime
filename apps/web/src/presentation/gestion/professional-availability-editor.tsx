@@ -375,7 +375,7 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
         <ConfirmChangeDialog
           titleId="deactivate-block-title"
           title="Desactivar bloque"
-          description={`El bloque del ${blockOptionLabel(dialog.block)} deja de ofrecer cupos nuevos. Las atenciones ya reservadas no cambian.`}
+          description={`El bloque del ${blockOptionLabel(dialog.block)} deja de ofrecer cupos nuevos. Las atenciones ya reservadas no cambian. Por ahora no se puede volver a activar desde esta pantalla.`}
           confirmLabel="Desactivar bloque"
           run={() => getAgendaPort().setBlockActive({ blockId: dialog.block.id, isActive: false })}
           onCancel={() => setDialog(null)}

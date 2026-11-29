@@ -893,7 +893,11 @@ describe("editor de disponibilidad (TI2-103)", () => {
       name: "Desactivar el bloque del Lunes, 09:00 – 12:00, presencial",
     });
     fireEvent.click(desactivar);
-    expect(screen.getByRole("dialog", { name: "Desactivar bloque" })).toBeDefined();
+    const confirmacion = screen.getByRole("dialog", { name: "Desactivar bloque" });
+    // Mientras no se pueda reactivar desde la Web, la confirmación lo advierte (TI4-70).
+    expect(confirmacion.textContent).toContain(
+      "Por ahora no se puede volver a activar desde esta pantalla.",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(setBlockActive).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement).toBe(desactivar));
