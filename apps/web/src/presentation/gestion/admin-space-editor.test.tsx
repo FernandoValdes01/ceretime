@@ -6,7 +6,7 @@ import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
 import type { Space } from "../../../../../convex/domain/index.ts";
 import type { AgendaPort } from "../../application/agenda/agenda-port.ts";
-import { setAgendaPortForTests } from "./professional-availability-data.ts";
+import { setAgendaPortForTests } from "../../composition/agenda.ts";
 
 /**
  * Pruebas del editor de espacios del Administrador (TI2-04, escritura real TI2-169).
@@ -123,21 +123,11 @@ function puertoOk(): AgendaPort {
     getOnlineAccess: () => Promise.resolve({ status: "denied" }),
     setOnlineAccessLink: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
-    saveBlock: (input) =>
-      Promise.resolve({
-        status: "saved",
-        block: {
-          id: "bloque-ficticio-9",
-          professionalId: "pro-ficticio-1",
-          ...input,
-          version: "v1",
-        },
-      }),
-    saveException: (input) =>
-      Promise.resolve({
-        status: "saved",
-        exception: { ...input, version: "v1" },
-      }),
+    saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-9" }),
+    saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-9" }),
+    updateBlock: () => Promise.resolve({ status: "saved" }),
+    setBlockActive: () => Promise.resolve({ status: "saved" }),
+    removeException: () => Promise.resolve({ status: "saved" }),
     listSpaces: () => Promise.resolve({ status: "ok", spaces: ESPACIOS_FICTICIOS }),
     saveSpace: (input) =>
       Promise.resolve({

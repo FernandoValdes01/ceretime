@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import {
   appointmentRejectionMessage,
@@ -30,10 +30,7 @@ import {
   useSpaceLabels,
   type StatusChangeOption,
 } from "./professional-agenda-data.ts";
-import type {
-  AgendaAppointment,
-  AgendaAppointmentResult,
-} from "../../application/agenda/agenda-port.ts";
+import type { AgendaAppointment } from "../../application/agenda/agenda-port.ts";
 import { AppointmentFollowUpSection } from "./follow-up-form.tsx";
 import {
   GESTION_ATTENTION_CHIP,
@@ -49,7 +46,10 @@ import { OnlineLinkSection } from "./professional-online-link.tsx";
 import { RescheduleSection } from "./professional-reschedule.tsx";
 import { useNow } from "../shared/use-now.ts";
 import { isAppointmentUpcoming } from "../estudiante/student-appointment-changes.ts";
-import { NO_SHOW_PENDING_STATE } from "../../../../../convex/domain/index.ts";
+import {
+  APPOINTMENT_FIELDS_INVALID_ERROR_CODE,
+  NO_SHOW_PENDING_STATE,
+} from "../../../../../convex/domain/index.ts";
 
 /**
  * El título fija su interlineado: el heredado de `:root` ya viene calculado
@@ -113,9 +113,9 @@ export function ProfessionalAgendaPage() {
         </Link>
         .
       </p>
-      <StudentPanelErrorBoundary subject="la agenda" level="section">
+      <PanelErrorBoundary subject="la agenda">
         <AgendaBody attempt={attempt} onRetry={() => setAttempt((value) => value + 1)} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -165,6 +165,8 @@ function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void
 
   return (
     <>
+      {/* Con la lista parcial, el resumen cuenta solo lo ya recibido (TI4-70). */}
+      {result.loadingMore === true ? <LoadingState label="Cargando más atenciones…" /> : null}
       <AgendaPendingSummary toCoordinate={toCoordinate} withoutLink={withoutLink} />
       <ul className="mt-4 grid list-none gap-3 p-0">
         {result.appointments.map((appointment) => (
@@ -319,17 +321,13 @@ export function ProfessionalAgendaDetailPage({ appointmentId }: { appointmentId:
           <span aria-hidden="true">←</span> Volver a la agenda
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        key={appointmentId}
-        subject="el detalle de la atención"
-        level="section"
-      >
+      <PanelErrorBoundary key={appointmentId} subject="el detalle de la atención">
         <AppointmentDetailBody
           appointmentId={appointmentId}
           attempt={attempt}
           onRetry={() => setAttempt((value) => value + 1)}
         />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -346,22 +344,19 @@ function AppointmentDetailBody({
   const result = useAgendaAppointment(appointmentId, attempt);
   const spaceLabels = useSpaceLabels();
   const now = useNow();
-  // Tras un cambio de estado se muestra la atención que devuelve el puerto,
-  // pero solo mientras no llegue otra lectura: la suscripción del Backend trae
-  // después cambios ajenos, como la justificación que entrega el Estudiante, y
-  // una copia local no debe taparlos.
-  const [changed, setChanged] = useState<{
-    readonly basedOn: AgendaAppointmentResult;
-    readonly appointment: AgendaAppointment;
-  } | null>(null);
-  // Reagendar y revisar solo devuelven el identificador: se vuelve a leer la
-  // atención. La lectura anterior sigue visible mientras llega la nueva.
-  const refresh = () => {
-    setChanged(null);
-    onRetry();
-  };
-  const appointment = result?.status === "ok" ? result.appointment : undefined;
-  const shown = changed !== null && changed.basedOn === result ? changed.appointment : appointment;
+  // El detalle se lee siempre de la suscripción (TI4-70): una copia local
+  // tras guardar podía ocultar un cambio posterior hecho por otra persona,
+  // como la justificación que entrega el Estudiante.
+  const shown = result?.status === "ok" ? result.appointment : undefined;
+
+  // Sin suscripción (adaptador ficticio) el detalle se vuelve a leer tras un
+  // cambio; con ella llega solo. Reagendar y revisar devuelven solo el
+  // identificador, así que también vuelven a leer.
+  function refreshWithoutSubscription() {
+    if (getAgendaPort().watchAppointment === undefined) {
+      onRetry();
+    }
+  }
 
   if (result === undefined) {
     return <LoadingState label="Cargando la atención…" />;
@@ -398,21 +393,17 @@ function AppointmentDetailBody({
           <DetailRow label="Motivo de cancelación">{shown.cancelReason}</DetailRow>
         )}
       </dl>
-      <StatusChangeSection
-        appointment={shown}
-        nowMs={now}
-        onChanged={(next) => setChanged({ basedOn: result, appointment: next })}
-      />
+      <StatusChangeSection appointment={shown} nowMs={now} onChanged={refreshWithoutSubscription} />
       {canProfessionalReschedule(shown, now) ? (
-        <RescheduleSection appointment={shown} onRescheduled={refresh} />
+        <RescheduleSection appointment={shown} onRescheduled={onRetry} />
       ) : null}
-      <JustificationReviewSection appointment={shown} nowMs={now} onReviewed={refresh} />
+      <JustificationReviewSection appointment={shown} nowMs={now} onReviewed={onRetry} />
       {shown.modality === "online" && isAppointmentUpcoming(shown.status) ? (
         <OnlineLinkSection appointmentId={shown.id} />
       ) : null}
-      <StudentPanelErrorBoundary subject="el seguimiento de la atención" level="section">
+      <PanelErrorBoundary subject="el seguimiento de la atención">
         <AppointmentFollowUpSection appointmentId={shown.id} appointmentStatus={shown.status} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </>
   );
 }
@@ -446,7 +437,7 @@ function StatusChangeSection({
 }: {
   appointment: AgendaAppointment;
   nowMs: number;
-  onChanged: (appointment: AgendaAppointment) => void;
+  onChanged: () => void;
 }) {
   const options = statusChangeOptions(appointment, nowMs);
   const [selectedTo, setSelectedTo] = useState("");
@@ -457,6 +448,16 @@ function StatusChangeSection({
   const [pending, setPending] = useState(false);
   const [confirmedLabel, setConfirmedLabel] = useState<string | null>(null);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  // El campo está deshabilitado mientras se envía: el foco se mueve cuando
+  // vuelve a estar habilitado.
+  const focusReasonRef = useRef(false);
+  useEffect(() => {
+    if (!pending && focusReasonRef.current) {
+      focusReasonRef.current = false;
+      reasonRef.current?.focus();
+    }
+  }, [pending]);
 
   useEffect(() => {
     if (confirmedLabel !== null) {
@@ -494,7 +495,7 @@ function StatusChangeSection({
         ...(selected.requiresReason ? { reason: reasonText } : {}),
       });
       if (outcome.status === "changed") {
-        onChanged(outcome.appointment);
+        onChanged();
         setConfirmedLabel(selected.label);
         setSelectedTo("");
         setReason("");
@@ -502,6 +503,11 @@ function StatusChangeSection({
         setResultError(appointmentRejectionMessage(outcome.cause));
       } else if (outcome.status === "denied") {
         setDenied(true);
+      } else if (outcome.error.code === APPOINTMENT_FIELDS_INVALID_ERROR_CODE) {
+        // El motivo falta o no sirve (TI4-84): se corrige en su campo, a
+        // diferencia de un estado que ya no admite el cambio (`conflict`).
+        setFieldError(outcome.error.message);
+        focusReasonRef.current = true;
       } else {
         setResultError(outcome.error.message);
       }
@@ -523,10 +529,7 @@ function StatusChangeSection({
           <h3 ref={confirmationRef} tabIndex={-1}>
             Cambio registrado
           </h3>
-          <p role="status">
-            {confirmedLabel}. Estado actual: {appointmentStatusLabel(appointment.status)}. Cambio
-            registrado por el Backend.
-          </p>
+          <p role="status">{confirmedLabel}. Cambio registrado por el Backend.</p>
         </div>
       ) : null}
       {options.length === 0 ? (
@@ -566,6 +569,7 @@ function StatusChangeSection({
                 }
                 rows={4}
                 id="status-change-reason"
+                ref={reasonRef}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 aria-invalid={fieldError !== null}

@@ -122,14 +122,16 @@ function puertoOk(): AgendaPort {
           },
         ],
         exceptions: [
-          { date: "2026-05-04", kind: "cancelled", version: "v1" },
+          { id: "excepcion-ficticia-1", date: "2026-05-04", kind: "cancelled", version: "v1" },
           {
+            id: "excepcion-ficticia-2",
             date: "2026-05-05",
             kind: "cancelled",
             blockId: "bloque-ficticio-1",
             version: "v1",
           },
           {
+            id: "excepcion-ficticia-3",
             date: "2026-05-06",
             kind: "added",
             windows: [
@@ -145,21 +147,11 @@ function puertoOk(): AgendaPort {
           },
         ],
       }),
-    saveBlock: (input) =>
-      Promise.resolve({
-        status: "saved",
-        block: {
-          id: "bloque-ficticio-9",
-          professionalId: "pro-ficticio-1",
-          ...input,
-          version: "v1",
-        },
-      }),
-    saveException: (input) =>
-      Promise.resolve({
-        status: "saved",
-        exception: { ...input, version: "v1" },
-      }),
+    saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-9" }),
+    saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-9" }),
+    updateBlock: () => Promise.resolve({ status: "saved" }),
+    setBlockActive: () => Promise.resolve({ status: "saved" }),
+    removeException: () => Promise.resolve({ status: "saved" }),
     listAppointments: () => Promise.resolve({ status: "empty" }),
     getAppointment: () => Promise.resolve({ status: "denied" }),
     changeAppointmentStatus: () =>
@@ -167,7 +159,33 @@ function puertoOk(): AgendaPort {
         status: "rejected",
         cause: "transition_not_allowed",
       }),
-    listSpaces: () => Promise.resolve({ status: "empty" }),
+    // Solo salas vigentes: `listSpaces` no entrega las deshabilitadas.
+    listSpaces: () =>
+      Promise.resolve({
+        status: "ok",
+        spaces: [
+          {
+            id: "esp-1",
+            campus: "Campus Norte",
+            building: "Edificio A",
+            floor: "Piso 1",
+            room: "Sala 101",
+            accessConditions: "Rampa lateral.",
+            arrivalInstructions: "Entrar por el acceso norte.",
+            version: "v1",
+          },
+          {
+            id: "esp-2",
+            campus: "Campus Norte",
+            building: "Edificio B",
+            floor: "Piso 2",
+            room: "Sala 204",
+            accessConditions: "Ascensor.",
+            arrivalInstructions: "Subir por el ascensor central.",
+            version: "v1",
+          },
+        ],
+      }),
     saveSpace: (input) =>
       Promise.resolve({
         status: "saved",
@@ -212,6 +230,64 @@ function renderAt(path: string) {
   });
   const view = render(<RouterProvider router={router} />);
   return { router, unmount: view.unmount };
+}
+
+/**
+ * Puerto cuya disponibilidad vive en memoria: crear, editar, desactivar y
+ * retirar cambian lo que devuelve la siguiente lectura, como el Backend.
+ */
+function conDisponibilidadEnMemoria(port: AgendaPort): AgendaPort {
+  type Lectura = Extract<Awaited<ReturnType<AgendaPort["listAvailability"]>>, { status: "ok" }>;
+  let bloques: Lectura["blocks"] = [];
+  let excepciones: Lectura["exceptions"] = [];
+  let cargado = false;
+  const leerBase = port.listAvailability;
+  async function asegurar() {
+    if (!cargado) {
+      const base = await leerBase();
+      if (base.status === "ok") {
+        bloques = base.blocks;
+        excepciones = base.exceptions;
+      }
+      cargado = true;
+    }
+  }
+  return {
+    ...port,
+    async listAvailability() {
+      await asegurar();
+      return bloques.length === 0 && excepciones.length === 0
+        ? { status: "empty" }
+        : { status: "ok", blocks: bloques, exceptions: excepciones };
+    },
+    async saveBlock(input) {
+      await asegurar();
+      bloques = [
+        ...bloques,
+        { ...input, id: "bloque-ficticio-9", professionalId: "pro-ficticio-1", version: "v1" },
+      ];
+      return { status: "saved", blockId: "bloque-ficticio-9" };
+    },
+    async updateBlock({ blockId, ...campos }) {
+      await asegurar();
+      bloques = bloques.map((bloque) =>
+        bloque.id === blockId
+          ? { ...campos, id: bloque.id, professionalId: bloque.professionalId, version: "v1" }
+          : bloque,
+      );
+      return { status: "saved" };
+    },
+    async setBlockActive({ blockId }) {
+      await asegurar();
+      bloques = bloques.filter((bloque) => bloque.id !== blockId);
+      return { status: "saved" };
+    },
+    async removeException({ exceptionId }) {
+      await asegurar();
+      excepciones = excepciones.filter((excepcion) => excepcion.id !== exceptionId);
+      return { status: "saved" };
+    },
+  };
 }
 
 async function abrirBloque() {
@@ -279,7 +355,9 @@ describe("editor de disponibilidad (TI2-103)", () => {
           version: "v1",
         },
       ],
-      exceptions: [{ date: "2026-05-04", kind: "cancelled", version: "v1" }],
+      exceptions: [
+        { id: "excepcion-ficticia-1", date: "2026-05-04", kind: "cancelled", version: "v1" },
+      ],
     });
 
     expect(await screen.findByText("2026-05-04")).toBeDefined();
@@ -350,18 +428,62 @@ describe("editor de disponibilidad (TI2-103)", () => {
     fireEvent.change(screen.getByLabelText("Duración del cupo (minutos)"), {
       target: { value: "30" },
     });
-    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "online" } });
-    fireEvent.change(screen.getByLabelText("Referencia al espacio (solo presencial)"), {
-      target: { value: "esp-1" },
-    });
+    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "inPerson" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar bloque" }));
 
     expect(
       await screen.findByText("La hora de término debe ser posterior al inicio."),
     ).toBeDefined();
+    expect(await screen.findByText("Elige la sala de la atención presencial.")).toBeDefined();
+    expect(screen.getByLabelText("Sala").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("TI4-70: la sala se elige entre las vigentes del catálogo y solo en la modalidad presencial", async () => {
+    comoProfesional();
+    renderAt("/profesional/disponibilidad");
+    expect(await screen.findByRole("heading", { name: "Bloques recurrentes" })).toBeDefined();
+
+    await abrirBloque();
+    expect(screen.queryByLabelText("Sala")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "inPerson" } });
+
+    const sala = (await screen.findByRole("option", {
+      name: "Campus Norte · Edificio A · Piso 1 · Sala 101",
+    })) as HTMLOptionElement;
+    expect(sala.value).toBe("esp-1");
+    const opciones = Array.from(
+      (screen.getByLabelText("Sala") as HTMLSelectElement).options,
+      (option) => option.textContent,
+    );
+    expect(opciones).toEqual([
+      "Elige una sala",
+      "Campus Norte · Edificio A · Piso 1 · Sala 101",
+      "Campus Norte · Edificio B · Piso 2 · Sala 204",
+    ]);
+    expect(screen.queryByPlaceholderText("esp-1")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Sala"), { target: { value: "esp-2" } });
+    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "online" } });
+    expect(screen.queryByLabelText("Sala")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "inPerson" } });
+    // Al volver a presencial la sala anterior no se conserva en silencio.
+    expect((await screen.findByLabelText("Sala")) as HTMLSelectElement).toHaveProperty("value", "");
+  });
+
+  test("TI4-70: sin salas vigentes el selector lo explica y no se puede elegir", async () => {
+    comoProfesional();
+    const port = puertoOk();
+    port.listSpaces = () => Promise.resolve({ status: "empty" });
+    setAgendaPortForTests(port);
+    renderAt("/profesional/disponibilidad");
+    expect(await screen.findByRole("heading", { name: "Bloques recurrentes" })).toBeDefined();
+
+    await abrirBloque();
+    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "inPerson" } });
     expect(
-      await screen.findByText("La atención en línea no lleva referencia a espacio."),
+      await screen.findByText("No hay salas vigentes. Pide a Administración que registre una."),
     ).toBeDefined();
+    expect((screen.getByLabelText("Sala") as HTMLSelectElement).disabled).toBe(true);
   });
 
   test("guardado válido confirma con la respuesta del Backend por teclado", async () => {
@@ -433,7 +555,7 @@ describe("editor de disponibilidad (TI2-103)", () => {
     ).toBeDefined();
   });
 
-  test("agregado con bloque muestra error de formato", async () => {
+  test("TI4-70: la cancelación puntual elige uno de los bloques propios", async () => {
     comoProfesional();
     renderAt("/profesional/disponibilidad");
 
@@ -444,15 +566,26 @@ describe("editor de disponibilidad (TI2-103)", () => {
     fireEvent.change(screen.getByLabelText("Fecha (AAAA-MM-DD)"), {
       target: { value: "2026-05-05" },
     });
-    fireEvent.change(screen.getByLabelText("Clase"), { target: { value: "added" } });
-    fireEvent.change(screen.getByLabelText("Bloque afectado (solo cancelación puntual)"), {
+    fireEvent.change(screen.getByLabelText("Clase"), { target: { value: "cancelled" } });
+    expect(
+      Array.from(
+        (screen.getByLabelText("Qué se cancela") as HTMLSelectElement).options,
+        (option) => [option.value, option.textContent],
+      ),
+    ).toEqual([
+      ["", "Todo el día"],
+      ["bloque-ficticio-1", "Lunes, 09:00 – 12:00, presencial"],
+    ]);
+    expect(screen.queryByPlaceholderText("bloque-ficticio-1")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Qué se cancela"), {
       target: { value: "bloque-ficticio-1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar excepción" }));
 
-    expect(
-      await screen.findByText("El agregado trae su propia ventana, no un bloque."),
-    ).toBeDefined();
+    // El agregado trae su propia ventana: el bloque elegido se descarta.
+    fireEvent.change(screen.getByLabelText("Clase"), { target: { value: "added" } });
+    expect(screen.queryByLabelText("Qué se cancela")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Clase"), { target: { value: "cancelled" } });
+    expect((screen.getByLabelText("Qué se cancela") as HTMLSelectElement).value).toBe("");
   });
 
   test("una fecha imposible no se acepta aunque tenga forma correcta", async () => {
@@ -513,12 +646,17 @@ describe("editor de disponibilidad (TI2-103)", () => {
     expect(view.getByText("2026-05-04")).toBeDefined();
     expect(view.getByText("Día completo")).toBeDefined();
     expect(view.getByText("2026-05-05")).toBeDefined();
-    expect(view.getByText("Bloque bloque-ficticio-1")).toBeDefined();
+    expect(view.getByText("Bloque del Lunes, 09:00 – 12:00, presencial")).toBeDefined();
+    expect(view.queryByText(/bloque-ficticio-1/)).toBeNull();
     expect(view.getByText("2026-05-06")).toBeDefined();
     expect(view.getByText("10:00 – 11:00", { exact: false })).toBeDefined();
     expect(view.getByText("30 minutos", { exact: false })).toBeDefined();
-    expect(view.getByText("Presencial", { exact: false })).toBeDefined();
-    expect(view.getByText("Espacio esp-2", { exact: false })).toBeDefined();
+    expect(view.getAllByText("Presencial", { exact: false }).length).toBeGreaterThan(0);
+    // La sala se nombra con el catálogo vigente, sin su identificador.
+    expect(
+      await view.findByText("Campus Norte · Edificio B · Piso 2 · Sala 204", { exact: false }),
+    ).toBeDefined();
+    expect(view.queryByText(/esp-2/)).toBeNull();
   });
 
   test("controles cumplen alto táctil, foco por teclado y ancho fluido", async () => {
@@ -544,13 +682,22 @@ describe("editor de disponibilidad (TI2-103)", () => {
     }
 
     await abrirBloque();
+    // Revela el selector de sala de la modalidad presencial.
+    fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: "inPerson" } });
+    await screen.findByRole("option", { name: "Campus Norte · Edificio A · Piso 1 · Sala 101" });
     comprobarCampos(6);
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
     await abrirExcepcion();
-    // Revela los campos del agregado.
+    fireEvent.change(screen.getByLabelText("Clase"), { target: { value: "cancelled" } });
+    comprobarCampos(3);
+    // Revela los campos del agregado con su sala.
     fireEvent.change(screen.getByLabelText("Clase"), { target: { value: "added" } });
-    comprobarCampos(8);
+    fireEvent.change(screen.getByLabelText("Modalidad del agregado"), {
+      target: { value: "inPerson" },
+    });
+    await screen.findByRole("option", { name: "Campus Norte · Edificio A · Piso 1 · Sala 101" });
+    comprobarCampos(7);
   });
 
   test("las acciones van antes de los listados y ningún formulario queda desplegado", async () => {
@@ -649,8 +796,9 @@ describe("editor de disponibilidad (TI2-103)", () => {
     expect(dia.className).not.toContain("border-outline");
   });
 
-  test("guardar cierra el diálogo, actualiza el listado y enfoca la confirmación", async () => {
-    comoProfesional();
+  test("guardar cierra el diálogo, relee el listado del Backend y enfoca la confirmación", async () => {
+    const port = conDisponibilidadEnMemoria(puertoOk());
+    comoProfesional(port);
     renderAt("/profesional/disponibilidad");
 
     await abrirBloque();
@@ -667,7 +815,128 @@ describe("editor de disponibilidad (TI2-103)", () => {
     if (listaBloques === null) {
       throw new Error("Se esperaba la sección de bloques");
     }
-    expect(within(listaBloques).getByText("Martes")).toBeDefined();
+    expect(await within(listaBloques).findByText("Martes")).toBeDefined();
+  });
+
+  test("TI4-70: si la relectura falla tras guardar, confirma el guardado y «Actualizar» solo vuelve a leer", async () => {
+    const port = puertoOk();
+    const saveBlock = vi.fn(port.saveBlock);
+    port.saveBlock = saveBlock;
+    let lecturas = 0;
+    const lecturaInicial = port.listAvailability;
+    port.listAvailability = () => {
+      lecturas += 1;
+      return lecturas === 2
+        ? Promise.resolve({ status: "error", message: "Lectura caída" })
+        : lecturaInicial();
+    };
+    comoProfesional(port);
+    renderAt("/profesional/disponibilidad");
+
+    await abrirBloque();
+    completarBloqueValido();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar bloque" }));
+
+    expect(await screen.findByRole("heading", { name: "Bloque guardado" })).toBeDefined();
+    expect(await screen.findByText("No pudimos actualizar la lista.")).toBeDefined();
+    // El listado anterior sigue a la vista; no hay invitación a guardar de nuevo.
+    expect(screen.getAllByText("Lunes").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+    await waitFor(() => expect(screen.queryByText("No pudimos actualizar la lista.")).toBeNull());
+    expect(lecturas).toBe(3);
+    expect(saveBlock).toHaveBeenCalledTimes(1);
+  });
+
+  test("TI4-70: editar un bloque abre el formulario con sus datos y el cambio se ve tras releer", async () => {
+    const port = conDisponibilidadEnMemoria(puertoOk());
+    const updateBlock = vi.fn(port.updateBlock);
+    port.updateBlock = updateBlock;
+    comoProfesional(port);
+    renderAt("/profesional/disponibilidad");
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Editar el bloque del Lunes, 09:00 – 12:00, presencial",
+      }),
+    );
+    expect(screen.getByRole("dialog", { name: "Editar bloque recurrente" })).toBeDefined();
+    expect((screen.getByLabelText("Día de la semana") as HTMLSelectElement).value).toBe("1");
+    expect((screen.getByLabelText("Inicio (HH:MM)") as HTMLInputElement).value).toBe("09:00");
+    expect(((await screen.findByLabelText("Sala")) as HTMLSelectElement).value).toBe("esp-1");
+
+    fireEvent.change(screen.getByLabelText("Día de la semana"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByRole("heading", { name: "Bloque actualizado" })).toBeDefined();
+    expect(updateBlock).toHaveBeenCalledWith({
+      blockId: "bloque-ficticio-1",
+      weekday: 4,
+      startMinute: 540,
+      endMinute: 720,
+      slotMinutes: 60,
+      modality: "inPerson",
+      spaceId: "esp-1",
+    });
+    expect(await screen.findByText("Jueves")).toBeDefined();
+  });
+
+  test("TI4-70: desactivar pide confirmación y el bloque deja de listarse", async () => {
+    const port = conDisponibilidadEnMemoria(puertoOk());
+    const setBlockActive = vi.fn(port.setBlockActive);
+    port.setBlockActive = setBlockActive;
+    comoProfesional(port);
+    renderAt("/profesional/disponibilidad");
+
+    const desactivar = await screen.findByRole("button", {
+      name: "Desactivar el bloque del Lunes, 09:00 – 12:00, presencial",
+    });
+    fireEvent.click(desactivar);
+    const confirmacion = screen.getByRole("dialog", { name: "Desactivar bloque" });
+    // Mientras no se pueda reactivar desde la Web, la confirmación lo advierte (TI4-70).
+    expect(confirmacion.textContent).toContain(
+      "Por ahora no se puede volver a activar desde esta pantalla.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(setBlockActive).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(desactivar));
+
+    fireEvent.click(desactivar);
+    fireEvent.click(screen.getByRole("button", { name: "Desactivar bloque" }));
+
+    expect(await screen.findByRole("heading", { name: "Bloque desactivado" })).toBeDefined();
+    expect(setBlockActive).toHaveBeenCalledWith({ blockId: "bloque-ficticio-1", isActive: false });
+    expect(await screen.findByText("No hay bloques vigentes.")).toBeDefined();
+  });
+
+  test("TI4-70: retirar una excepción la quita del listado; un rechazo se muestra sin cerrar", async () => {
+    const port = conDisponibilidadEnMemoria(puertoOk());
+    let primerIntento = true;
+    const retirarEnMemoria = port.removeException;
+    port.removeException = (input) => {
+      if (primerIntento) {
+        primerIntento = false;
+        return Promise.resolve({
+          status: "error",
+          error: { code: "conflict", message: "La excepción cambió. Vuelve a intentarlo." },
+        });
+      }
+      return retirarEnMemoria(input);
+    };
+    comoProfesional(port);
+    renderAt("/profesional/disponibilidad");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retirar la excepción del 2026-05-04" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retirar excepción" }));
+    expect(await screen.findByText("La excepción cambió. Vuelve a intentarlo.")).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Retirar excepción" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retirar excepción" }));
+    expect(await screen.findByRole("heading", { name: "Excepción retirada" })).toBeDefined();
+    await waitFor(() => expect(screen.queryByText("2026-05-04")).toBeNull());
   });
 
   test("abrir otro formulario retira la confirmación anterior", async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import {
   ACCOMPANIMENT_BACK_LINK,
@@ -55,7 +55,7 @@ export function PractitionerAccompanimentsPage() {
       <p>
         Consulta en solo lectura el estado y el objetivo de los acompañamientos que te asignaron.
       </p>
-      <StudentPanelErrorBoundary subject="tus acompañamientos asignados" level="section">
+      <PanelErrorBoundary subject="tus acompañamientos asignados">
         <AssignedAccompanimentsList
           area="practitioner"
           texts={{
@@ -66,7 +66,7 @@ export function PractitionerAccompanimentsPage() {
             emptyHint: "Cuando un Profesional te asigne un acompañamiento, aparecerá aquí.",
           }}
         />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -106,13 +106,9 @@ export function PractitionerAccompanimentDetailPage({
           <span aria-hidden="true">←</span> Volver a acompañamientos
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        key={accompanimentId}
-        subject="el detalle del acompañamiento"
-        level="section"
-      >
+      <PanelErrorBoundary key={accompanimentId} subject="el detalle del acompañamiento">
         <AssignedAccompanimentDetailBody accompanimentId={accompanimentId} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }

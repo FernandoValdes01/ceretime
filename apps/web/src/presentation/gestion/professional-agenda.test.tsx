@@ -4,7 +4,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
-import type { AgendaPort } from "../../application/agenda/agenda-port.ts";
+import type { AgendaAppointment, AgendaPort } from "../../application/agenda/agenda-port.ts";
 import {
   formatAppointmentDate,
   formatAppointmentTime,
@@ -148,6 +148,7 @@ const CUPO_FUTURO = {
 const ETIQUETA_ESPACIO = "Campus San Juan Pablo II · Edificio A · Piso 1 · Sala 101";
 
 function puertoAgendaBase(): AgendaPort {
+  let atencion: AgendaAppointment = { ...ATENCION_BASE };
   return {
     findBookingProfessionals: () => Promise.resolve({ status: "none" }),
     searchSlots: () => Promise.resolve({ status: "empty" }),
@@ -164,32 +165,18 @@ function puertoAgendaBase(): AgendaPort {
     getOnlineAccess: () => Promise.resolve({ status: "not_applicable" }),
     setOnlineAccessLink: () => Promise.resolve({ status: "saved" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
-    saveBlock: () =>
-      Promise.resolve({
-        status: "saved",
-        block: {
-          id: "bloque-ficticio-1",
-          professionalId: "pro-ficticio-1",
-          weekday: 1,
-          startMinute: 540,
-          endMinute: 600,
-          slotMinutes: 30,
-          modality: "online",
-          version: "v1",
-        },
-      }),
-    saveException: () =>
-      Promise.resolve({
-        status: "saved",
-        exception: { date: "2026-05-04", kind: "cancelled", version: "v1" },
-      }),
+    saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-1" }),
+    saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-1" }),
+    updateBlock: () => Promise.resolve({ status: "saved" }),
+    setBlockActive: () => Promise.resolve({ status: "saved" }),
+    removeException: () => Promise.resolve({ status: "saved" }),
     listAppointments: () => Promise.resolve({ status: "ok", appointments: [{ ...ATENCION_BASE }] }),
-    getAppointment: () => Promise.resolve({ status: "ok", appointment: { ...ATENCION_BASE } }),
-    changeAppointmentStatus: (input) =>
-      Promise.resolve({
-        status: "changed",
-        appointment: { ...ATENCION_BASE, status: input.to },
-      }),
+    // La atención vive en el puerto: el cambio se ve en la lectura siguiente.
+    getAppointment: () => Promise.resolve({ status: "ok", appointment: { ...atencion } }),
+    changeAppointmentStatus: (input) => {
+      atencion = { ...atencion, status: input.to };
+      return Promise.resolve({ status: "changed" });
+    },
     listSpaces: () => Promise.resolve({ status: "ok", spaces: [ESPACIO_FICTICIO] }),
     saveSpace: () =>
       Promise.resolve({
@@ -385,7 +372,6 @@ describe("detalle de la atención (TI2-115)", () => {
     fireEvent.click(registrar);
 
     expect(await screen.findByRole("heading", { name: "Cambio registrado" })).toBeDefined();
-    expect(screen.getByText(/Estado actual: Realizada/)).toBeDefined();
     // El detalle de la confirmación vive junto al anuncio con foco.
     const confirmationHeading = screen.getByRole("heading", { name: "Cambio registrado" });
     const confirmation = confirmationHeading.closest("div");
@@ -393,8 +379,33 @@ describe("detalle de la atención (TI2-115)", () => {
       throw new Error("Se esperaba el bloque de confirmación del cambio");
     }
     expect(within(confirmation).getByText(/Cambio registrado por el Backend/)).toBeDefined();
-    // El estado visible del detalle cambia con la misma representación.
-    expect(screen.getByText("Realizada")).toBeDefined();
+    // El estado visible del detalle cambia porque se volvió a leer, sin copia local.
+    expect(await screen.findByText("Realizada")).toBeDefined();
+  });
+
+  test("TI4-70: si la lectura posterior falla, el reintento solo vuelve a leer", async () => {
+    const port = puertoAgendaBase();
+    const changeAppointmentStatus = vi.fn(port.changeAppointmentStatus);
+    port.changeAppointmentStatus = changeAppointmentStatus;
+    const leerAtencion = port.getAppointment;
+    let lecturas = 0;
+    port.getAppointment = (id) => {
+      lecturas += 1;
+      return lecturas === 2
+        ? Promise.resolve({ status: "error", message: "No pudimos cargar la atención." })
+        : leerAtencion(id);
+    };
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-1");
+
+    expect(await screen.findByRole("heading", { name: "Detalle de la atención" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Cambiar a"), { target: { value: "completed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Realizada")).toBeDefined();
+    expect(changeAppointmentStatus).toHaveBeenCalledTimes(1);
+    expect(lecturas).toBe(3);
   });
 
   test("cancelación por CERETI muestra el motivo obligatorio y lo exige", async () => {
@@ -424,6 +435,49 @@ describe("detalle de la atención (TI2-115)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
 
     expect(await screen.findByRole("heading", { name: "Cambio registrado" })).toBeDefined();
+  });
+
+  test("TI4-70: el motivo rechazado se marca en su campo y el estado inválido como error general", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    const respuestas = [
+      {
+        status: "error" as const,
+        error: {
+          code: "appointment_fields_invalid" as const,
+          message: "Se requiere el motivo para cancelar la atención.",
+        },
+      },
+      {
+        status: "error" as const,
+        error: { code: "conflict" as const, message: "La atención ya no admite este cambio." },
+      },
+    ];
+    port.changeAppointmentStatus = () =>
+      Promise.resolve(respuestas.shift() ?? { status: "changed" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    expect(await screen.findByRole("heading", { name: "Detalle de la atención" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Cambiar a"), {
+      target: { value: "cancelled_by_cereti" },
+    });
+    const motivo = screen.getByLabelText("Motivo (obligatorio)");
+    fireEvent.change(motivo, { target: { value: "Motivo ficticio." } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+
+    const errorCampo = await screen.findByText("Se requiere el motivo para cancelar la atención.");
+    expect(errorCampo.id).toBe("status-change-reason-error");
+    expect(motivo.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(motivo);
+
+    fireEvent.click(screen.getByRole("button", { name: "Registrar cambio" }));
+
+    const errorGeneral = await screen.findByText("La atención ya no admite este cambio.");
+    expect(errorGeneral.id).toBe("");
+    expect(motivo.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.queryByRole("heading", { name: "Cambio registrado" })).toBeNull();
   });
 
   test("rechazo del cambio muestra la causa legible y conserva el estado", async () => {
@@ -791,6 +845,34 @@ describe("asistencia, reagendar y cancelar según el inicio (TI2-164)", () => {
       ),
     ).toBeDefined();
     expect(screen.getByText("Programada")).toBeDefined();
+  });
+
+  test("TI4-70: el selector pide la página siguiente solo con «Ver más horarios»", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    const SEGUNDO = { ...CUPO_FUTURO, id: "cupo-ficticio-segunda-pagina" };
+    const searchSlots = vi.fn<AgendaPort["searchSlots"]>((_filter, cursor) =>
+      Promise.resolve(
+        cursor === undefined
+          ? { status: "ok", slots: [CUPO_FUTURO], nextCursor: "c2" }
+          : { status: "ok", slots: [SEGUNDO] },
+      ),
+    );
+    port.searchSlots = searchSlots;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir otro horario" }));
+    const nuevo = await screen.findByLabelText("Nuevo horario");
+    expect(within(nuevo).getAllByRole("option")).toHaveLength(2);
+    expect(searchSlots).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver más horarios" }));
+
+    await waitFor(() => expect(within(nuevo).getAllByRole("option")).toHaveLength(3));
+    expect(searchSlots.mock.calls.map((call) => call[1])).toEqual([undefined, "c2"]);
+    expect(screen.queryByRole("button", { name: "Ver más horarios" })).toBeNull();
   });
 });
 

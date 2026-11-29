@@ -78,6 +78,28 @@ describe("TI2-149: campos que faltan", () => {
     });
   });
 
+  test("TI4-70: un horario invertido o con horas iguales se señala junto al campo; uno válido no", () => {
+    const enOrden = "La hora de término debe ser posterior a la de inicio.";
+    expect(
+      findMissingFields(
+        borradorCompleto({ availableFrom: "18:00", availableTo: "08:00" }),
+        "student",
+      ),
+    ).toEqual({ availableTime: enOrden });
+    expect(
+      findMissingFields(
+        borradorCompleto({ availableFrom: "10:00", availableTo: "10:00" }),
+        "student",
+      ),
+    ).toEqual({ availableTime: enOrden });
+    expect(
+      findMissingFields(
+        borradorCompleto({ availableFrom: "08:00", availableTo: "18:00" }),
+        "student",
+      ),
+    ).toEqual({});
+  });
+
   test("un horario a medias se señala; completo o vacío no", () => {
     expect(
       findMissingFields(borradorCompleto({ availableFrom: "09:00" }), "student"),

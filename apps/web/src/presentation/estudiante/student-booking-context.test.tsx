@@ -11,7 +11,18 @@ import { BookingContextGate } from "./student-booking-context.tsx";
 let mockedOwned: { page: Array<Record<string, unknown>> } | undefined;
 const findBookingProfessionals = vi.fn();
 
-vi.mock("convex/react", () => ({ useQuery: () => mockedOwned }));
+// Como el Backend (TI4-84): con `status` solo entrega los de ese estado.
+vi.mock("convex/react", () => ({
+  useQuery: (_query: unknown, args: { status?: string }) =>
+    mockedOwned === undefined
+      ? undefined
+      : {
+          ...mockedOwned,
+          page: mockedOwned.page.filter(
+            (item) => args.status === undefined || item.status === args.status,
+          ),
+        },
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, search }: { children: string; search: { accompanimentId: string } }) => (

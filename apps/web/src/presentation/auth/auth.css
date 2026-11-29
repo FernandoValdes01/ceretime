@@ -7,7 +7,7 @@
   padding: 32px;
   margin: 40px auto;
   max-width: 480px;
-  font-family: "Fira Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   color: #1b1c1c;
   line-height: 1.6;
 }

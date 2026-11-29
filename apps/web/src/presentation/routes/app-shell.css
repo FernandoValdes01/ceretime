@@ -11,7 +11,7 @@ html {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  font-family: "Fira Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   color: var(--ct-ink);
   line-height: 1.6;
 }
@@ -235,7 +235,8 @@ html {
   color: var(--ct-primary);
 }
 
-/* Logo institucional en el lateral: recorte circular del emblema. */
+/* Logo institucional: recorte circular del emblema, en la cabecera y en el lateral. */
+.app-shell__mark--logo,
 .app-shell__sidebar .app-shell__mark--logo {
   background: none;
   border-radius: 50%;

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import type { ListSpacesResult, SaveSpaceInput } from "../../application/agenda/agenda-port.ts";
 import type { Space } from "../../../../../convex/domain/index.ts";
-import { getAgendaPort } from "./professional-availability-data.ts";
+import { getAgendaPort } from "../../composition/agenda.ts";
 
 /**
  * Lectura y validación de formato del editor de espacios del Administrador
  * (TI2-04, escritura real TI2-169).
  *
- * Un solo puerto vigente: el singleton de gestión (TI2-103) con el adaptador
+ * Un solo puerto vigente: el del punto de composición (TI4-70) con el adaptador
  * Convex (TI2-125, escritura TI2-148/TI2-169) contra `api.presentation.spaces`.
  * La lectura responde `undefined` mientras carga; los fallos técnicos se
  * traducen al estado `error` tipado y la denegación al estado `denied`

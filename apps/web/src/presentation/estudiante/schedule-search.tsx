@@ -16,6 +16,9 @@ import {
   type SlotSearchResult,
 } from "../../application/agenda/agenda-port.ts";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { LoadMoreSlots } from "../shared/load-more-slots.tsx";
+import type { PagedSlotSearch } from "../shared/use-paged-slot-search.ts";
+import { SECONDARY_BUTTON_CLASS } from "./student-page-classes.ts";
 import "../routes/student-portal.css";
 
 /**
@@ -82,7 +85,7 @@ function ScheduleSearchBody({ context }: { context: SlotSearchContext }) {
     rescheduleAppointmentId: search.rescheduleAppointmentId,
   };
   const [attempt, setAttempt] = useState(0);
-  const result = useSlotSearch(modality, attempt, context);
+  const slotSearch = useSlotSearch(modality, attempt, context);
 
   function setModality(next: SlotModalityFilter) {
     // Reemplaza la entrada del historial: cambiar el filtro no es una página nueva.
@@ -118,7 +121,7 @@ function ScheduleSearchBody({ context }: { context: SlotSearchContext }) {
       <SlotSearchContent
         accompanimentId={context.accompanimentId}
         carried={carried}
-        result={result}
+        search={slotSearch}
         onRetry={() => setAttempt((count) => count + 1)}
       />
     </>
@@ -128,23 +131,23 @@ function ScheduleSearchBody({ context }: { context: SlotSearchContext }) {
 function SlotSearchContent({
   accompanimentId,
   carried,
-  result,
+  search,
   onRetry,
 }: {
   accompanimentId: string;
   carried: CarriedSearch;
-  result: ReturnType<typeof useSlotSearch>;
+  search: PagedSlotSearch;
   onRetry: () => void;
 }) {
   return (
     <>
       <span role="status" aria-live="polite" className="sr-only">
-        {searchAnnouncement(result)}
+        {searchAnnouncement(search.result)}
       </span>
       <SlotSearchResult
         accompanimentId={accompanimentId}
         carried={carried}
-        result={result}
+        search={search}
         onRetry={onRetry}
       />
     </>
@@ -171,22 +174,23 @@ function searchAnnouncement(result: SlotSearchResult | undefined): string {
   if (result.status === "denied") {
     return "Sin acceso a los horarios.";
   }
-  return result.slots.length === 1
-    ? "1 cupo disponible."
-    : `${result.slots.length} cupos disponibles.`;
+  const count =
+    result.slots.length === 1 ? "1 cupo disponible." : `${result.slots.length} cupos disponibles.`;
+  return result.nextCursor === undefined ? count : `${count} Hay más horarios para cargar.`;
 }
 
 function SlotSearchResult({
   accompanimentId,
   carried,
-  result,
+  search,
   onRetry,
 }: {
   accompanimentId: string;
   carried: CarriedSearch;
-  result: ReturnType<typeof useSlotSearch>;
+  search: PagedSlotSearch;
   onRetry: () => void;
 }) {
+  const { result } = search;
   if (result === undefined) {
     return <p className="student-portal__loading">Cargando horarios…</p>;
   }
@@ -233,14 +237,37 @@ function SlotSearchResult({
     );
   }
 
+  const loadMore = (
+    <LoadMoreSlots
+      search={search}
+      buttonClassName={SECONDARY_BUTTON_CLASS}
+      errorClassName="student-portal__error"
+    />
+  );
+
+  // Sin cupos de esta modalidad entre los cargados, pero quedan páginas (TI4-70).
+  if (result.slots.length === 0) {
+    return (
+      <div className="student-portal__empty">
+        <p className="student-portal__empty-title">
+          No hay horarios de esta modalidad entre los cargados.
+        </p>
+        {loadMore}
+      </div>
+    );
+  }
+
   // La clave devuelve la vista a la primera semana con cupos al cambiar de filtro.
   return (
-    <SlotWeeks
-      key={carried.modality}
-      slots={result.slots}
-      accompanimentId={accompanimentId}
-      carried={carried}
-    />
+    <>
+      <SlotWeeks
+        key={carried.modality}
+        slots={result.slots}
+        accompanimentId={accompanimentId}
+        carried={carried}
+      />
+      {loadMore}
+    </>
   );
 }
 

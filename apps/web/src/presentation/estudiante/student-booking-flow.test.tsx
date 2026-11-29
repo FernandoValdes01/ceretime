@@ -57,7 +57,7 @@ type Returns<F extends FunctionReference<"query" | "mutation">> = FunctionReturn
 const fn = api.presentation;
 const BOOK = getFunctionName(fn.appointments.bookAppointment);
 const CANCEL = getFunctionName(fn.appointments.cancelAppointment);
-const SEARCH = getFunctionName(fn.availability.searchSlots);
+const SEARCH = getFunctionName(fn.availability.searchAccompanimentSlots);
 const BOOKABLE = getFunctionName(fn.availability.listBookableProfessionals);
 const SESSION_STATE = getFunctionName(fn.session.getSessionState);
 const DEMO_ACCESS = getFunctionName(fn.session.getDemoAccess);
@@ -73,6 +73,15 @@ const IN_PERSON_SLOT = {
   endAt: Date.UTC(2026, 10, 10, 14, 0),
   modality: "inPerson",
   spaceId: "espacio-1",
+  // La búsqueda del acompañamiento trae la sala de cada cupo (TI4-84).
+  space: {
+    campus: "Campus Ficticio",
+    building: "A",
+    floor: "1",
+    room: "101",
+    accessConditions: "",
+    arrivalInstructions: "",
+  },
   version: "v1",
 } as const;
 
@@ -111,6 +120,11 @@ const OWN_ACCOMPANIMENT_VIEW = {
   view: "full",
 } as const;
 
+type ClosedAccompanimentView = Omit<typeof OWN_ACCOMPANIMENT_VIEW, "_id" | "status"> & {
+  _id: Id<"accompaniments">;
+  status: "closed";
+};
+
 const denied = () => new ConvexError(UNAUTHORIZED_ERROR_MESSAGE);
 const conflict = () =>
   new ConvexError({ code: CONFLICT_ERROR_CODE, message: CONFLICT_ERROR_MESSAGE });
@@ -135,6 +149,10 @@ function createFakeBackend() {
   const calls: Call[] = [];
   const interceptors = new Map<string, Interceptor[]>();
   const listeners = new Set<() => void>();
+  // Acompañamientos del Estudiante; los cerrados se agregan por prueba (TI4-70).
+  let owned: ReadonlyArray<typeof OWN_ACCOMPANIMENT_VIEW | ClosedAccompanimentView> = [
+    OWN_ACCOMPANIMENT_VIEW,
+  ];
   const appointments: StoredAppointment[] = [];
   let slots: ReadonlyArray<typeof IN_PERSON_SLOT | typeof ONLINE_SLOT> = [
     IN_PERSON_SLOT,
@@ -215,13 +233,21 @@ function createFakeBackend() {
     [SESSION_STATE]: (): Returns<typeof fn.session.getSessionState> =>
       mockedSession ?? { status: "unauthenticated" },
     [DEMO_ACCESS]: (): Returns<typeof fn.session.getDemoAccess> => ({ enabled: false }),
-    [getFunctionName(fn.accompaniments.listOwnedAccompaniments)]: (): Returns<
-      typeof fn.accompaniments.listOwnedAccompaniments
-    > => ({
-      page: [OWN_ACCOMPANIMENT_VIEW],
-      isDone: true,
-      continueCursor: "",
-    }),
+    [getFunctionName(fn.accompaniments.listOwnedAccompaniments)]: (
+      args,
+    ): Returns<typeof fn.accompaniments.listOwnedAccompaniments> => {
+      // Como el Backend (TI4-84): filtra por estado antes de paginar.
+      const { status, paginationOpts } = args as {
+        status?: string;
+        paginationOpts: { numItems: number };
+      };
+      const matching = owned.filter((view) => status === undefined || view.status === status);
+      return {
+        page: matching.slice(0, paginationOpts.numItems),
+        isDone: matching.length <= paginationOpts.numItems,
+        continueCursor: "",
+      };
+    },
     [getFunctionName(fn.accompaniments.getAccompaniment)]: (
       args,
     ): Returns<typeof fn.accompaniments.getAccompaniment> => {
@@ -262,7 +288,7 @@ function createFakeBackend() {
       assertOwn(args.accompanimentId);
       return { professionalIds: assignmentRevoked ? [] : [PROFESSIONAL], version: "v1" };
     },
-    [SEARCH]: (args): Returns<typeof fn.availability.searchSlots> => {
+    [SEARCH]: (args): Returns<typeof fn.availability.searchAccompanimentSlots> => {
       assertOwn(args.accompanimentId);
       if (slots.length === 0) {
         return {
@@ -373,6 +399,17 @@ function createFakeBackend() {
       queue.push(() => gate);
       interceptors.set(name, queue);
       return release;
+    },
+    /** El Estudiante tiene antes `count` acompañamientos cerrados (TI4-70). */
+    withClosedAccompaniments: (count: number) => {
+      owned = [
+        ...Array.from({ length: count }, (_, index) => ({
+          ...OWN_ACCOMPANIMENT_VIEW,
+          _id: `acompanamiento-cerrado-${index}` as Id<"accompaniments">,
+          status: "closed" as const,
+        })),
+        OWN_ACCOMPANIMENT_VIEW,
+      ];
     },
     /** Otra persona toma el cupo: la próxima reserva responde conflicto. */
     takeSlot: (slotId: string) => {
@@ -520,6 +557,16 @@ async function confirmarCupo() {
 }
 
 describe("selección, confirmación y lectura reactiva (TI2-124)", () => {
+  test("TI4-70: con 50 acompañamientos cerrados y uno activo, el Estudiante puede reservar", async () => {
+    backend.withClosedAccompaniments(50);
+    renderAt(HORARIOS);
+
+    expect(await screen.findByRole("link", { name: /Martes 10 de noviembre.*101/ })).toBeDefined();
+    expect(
+      backend.callsTo(getFunctionName(fn.accompaniments.listOwnedAccompaniments))[0]?.args,
+    ).toMatchObject({ status: "active" });
+  });
+
   test("busca, elige y confirma con los argumentos del contrato", async () => {
     const router = renderAt(HORARIOS);
 
@@ -539,7 +586,7 @@ describe("selección, confirmación y lectura reactiva (TI2-124)", () => {
     expect(backend.callsTo(BOOK).map((call) => call.args)).toEqual([BOOKING_ARGS]);
   });
 
-  test("la búsqueda pide los cupos del acompañamiento propio y del profesional reservable", async () => {
+  test("la búsqueda pide los cupos del acompañamiento propio, sin elegir profesional en la Web", async () => {
     renderAt(HORARIOS);
     await screen.findByRole("link", { name: /Martes 10 de noviembre/ });
 
@@ -548,8 +595,10 @@ describe("selección, confirmación y lectura reactiva (TI2-124)", () => {
     });
     expect(backend.callsTo(SEARCH)[0]?.args).toMatchObject({
       accompanimentId: OWN_ACCOMPANIMENT,
-      professionalId: PROFESSIONAL,
     });
+    // El servidor reúne a los profesionales: la Web ya no busca uno por uno.
+    expect(backend.callsTo(SEARCH)[0]?.args).not.toHaveProperty("professionalId");
+    expect(backend.callsTo(SEARCH)).toHaveLength(1);
   });
 
   test("la atención confirmada aparece en el detalle con el mismo dato del Backend", async () => {
@@ -746,7 +795,7 @@ describe("atenciones propias tras reservar (TI2-124 sobre TI2-114)", () => {
 
   test("la lista abierta refleja reserva y cancelación sin recargar", async () => {
     renderAt(ATENCIONES);
-    expect(await screen.findByText(/No tienes atenciones en/)).toBeDefined();
+    expect(await screen.findByText(/No tienes atenciones del/)).toBeDefined();
 
     let appointmentId = "";
     act(() => {

@@ -113,7 +113,8 @@ function CoordinationForm({
   const [confirmed, setConfirmed] = useState<Confirmed | null>(null);
   const confirmationRef = useRef<HTMLParagraphElement>(null);
   const ids = useId();
-  const search = useProfessionalSlots({ accompanimentId, professionalIds: [callerId] }, attempt);
+  const slots = useProfessionalSlots({ accompanimentId, professionalIds: [callerId] }, attempt);
+  const search = slots.result;
 
   useEffect(() => {
     if (confirmed !== null) {
@@ -213,6 +214,7 @@ function CoordinationForm({
           id={`${ids}-slot`}
           label="Horario"
           search={search}
+          more={slots}
           value={slotId}
           onChange={(next) => {
             setSlotId(next);
