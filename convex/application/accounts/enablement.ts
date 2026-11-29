@@ -7,6 +7,7 @@ import {
   checkEnablement,
   checkInternEnablement,
   checkTestProfessionalEnablement,
+  isFirstLoginBootstrapProfile,
   isPersonalProfessionalActive,
   toRevocationReason,
   validateBootstrapCandidate,
@@ -604,6 +605,13 @@ export type BootstrapAdminInput = {
  * entorno documentado en `domain/accounts/enablement.md`. El correo debe ser
  * institucional de personal (`@uct.cl`) y la cuenta nace habilitada y
  * vigente, con fecha de arranque y sin actor previo.
+ *
+ * Si la identidad ya entró y su primer ingreso le dejó el perfil de personal
+ * pendiente con ese mismo correo, el arranque convierte ese perfil en vez de
+ * crear otro (`isFirstLoginBootstrapProfile`): el `tokenIdentifier` solo
+ * existe después de iniciar sesión, así que sin esto el primer Administrador
+ * de un deployment nuevo no se podía crear. Cualquier otro perfil de esa
+ * identidad se sigue rechazando.
  */
 export async function ensureBootstrapAdmin(
   accounts: AccountStore,
@@ -628,7 +636,15 @@ export async function ensureBootstrapAdmin(
 
   const duplicate = await accounts.findProfileByTokenIdentifier(tokenIdentifier);
   if (duplicate !== null) {
-    throw new Error("Ya existe un perfil para esta identidad");
+    if (!isFirstLoginBootstrapProfile(duplicate, email)) {
+      throw new Error("Ya existe un perfil para esta identidad");
+    }
+    await accounts.promoteToBootstrapAdmin({
+      userId: duplicate._id,
+      fullName,
+      enabledAt: Date.now(),
+    });
+    return duplicate._id;
   }
 
   // Unicidad de correo (TI2-17): el arranque tampoco puede duplicar el

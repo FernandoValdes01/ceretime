@@ -75,6 +75,16 @@ export interface AccountStore extends AccountReader {
     readonly revokedAt: number;
     readonly reason?: string;
   }): Promise<void>;
+  /**
+   * Convierte el perfil pendiente del primer ingreso en la cuenta
+   * administrativa inicial, ya habilitada y sin actor, con su evento en el
+   * historial.
+   */
+  promoteToBootstrapAdmin(input: {
+    readonly userId: Id<"users">;
+    readonly fullName: string;
+    readonly enabledAt: number;
+  }): Promise<void>;
   /** Crea la cuenta administrativa inicial, ya habilitada. */
   insertBootstrapAdmin(input: {
     readonly email: string;
