@@ -246,7 +246,7 @@ Barreras encontradas: ninguna, porque no hubo exploración manual. Esto no es un
 
 ### Resultados de TI4-89: persistencia y permisos
 
-Corte: 28/11/2026, sobre `main` más las PR apiladas de TI4-86, TI4-81 y TI4-88. Responsable: Vicente Rivera (TI4).
+Corte: 28/11/2026, sobre `main` con TI4-86, TI4-81 y TI4-88 ya fusionadas. Responsable: Vicente Rivera (TI4).
 
 No se ejecutó ningún cruce entre Web y Mobile (solicitud creada en un cliente y revisada en el otro, ni usuarios distintos en dispositivos reales), ni se usaron identidades de prueba que permitan iniciar sesión. Por eso ningún caso de esta matriz queda aprobado: aprobar exige observar ambos clientes, y un test automatizado aislado no acredita ese recorrido. Este registro **no cierra el alcance completo de TI4-89**.
 
@@ -262,6 +262,7 @@ Evidencia automatizada de apoyo, que no aprueba ningún caso de la matriz: el 28
 
 Hallazgos: ninguno registrado, porque no hubo ejecución manual. Esto no es una constancia de ausencia de fallos. Al ejecutar, registrar cada hallazgo con severidad y dueño según el registro de arriba.
 
+||||||| d838748f
 ### Resultados
 
 Sin ejecuciones registradas. Quedan pendientes las identidades que permitan iniciar sesión, la asociación de casos de la línea base S1 y la comprobación de las entregas habilitantes en el entorno de S4. El cierre documental de TI4-90 no aprueba las funciones ni resuelve el bloqueo de TI4-72.
