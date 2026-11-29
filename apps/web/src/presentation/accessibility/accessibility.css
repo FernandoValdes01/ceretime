@@ -13,20 +13,18 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0.5rem;
-  border-radius: 9999px;
+  border-radius: 0.75rem;
   border: 2px solid var(--ct-primary);
-  background: var(--ct-tonal);
+  background: var(--ct-card);
   color: var(--ct-primary);
   font-family: inherit;
   font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.15s ease;
 }
 
 .a11y-button:hover {
-  background: #e6f2f0;
+  background: var(--ct-tonal);
 }
 
 .a11y-button:focus-visible {
@@ -292,11 +290,5 @@
 
   .a11y-button:hover {
     background: var(--ct-tonal);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .a11y-button {
-    transition: none;
   }
 }

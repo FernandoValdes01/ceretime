@@ -33,7 +33,7 @@ function AccessibilityIcon() {
 /**
  * Botón y panel de accesibilidad (rescate del mockup v0).
  *
- * Sin librerías externas de iconos: botón píldora con objetivos de 44 px,
+ * Sin librerías externas de iconos: símbolo SVG local con objetivos de 44 px,
  * cierre con Escape o clic fuera y retorno del foco al botón.
  */
 export function AccessibilityMenu() {
