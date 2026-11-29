@@ -88,7 +88,9 @@ test("reiniciar descarta cambios de todos los roles y una escritura tardía del 
   jest.useFakeTimers();
   const previous = mobileDependencies.studentRequestSubmitter;
   const pending = previous.submitStudentRequest(content);
-  await mobileDependencies.administratorAccountsPort.enableInternAccount("intern-account-1");
+  await mobileDependencies.administratorAccountsPort.enableStaffAccount(
+    "staff-account-professional-1",
+  );
   await mobileDependencies.professionalReviewPort.performProfessionalRequestAction(
     "SOL-PRO-001",
     "startReview",
@@ -102,8 +104,8 @@ test("reiniciar descarta cambios de todos los roles y una escritura tardía del 
     ),
   ).toBe(false);
   expect(
-    (await mobileDependencies.administratorAccountsPort.readInternAccounts()).find(
-      (item) => item.id === "intern-account-1",
+    (await mobileDependencies.administratorAccountsPort.readStaffAccounts("professional")).find(
+      (item) => item.id === "staff-account-professional-1",
     )?.status,
   ).toBe("pending");
   expect(
