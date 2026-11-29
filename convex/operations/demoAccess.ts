@@ -13,10 +13,13 @@ import {
 } from "../domain/auth/demo_access";
 import type { ApiResult } from "../domain/errors/api_error";
 import type { Role } from "../domain/identity/roles";
+import { ACCESS_NEED_OPTIONS } from "../domain/requests/request";
 import {
   accompanimentAssignmentStore,
+  accompanimentNeedsAtDateReader,
   accompanimentOpener,
   findProfileByTokenIdentifier,
+  saveVersionedAccessNeeds,
 } from "../infrastructure/accompaniments/repository";
 import { findUserByEmail } from "../infrastructure/accounts/repository";
 import { internalNotificationEventRecorder } from "../infrastructure/notifications/repository";
@@ -151,6 +154,83 @@ const SUPPORT_STUDENTS = {
   accepted: { email: "demo.apoyo2@alu.uct.cl", fullName: "Estudiante de Apoyo Dos" },
 } as const;
 
+function needLabel(id: string): string {
+  const option = ACCESS_NEED_OPTIONS.find((candidate) => candidate.id === id);
+  if (option === undefined) throw new Error(`No existe la necesidad de acceso ${id}`);
+  return option.label;
+}
+
+// La compatibilidad compara cada línea de las necesidades con cada línea de las
+// condiciones de la sala, tal cual, y en línea no hay apoyos declarados: solo
+// los cupos presenciales de la «Sala de Prueba» pueden ser compatibles. Por eso
+// la sala declara etiquetas del catálogo que elige el Estudiante, y cada
+// solicitud de apoyo pide una de ellas.
+const DEMO_SPACE = {
+  campus: "San Francisco",
+  building: "Demo",
+  floor: "1",
+  room: "Sala de Prueba",
+} as const;
+const DEMO_SPACE_CONDITIONS = [
+  "physically-accessible-room",
+  "reduced-stimulation",
+  "extended-communication-time",
+  "written-communication",
+]
+  .map(needLabel)
+  .join("\n");
+const SUPPORT_NEEDS = {
+  received: needLabel("written-communication"),
+  accepted: needLabel("extended-communication-time"),
+} as const satisfies Record<keyof typeof SUPPORT_STUDENTS, string>;
+
+/**
+ * Corrige los datos de una carga anterior, cuyas necesidades no coincidían con
+ * la sala y dejaban sin cupos al acompañamiento de apoyo. Solo toca la
+ * «Sala de Prueba» y las filas de los estudiantes de apoyo; si ya coinciden,
+ * no escribe nada.
+ */
+async function alignDemoNeeds(ctx: MutationCtx, professionalId: Id<"users">): Promise<void> {
+  const space = await ctx.db
+    .query("spaces")
+    .withIndex("by_campus_and_building_and_floor_and_room", (q) =>
+      q
+        .eq("campus", DEMO_SPACE.campus)
+        .eq("building", DEMO_SPACE.building)
+        .eq("floor", DEMO_SPACE.floor)
+        .eq("room", DEMO_SPACE.room),
+    )
+    .unique();
+  if (space !== null && space.accessConditions !== DEMO_SPACE_CONDITIONS) {
+    await ctx.db.patch(space._id, { accessConditions: DEMO_SPACE_CONDITIONS });
+  }
+  for (const key of ["received", "accepted"] as const) {
+    const student = await findUserByEmail(ctx, SUPPORT_STUDENTS[key].email);
+    if (student === null) continue;
+    const accessNeeds = SUPPORT_NEEDS[key];
+    const requests = await ctx.db
+      .query("requests")
+      .withIndex("by_student", (q) => q.eq("studentId", student._id))
+      .take(10);
+    const accompaniments = await ctx.db
+      .query("accompaniments")
+      .withIndex("by_student", (q) => q.eq("studentId", student._id))
+      .take(10);
+    for (const row of requests) {
+      if (row.accessNeeds !== accessNeeds) await ctx.db.patch(row._id, { accessNeeds });
+    }
+    // Por el historial de necesidades, como una edición normal: la agenda evalúa
+    // cada atención con la versión vigente a su fecha, no con esta copia.
+    const now = Date.now();
+    for (const row of accompaniments) {
+      const current = await accompanimentNeedsAtDateReader(ctx).findNeedsAt(row._id, now);
+      const currentText = current?.needs.map((need) => need.label).join("\n");
+      if (row.accessNeeds === accessNeeds && currentText === accessNeeds) continue;
+      await saveVersionedAccessNeeds(ctx, row._id, accessNeeds, professionalId, now);
+    }
+  }
+}
+
 /**
  * Agenda y solicitudes de la demo, una sola vez por deployment: si la
  * Profesional de prueba ya tiene bloques, no escribe nada.
@@ -167,11 +247,8 @@ async function seedDataset(
   if (existingBlock !== null) return false;
 
   const spaceId = await ctx.db.insert("spaces", {
-    campus: "San Francisco",
-    building: "Demo",
-    floor: "1",
-    room: "Sala de Prueba",
-    accessConditions: "Sala con acceso sin escaleras.",
+    ...DEMO_SPACE,
+    accessConditions: DEMO_SPACE_CONDITIONS,
     accessInstructions: "Entrada principal del primer piso.",
     isActive: true,
   });
@@ -213,7 +290,7 @@ async function seedDataset(
     });
   }
 
-  const register = async (key: keyof typeof SUPPORT_STUDENTS, accessNeeds: string) =>
+  const register = async (key: keyof typeof SUPPORT_STUDENTS) =>
     registered(
       await registerRequest(
         {
@@ -222,7 +299,7 @@ async function seedDataset(
           notifications: internalNotificationEventRecorder(ctx),
           now: Date.now,
         },
-        { tokenIdentifier: supportToken(key), submission: { accessNeeds } },
+        { tokenIdentifier: supportToken(key), submission: { accessNeeds: SUPPORT_NEEDS[key] } },
       ),
     );
   const asProfessional = {
@@ -234,13 +311,10 @@ async function seedDataset(
   };
 
   // Una solicitud recibida que la Profesional puede tomar en vivo.
-  await register(
-    "received",
-    "Material de clases en formato digital compatible con lector de pantalla.",
-  );
+  await register("received");
 
   // Un acompañamiento ya aceptado y asignado al Practicante de prueba.
-  const accepted = await register("accepted", "Tiempo adicional en evaluaciones escritas.");
+  const accepted = await register("accepted");
   registered(
     await takeRequest(asProfessional, {
       tokenIdentifier: professionalToken,
@@ -289,7 +363,9 @@ export const seed = internalMutation({
     if (professionalId === undefined || internId === undefined || professionalToken === undefined) {
       throw new Error("Faltan las cuentas de prueba de Profesional y Practicante");
     }
-    return await seedDataset(ctx, { professionalId, internId }, professionalToken);
+    const datasetLoaded = await seedDataset(ctx, { professionalId, internId }, professionalToken);
+    await alignDemoNeeds(ctx, professionalId);
+    return datasetLoaded;
   },
 });
 

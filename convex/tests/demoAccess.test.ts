@@ -2,7 +2,9 @@
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
+import type { MutationCtx } from "../_generated/server";
 import { DEMO_ACCOUNTS } from "../domain/auth/demo_access";
+import { accompanimentNeedsAtDateReader } from "../infrastructure/accompaniments/repository";
 import schema from "../schema";
 
 const modules = import.meta.glob("../**/*.ts");
@@ -94,6 +96,126 @@ test("el Practicante ve el acompañamiento asignado y la Profesional tiene agend
   const blocks = await t.run(async (ctx) => await ctx.db.query("availabilityBlocks").collect());
   expect(blocks).toHaveLength(10);
   expect(new Set(blocks.map((block) => block.weekday))).toEqual(new Set([1, 2, 3, 4, 5]));
+});
+
+/** Cupos de la próxima semana para el acompañamiento sembrado, vistos por la Profesional. */
+async function searchSeededAccompaniment(t: ReturnType<typeof convexTest>) {
+  const accompaniment = await t.run(async (ctx) => await ctx.db.query("accompaniments").first());
+  if (accompaniment === null) throw new Error("Falta el acompañamiento de la carga");
+  const civilDate = (daysAhead: number) =>
+    new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+  return await t
+    .withIdentity(identityOf("professional"))
+    .query(api.presentation.availability.searchAccompanimentSlots, {
+      accompanimentId: accompaniment._id,
+      from: civilDate(7),
+      to: civilDate(13),
+      limit: 20,
+      version: "v1",
+    });
+}
+
+const OLD_ACCOMPANIMENT_NEEDS = "Tiempo adicional en evaluaciones escritas.";
+
+/** Historial con solo la necesidad anterior, como lo dejó la migración en una carga anterior. */
+async function insertOldNeedVersions(ctx: MutationCtx) {
+  for (const version of await ctx.db.query("accompanimentNeeds").collect()) {
+    await ctx.db.delete(version._id);
+  }
+  for (const row of await ctx.db.query("accompaniments").collect()) {
+    await ctx.db.insert("accompanimentNeeds", {
+      accompanimentId: row._id,
+      accessNeeds: OLD_ACCOMPANIMENT_NEEDS,
+      validFrom: 1,
+      createdAt: 1,
+    });
+  }
+}
+
+/** Necesidades con que la agenda evaluaría una atención del acompañamiento en una semana. */
+async function futureNeeds(t: ReturnType<typeof convexTest>) {
+  return await t.run(async (ctx) => {
+    const accompaniment = await ctx.db.query("accompaniments").first();
+    if (accompaniment === null) throw new Error("Falta el acompañamiento de la carga");
+    const found = await accompanimentNeedsAtDateReader(ctx).findNeedsAt(
+      accompaniment._id,
+      Date.now() + 7 * 86_400_000,
+    );
+    return found?.needs.map((need) => need.label).join("\n");
+  });
+}
+
+test("la Profesional puede coordinar en la Sala de Prueba el acompañamiento de la carga", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+
+  const search = await searchSeededAccompaniment(t);
+  if (search.status !== "available") throw new Error(`Sin cupos: ${JSON.stringify(search)}`);
+  expect(search.items.length).toBeGreaterThan(0);
+  expect(search.items.every((slot) => slot.modality === "inPerson")).toBe(true);
+});
+
+test("repetir la carga corrige las necesidades de una carga anterior sin cupos", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  // Datos de la primera versión de la carga: ninguna sala cubría la necesidad.
+  const realConditions = "Rampa de acceso\nAscensor";
+  const realSpaceId = await t.run(async (ctx) => {
+    for (const space of await ctx.db.query("spaces").collect()) {
+      await ctx.db.patch(space._id, { accessConditions: "Sala con acceso sin escaleras." });
+    }
+    for (const row of await ctx.db.query("requests").collect()) {
+      await ctx.db.patch(row._id, { accessNeeds: "Material compatible con lector de pantalla." });
+    }
+    for (const row of await ctx.db.query("accompaniments").collect()) {
+      await ctx.db.patch(row._id, { accessNeeds: OLD_ACCOMPANIMENT_NEEDS });
+    }
+    await insertOldNeedVersions(ctx);
+    // Una sala real del catálogo, que la corrección no debe tocar.
+    return await ctx.db.insert("spaces", {
+      campus: "San Francisco",
+      building: "Real",
+      floor: "2",
+      room: "Sala 201",
+      accessConditions: realConditions,
+      accessInstructions: "Entrada lateral.",
+      isActive: true,
+    });
+  });
+  expect((await searchSeededAccompaniment(t)).status).toBe("no_compatible_slot");
+
+  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toBe(false);
+  expect((await searchSeededAccompaniment(t)).status).toBe("available");
+  const after = await t.run(async (ctx) => {
+    const received = await ctx.db
+      .query("users")
+      .withIndex("by_token_identifier", (q) => q.eq("tokenIdentifier", "demo-ficticio|received"))
+      .unique();
+    if (received === null) throw new Error("Falta el estudiante de apoyo de la solicitud recibida");
+    const requests = await ctx.db
+      .query("requests")
+      .withIndex("by_student", (q) => q.eq("studentId", received._id))
+      .collect();
+    return { requests, realSpace: await ctx.db.get(realSpaceId) };
+  });
+  expect(after.requests.map((request) => request.accessNeeds)).toEqual(["Comunicación escrita"]);
+  expect(after.realSpace?.accessConditions).toBe(realConditions);
+  expect(await futureNeeds(t)).toBe("Más tiempo para comunicarme");
+});
+
+test("repetir la carga corrige la versión de necesidades aunque la copia ya esté al día", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  // Historial migrado con la necesidad anterior: la agenda evalúa las
+  // atenciones con esta versión y las marcaría como «Requiere coordinación».
+  await t.run(insertOldNeedVersions);
+  expect(await futureNeeds(t)).toBe(OLD_ACCOMPANIMENT_NEEDS);
+
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  expect(await futureNeeds(t)).toBe("Más tiempo para comunicarme");
 });
 
 test("repetir la carga rehabilita los perfiles sin duplicar datos", async () => {
