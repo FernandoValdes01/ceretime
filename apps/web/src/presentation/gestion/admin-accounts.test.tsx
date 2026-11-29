@@ -34,7 +34,12 @@ let mockedBackendConfigured = true;
 let professionalPage: StaffAccountsPage | undefined;
 let adminPage: StaffAccountsPage | undefined;
 let listThrows: Error | null = null;
-let historialPage: unknown = undefined;
+let historial: { results: unknown[]; status: string; loadMore: (n: number) => void } = {
+  results: [],
+  status: "LoadingFirstPage",
+  loadMore: () => {},
+};
+const loadMoreHistorialMock = vi.fn();
 
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
@@ -55,7 +60,7 @@ vi.mock("./admin-accounts-data.ts", async (importOriginal) => {
     },
     useEnableStaffAccount: () => enableMock,
     useRevokeStaffAccount: () => revokeMock,
-    useAccountEnablements: () => historialPage,
+    useAccountEnablements: () => historial,
   };
 });
 
@@ -145,7 +150,8 @@ beforeEach(() => {
   professionalPage = undefined;
   adminPage = undefined;
   listThrows = null;
-  historialPage = undefined;
+  loadMoreHistorialMock.mockReset();
+  historial = { results: [], status: "LoadingFirstPage", loadMore: loadMoreHistorialMock };
   enableMock.mockReset();
   revokeMock.mockReset();
   enableMock.mockResolvedValue({ userId: "user-1" });
@@ -299,8 +305,8 @@ describe("cuentas de personal (TI2-169)", () => {
     comoAdministrador();
     professionalPage = pagina([cuenta({ _id: "user-1", institutionalStatus: "enabled" })]);
     adminPage = pagina([]);
-    historialPage = {
-      page: [
+    historial = {
+      results: [
         {
           _id: "hab-2",
           role: "professional",
@@ -317,8 +323,8 @@ describe("cuentas de personal (TI2-169)", () => {
           revocationReason: "Pausa de contrato ficticia.",
         },
       ],
-      isDone: true,
-      continueCursor: "",
+      status: "Exhausted",
+      loadMore: loadMoreHistorialMock,
     };
     renderAt("/administrador/cuentas");
 
@@ -330,6 +336,49 @@ describe("cuentas de personal (TI2-169)", () => {
     expect(ciclos[1].textContent).toContain("Revocada el");
     expect(ciclos[1].textContent).toContain("por Administración Ficticia");
     expect(ciclos[1].textContent).toContain("Motivo: Pausa de contrato ficticia.");
+  });
+
+  test("TI4-70: con más cambios, «Ver más cambios» pide la página siguiente", async () => {
+    comoAdministrador();
+    professionalPage = pagina([cuenta({ _id: "user-1", institutionalStatus: "enabled" })]);
+    adminPage = pagina([]);
+    historial = {
+      results: [
+        {
+          _id: "hab-2",
+          role: "professional",
+          enabledAt: Date.UTC(2026, 10, 20, 13, 0),
+          enabledByName: "Administración Ficticia",
+        },
+      ],
+      status: "CanLoadMore",
+      loadMore: loadMoreHistorialMock,
+    };
+    renderAt("/administrador/cuentas");
+
+    fireEvent.click(await openRowMenu("Profesional Uno", "Ver historial"));
+    const dialogo = await screen.findByRole("dialog", { name: "Historial de Profesional Uno" });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Ver más cambios" }));
+
+    expect(loadMoreHistorialMock).toHaveBeenCalledWith(20);
+  });
+
+  test("TI4-70: una cuenta habilitada sin eventos dice que el historial aún no está disponible", async () => {
+    comoAdministrador();
+    professionalPage = pagina([cuenta({ _id: "user-1", institutionalStatus: "enabled" })]);
+    adminPage = pagina([]);
+    historial = { results: [], status: "Exhausted", loadMore: loadMoreHistorialMock };
+    renderAt("/administrador/cuentas");
+
+    fireEvent.click(await openRowMenu("Profesional Uno", "Ver historial"));
+    const dialogo = await screen.findByRole("dialog", { name: "Historial de Profesional Uno" });
+
+    expect(
+      within(dialogo).getByText("El historial de esta cuenta todavía no está disponible."),
+    ).toBeDefined();
+    expect(
+      within(dialogo).queryByText("Esta cuenta no tiene habilitaciones registradas."),
+    ).toBeNull();
   });
 
   test("cancelar la revocación cierra el diálogo sin escribir", async () => {

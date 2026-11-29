@@ -25,7 +25,7 @@ import {
   useEnableStaffAccount,
   useRevokeStaffAccount,
   useStaffAccounts,
-  ENABLEMENT_HISTORY_LIMIT,
+  ENABLEMENT_HISTORY_PAGE_SIZE,
   type AccountEnablementEvent,
   type StaffAccountItem,
   type StaffAccountsPage,
@@ -464,7 +464,10 @@ function StaffAccountRow({
             className="admin-confirm"
           >
             <PanelErrorBoundary subject="el historial de la cuenta" tone="admin">
-              <EnablementHistory userId={account._id} />
+              <EnablementHistory
+                userId={account._id}
+                institutionalStatus={account.institutionalStatus}
+              />
             </PanelErrorBoundary>
             <div className="admin-confirm__actions">
               <button
@@ -576,31 +579,50 @@ function RevokeAccountDialog({
 }
 
 /** Historial de habilitaciones de una cuenta (TI4-84), con quién y cuándo. */
-function EnablementHistory({ userId }: { userId: StaffAccountItem["_id"] }) {
-  const history = useAccountEnablements(userId);
+function EnablementHistory({
+  userId,
+  institutionalStatus,
+}: {
+  userId: StaffAccountItem["_id"];
+  institutionalStatus: StaffAccountItem["institutionalStatus"];
+}) {
+  const { results, status, loadMore } = useAccountEnablements(userId);
 
-  if (history === undefined) {
+  if (status === "LoadingFirstPage") {
     return <LoadingState label="Cargando el historial…" />;
   }
 
-  if (history.page.length === 0) {
-    return <EmptyState title="Esta cuenta no tiene habilitaciones registradas." />;
+  if (results.length === 0) {
+    // Una cuenta habilitada o revocada sin eventos es anterior al historial:
+    // la migración `seedAccountEnablements` todavía no corre en ese deployment.
+    return institutionalStatus === "pending" ? (
+      <EmptyState title="Esta cuenta no tiene habilitaciones registradas." />
+    ) : (
+      <EmptyState title="El historial de esta cuenta todavía no está disponible." />
+    );
   }
 
+  const loadingMore = status === "LoadingMore";
   return (
     <>
       <ol className="m-0 mt-4 grid list-none gap-3 p-0">
-        {history.page.map((event) => (
+        {results.map((event) => (
           <li key={event._id}>
             <EnablementEventText event={event} />
           </li>
         ))}
       </ol>
-      {history.isDone ? null : (
-        <p className="student-portal__hint">
-          Se muestran los {ENABLEMENT_HISTORY_LIMIT} cambios más recientes.
-        </p>
-      )}
+      {status === "CanLoadMore" || loadingMore ? (
+        <button
+          type="button"
+          className="student-portal__btn student-portal__btn--ghost mt-4"
+          disabled={loadingMore}
+          aria-busy={loadingMore}
+          onClick={() => loadMore(ENABLEMENT_HISTORY_PAGE_SIZE)}
+        >
+          {loadingMore ? "Cargando…" : "Ver más cambios"}
+        </button>
+      ) : null}
     </>
   );
 }
