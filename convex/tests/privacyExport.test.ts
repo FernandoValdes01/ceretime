@@ -133,6 +133,61 @@ test("TI2-173: un bloqueo de accompaniment_requests excluye esa sección", async
   expect(data).not.toHaveProperty("accompanimentRequests");
 });
 
+test("TI2-173: la descarga no entrega accompanimentRequests con bloqueo vigente", async () => {
+  const t = convexTest(schema, modules);
+  const studentId = await seedUser(t, "ti173-dl", "student");
+  await seedUser(t, "ti173-dladm", "admin");
+  const professionalId = await seedUser(t, "ti173-dlprof", "admin");
+  const asStudent = t.withIdentity(identityFor("ti173-dl"));
+  const asAdmin = t.withIdentity(identityFor("ti173-dladm"));
+
+  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+    kind: "portability",
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+    requestId: receipt.id,
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+    requestId: receipt.id,
+    outcome: "granted",
+    reasons: "Se concede.",
+    version: VERSION,
+  });
+
+  await t.run(async (ctx: any) => {
+    await ctx.db.insert("requests", {
+      studentId,
+      status: "under_review",
+      accessNeeds: "necesidad",
+      createdAt: NOW,
+      takenBy: professionalId,
+    });
+  });
+
+  const exported = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  expect(JSON.parse(exported.content)).toHaveProperty("accompanimentRequests");
+
+  await t.run(async (ctx: any) => {
+    await ctx.db.insert("privacyBlocks", {
+      subjectId: studentId,
+      scope: "accompaniment_requests",
+      startsAt: NOW,
+      endsAt: NOW + 60_000,
+      createdBy: studentId,
+      createdAt: NOW,
+      reason: "Bloqueo de acompañamiento",
+    });
+  });
+
+  const downloaded = await asStudent.mutation(privacyApi.downloadPersonalData, {
+    exportId: exported.exportId,
+  });
+  const data = JSON.parse(downloaded.content);
+  expect(data).not.toHaveProperty("accompanimentRequests");
+});
+
 test("TI2-173: otra persona no puede usar la descarga", async () => {
   const t = convexTest(schema, modules);
   await seedUser(t, "ti173-a", "student");
