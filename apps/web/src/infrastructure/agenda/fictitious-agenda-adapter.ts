@@ -477,9 +477,19 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
       if (current === undefined) {
         return { status: "denied" };
       }
-      const { blockId: _blockId, ...fields } = input;
-      const { spaceId: _previousSpace, ...rest } = current;
-      blocks = blocks.map((block) => (block.id === input.blockId ? { ...rest, ...fields } : block));
+      // La sala anterior no se arrastra: un bloque en línea queda sin sala.
+      const updated: AvailabilityBlock = {
+        id: current.id,
+        professionalId: current.professionalId,
+        version: current.version,
+        weekday: input.weekday,
+        startMinute: input.startMinute,
+        endMinute: input.endMinute,
+        slotMinutes: input.slotMinutes,
+        modality: input.modality,
+        ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
+      };
+      blocks = blocks.map((block) => (block.id === input.blockId ? updated : block));
       return { status: "saved" };
     },
     async setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult> {
