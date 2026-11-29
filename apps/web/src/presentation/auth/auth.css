@@ -1,19 +1,13 @@
 /* Presentación de acceso institucional (TI2-3, TI2-187). Tokens de DESIGN.md. */
 
 /* Ancho completo solo en la vista de acceso: levanta el tope heredado de la
-   plantilla (`#root` a 1126px) y el relleno de `PublicMain`, sin afectar otras
-   rutas públicas (`/privacidad`, `/denegado` y 404). */
+   plantilla (`#root` a 1126px), sin afectar otras rutas públicas
+   (`/privacidad`, `/denegado` y 404). */
 #root:has(.auth-page) {
   width: 100%;
   max-width: none;
   border-inline: none;
   text-align: initial;
-}
-
-.app-shell__public:has(.auth-page) {
-  padding: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .auth-page {
@@ -23,7 +17,7 @@
   flex: 1;
   min-height: 100svh;
   width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   font-family: "Fira Sans", system-ui, "Segoe UI", Roboto, sans-serif;
   color: var(--ct-ink);
   background: var(--ct-page);
@@ -85,26 +79,30 @@
 .auth-header__brand {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 40rem) {
   .auth-header__brand {
+    flex-wrap: nowrap;
     gap: 1.25rem;
   }
 }
 
 .auth-header__uct-logo {
-  height: 3rem;
+  height: 44px;
   width: auto;
+  max-width: 100%;
   object-fit: contain;
   flex-shrink: 0;
 }
 
 @media (min-width: 40rem) {
   .auth-header__uct-logo {
-    height: 3.5rem;
+    height: 56px;
   }
 }
 
@@ -115,6 +113,12 @@
   flex-shrink: 0;
 }
 
+@media (max-width: 23.5rem) {
+  .auth-header__divider {
+    display: none;
+  }
+}
+
 .auth-header__unit {
   display: flex;
   flex-direction: column;
@@ -123,6 +127,7 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   min-width: 0;
+  max-width: 100%;
 }
 
 .auth-header__unit-abbr {
@@ -136,6 +141,7 @@
   font-size: 0.625rem;
   font-weight: 700;
   line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 .auth-header__unit-dept {
@@ -143,6 +149,7 @@
   font-size: 0.625rem;
   font-weight: 300;
   line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 @media (min-width: 40rem) {
@@ -178,8 +185,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem 1rem;
+  padding: 2rem 1rem 1rem;
   box-sizing: border-box;
+}
+
+.auth-stage:focus {
+  outline: none;
 }
 
 @media (min-width: 40rem) {
@@ -326,6 +337,7 @@
 
 .auth-button__label {
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .auth-button__arrow {
@@ -335,6 +347,16 @@
   height: 1.25rem;
   flex-shrink: 0;
   transition: transform 0.15s ease;
+}
+
+@media (max-width: 28rem) {
+  .auth-button {
+    padding: 0.75rem 2.5rem 0.75rem 1rem;
+  }
+
+  .auth-button__arrow {
+    right: 0.875rem;
+  }
 }
 
 .auth-button:hover:not(:disabled) .auth-button__arrow {
@@ -385,8 +407,7 @@
 
 /* Pie en verde profundo institucional con halo claro para contraste sobre el fondo. */
 .auth-footer {
-  margin-top: 1.5rem;
-  padding-inline: 1rem;
+  padding: 0.5rem 1rem 1.75rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -456,6 +477,11 @@
   box-shadow: none;
 }
 
+.hc .auth-card__medallion {
+  border: 2px solid var(--ct-ink);
+  box-shadow: none;
+}
+
 .hc .auth-button--primary {
   background: var(--ct-primary);
   border: 2px solid var(--ct-ink);
@@ -484,8 +510,39 @@
     box-shadow: none;
   }
 
+  .auth-header__divider {
+    background: var(--ct-ink);
+  }
+
+  .auth-header__unit {
+    color: var(--ct-ink);
+  }
+
   .auth-card {
     border: 2px solid var(--ct-ink);
     box-shadow: none;
+  }
+
+  .auth-card__medallion {
+    border: 2px solid var(--ct-ink);
+    box-shadow: none;
+  }
+
+  .auth-button--primary {
+    background: var(--ct-primary);
+    border: 2px solid var(--ct-ink);
+  }
+
+  .auth-button--primary:hover:not(:disabled) {
+    background: var(--ct-primary-hover);
+  }
+
+  .auth-footer {
+    text-shadow: none;
+  }
+
+  .auth-link,
+  .auth-footer__copy {
+    color: var(--ct-ink);
   }
 }

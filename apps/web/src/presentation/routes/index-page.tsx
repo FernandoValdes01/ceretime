@@ -3,6 +3,7 @@ import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-l
 import { isBackendConfigured } from "../../infrastructure/convex/convex-client.ts";
 import { AuthScreen } from "../auth/AuthScreen.tsx";
 import type { WebSessionAndRole, WebSessionState } from "../session/session-state.ts";
+import { PublicMain } from "./app-shell.tsx";
 import { useNavigateToPath } from "./navigation.ts";
 import { consumeReturnTarget } from "./return-target.ts";
 import { isPairCurrent, staffHomeForRole } from "./staff-portal-roles.ts";
@@ -64,10 +65,18 @@ export function IndexPage({
     return <AuthScreen />;
   }
   if (session === undefined) {
-    return <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>;
+    return (
+      <PublicMain>
+        <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>
+      </PublicMain>
+    );
   }
   if (session.status === "unauthenticated") {
     return <AuthScreen />;
   }
-  return <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>;
+  return (
+    <PublicMain>
+      <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>
+    </PublicMain>
+  );
 }

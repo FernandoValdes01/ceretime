@@ -16,22 +16,7 @@ import { authClient } from "../../infrastructure/auth/auth-client";
 import { isBackendConfigured, siteUrl } from "../../infrastructure/convex/convex-client";
 import "./auth.css";
 
-/** Lee el aviso inicial de error una sola vez al montar (TI2-14). Retira solo los parámetros de auth sin exponer el motivo ni borrar el resto de la URL. */
-function readInitialNotice(): string | null {
-  const notice = readAuthErrorNotice(window.location.search);
-  if (notice !== null) {
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname +
-        removeAuthErrorParams(window.location.search) +
-        window.location.hash,
-    );
-  }
-  return notice;
-}
-
-/** Marco común del acceso institucional (TI2-187): fondo gráfico, cabecera UCT | CERETI, tarjeta centrada y pie. */
+/** Marco común del acceso institucional (TI2-187): fondo gráfico, cabecera UCT | CERETI, contenido principal y pie. */
 function AuthShell({ children }: { children: ReactNode }) {
   const hasAccessibility = useContext(AccessibilityContext) !== null;
 
@@ -67,7 +52,7 @@ function AuthShell({ children }: { children: ReactNode }) {
         ) : null}
       </header>
 
-      <div className="auth-stage">
+      <main id="contenido" tabIndex={-1} className="auth-stage">
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-card__medallion-wrap">
             <div className="auth-card__medallion">
@@ -80,18 +65,18 @@ function AuthShell({ children }: { children: ReactNode }) {
           </div>
           {children}
         </section>
+      </main>
 
-        {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
-            enlace simple, porque el acceso también se muestra fuera del router. */}
-        <footer className="auth-footer">
-          <nav aria-label="Información de privacidad" className="auth-footer__nav">
-            <a className="auth-link" href="/privacidad">
-              Aviso de privacidad
-            </a>
-          </nav>
-          <p className="auth-footer__copy">© 2026 CERETI · Universidad Católica de Temuco</p>
-        </footer>
-      </div>
+      {/* El aviso es público (TI2-171): se lee antes de iniciar sesión. Un
+          enlace simple, porque el acceso también se muestra fuera del router. */}
+      <footer className="auth-footer">
+        <nav aria-label="Información de privacidad" className="auth-footer__nav">
+          <a className="auth-link" href="/privacidad">
+            Aviso de privacidad
+          </a>
+        </nav>
+        <p className="auth-footer__copy">© 2026 CERETI · Universidad Católica de Temuco</p>
+      </footer>
     </div>
   );
 }
@@ -126,13 +111,28 @@ function ButtonArrow() {
 export function AuthScreen() {
   const clientSession = authClient.useSession();
   const serverState = useQuery(api.presentation.session.getSessionState);
-  const [notice, setNotice] = useState<string | null>(readInitialNotice);
+  const [notice, setNotice] = useState<string | null>(() =>
+    readAuthErrorNotice(window.location.search),
+  );
   const [pendingPopulation, setPendingPopulation] = useState<InstitutionalPopulation | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [prevServerStatus, setPrevServerStatus] = useState<
     "authenticated" | "unauthenticated" | undefined
   >(undefined);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // Retira los parámetros de error OAuth tras montar (TI2-14) para no invocar
+  // `history.replaceState` durante el render mientras el router escucha cambios.
+  useEffect(() => {
+    if (readAuthErrorNotice(window.location.search) === null) return;
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname +
+        removeAuthErrorParams(window.location.search) +
+        window.location.hash,
+    );
+  }, []);
 
   const serverStatus = serverState?.status;
   const signedIn = serverStatus === "authenticated";

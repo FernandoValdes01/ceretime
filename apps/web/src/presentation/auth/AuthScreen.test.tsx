@@ -181,8 +181,26 @@ describe("presentación institucional y accesibilidad del acceso (TI2-187)", () 
       </AccessibilityProvider>,
     );
 
+    expect(screen.getByRole("banner")).toBeDefined();
+    expect(screen.getByRole("main").id).toBe("contenido");
+    expect(screen.getByRole("contentinfo")).toBeDefined();
+    expect(document.querySelectorAll("main").length).toBe(1);
+
     fireEvent.click(screen.getByRole("button", { name: "Opciones de accesibilidad" }));
     fireEvent.click(screen.getByRole("switch", { name: /Alto contraste/ }));
     expect(document.documentElement.classList.contains("hc")).toBe(true);
+  });
+
+  test("retira ?auth=error de la URL al montar sin error durante el render", async () => {
+    const previousUrl = window.location.pathname + window.location.search + window.location.hash;
+    window.history.replaceState(null, "", "/?auth=error&error=access_denied");
+    try {
+      render(<AuthScreen />);
+      expect(await screen.findByRole("alert")).toBeDefined();
+      expect(screen.getByRole("alert").textContent).toBe(GENERIC_AUTH_MESSAGES.signInError);
+      await waitFor(() => expect(window.location.search).toBe(""));
+    } finally {
+      window.history.replaceState(null, "", previousUrl);
+    }
   });
 });

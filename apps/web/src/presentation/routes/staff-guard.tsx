@@ -73,11 +73,7 @@ export function RequireStaffRole({
   // estado explícito en vez de un "Cargando…" indefinido. No expone
   // contenido protegido porque el portal nunca llega a mostrarse.
   if (!isBackendConfigured) {
-    return (
-      <PublicMain>
-        <AuthScreen />
-      </PublicMain>
-    );
+    return <AuthScreen />;
   }
   // El portal se oculta desde el primer render sin sesión o sin
   // confirmación, aunque el par anterior siga en memoria: tras perder la
