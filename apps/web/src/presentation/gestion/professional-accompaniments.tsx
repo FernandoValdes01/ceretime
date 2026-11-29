@@ -10,7 +10,7 @@ import {
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import { ACCESS_DENIED_MESSAGE, DeniedState, LoadingState } from "../shared/view-states.tsx";
 import {
@@ -86,7 +86,7 @@ export function ProfessionalAccompanimentsPage() {
         Acompañamientos
       </h1>
       <p>Los acompañamientos que tienes asignados, con su objetivo y su estado.</p>
-      <StudentPanelErrorBoundary subject="tus acompañamientos" level="section">
+      <PanelErrorBoundary subject="tus acompañamientos">
         <AssignedAccompanimentsList
           area="professional"
           texts={{
@@ -98,7 +98,7 @@ export function ProfessionalAccompanimentsPage() {
               "Cuando aceptes una solicitud o te asignen un acompañamiento, aparecerá aquí.",
           }}
         />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -129,13 +129,9 @@ export function ProfessionalAccompanimentDetailPage({
           <span aria-hidden="true">←</span> Volver a acompañamientos
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        key={accompanimentId}
-        subject="el detalle del acompañamiento"
-        level="section"
-      >
+      <PanelErrorBoundary key={accompanimentId} subject="el detalle del acompañamiento">
         <AccompanimentDetailBody accompanimentId={accompanimentId} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }
@@ -175,23 +171,23 @@ function AccompanimentDetailBody({ accompanimentId }: { accompanimentId: string 
       </dl>
       <AccompanimentStatusSection accompanimentId={view._id} status={view.status} />
       {view.view === "full" ? (
-        <StudentPanelErrorBoundary subject="los profesionales del acompañamiento" level="section">
+        <PanelErrorBoundary subject="los profesionales del acompañamiento">
           <AccompanimentProfessionalsSection accompanimentId={view._id} status={view.status} />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       ) : null}
       {view.view === "full" ? (
-        <StudentPanelErrorBoundary subject="la coordinación de atenciones" level="section">
+        <PanelErrorBoundary subject="la coordinación de atenciones">
           <CoordinationSection accompanimentId={view._id} status={view.status} />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       ) : null}
       {view.view === "full" ? (
-        <StudentPanelErrorBoundary subject="los practicantes del acompañamiento" level="section">
+        <PanelErrorBoundary subject="los practicantes del acompañamiento">
           <AccompanimentInternsSection accompanimentId={view._id} status={view.status} />
-        </StudentPanelErrorBoundary>
+        </PanelErrorBoundary>
       ) : null}
-      <StudentPanelErrorBoundary subject="el historial de seguimiento" level="section">
+      <PanelErrorBoundary subject="el historial de seguimiento">
         <FollowUpHistory accompanimentId={view._id} view={PROFESSIONAL_FOLLOW_UP_HISTORY} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </div>
   );
 }

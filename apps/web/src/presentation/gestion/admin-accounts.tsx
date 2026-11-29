@@ -1,6 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { UNAUTHORIZED_ERROR_CODE } from "../../../../../convex/domain/index.ts";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import {
+  ACCOUNT_FIELDS_INVALID_ERROR_CODE,
+  ACCOUNT_REVOCATION_REASON_MAX_LENGTH,
+  UNAUTHORIZED_ERROR_CODE,
+} from "../../../../../convex/domain/index.ts";
+import { formatAgendaInstant } from "../shared/date-format.ts";
+import {
+  GESTION_HINT,
+  GESTION_LABEL,
+  GESTION_TEXTAREA_CLASS,
+  GESTION_TEXTAREA_ERROR_CLASS,
+} from "./gestion-form-classes.ts";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import "./admin-lists.css";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
@@ -10,9 +21,12 @@ import {
   staffAccountStatusLabel,
   staffInstitutionalStatusLabel,
   staffRoleLabel,
+  useAccountEnablements,
   useEnableStaffAccount,
   useRevokeStaffAccount,
   useStaffAccounts,
+  ENABLEMENT_HISTORY_PAGE_SIZE,
+  type AccountEnablementEvent,
   type StaffAccountItem,
   type StaffAccountsPage,
   type StaffAccountsRole,
@@ -26,7 +40,6 @@ import {
   EmptyState,
   LoadingState,
 } from "../shared/view-states.tsx";
-import { adminLoadFallback } from "./admin-load-fallback.tsx";
 
 /**
  * Cuentas de personal para Administración (TI2-169).
@@ -66,20 +79,12 @@ export function AdminAccountsPage() {
         Habilitar una cuenta permite operar según su rol. No concede acceso a acompañamientos ni a
         notas internas.
       </p>
-      <StudentPanelErrorBoundary
-        subject="las cuentas de personal"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="las cuentas de personal" tone="admin">
         <StaffAccountsSection role="professional" notify={showToast} />
-      </StudentPanelErrorBoundary>
-      <StudentPanelErrorBoundary
-        subject="las cuentas de administración"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      </PanelErrorBoundary>
+      <PanelErrorBoundary subject="las cuentas de administración" tone="admin">
         <StaffAccountsSection role="admin" notify={showToast} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
       {toast !== null ? (
         <p role="status" className="toast">
           {toast}
@@ -332,15 +337,21 @@ function StaffAccountRow({
   const [pendingAction, setPendingAction] = useState<"enable" | "revoke" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const pendingRef = useRef(false);
 
   const institutionalLabel = staffInstitutionalStatusLabel(account.institutionalStatus);
   const vigenteLabel = staffAccountStatusLabel(account.accountStatus);
   const roleLabel = staffRoleLabel(account.role);
 
-  async function runAction(action: "enable" | "revoke") {
+  /**
+   * Ejecuta la acción. Devuelve el mensaje del motivo cuando el Backend lo
+   * rechaza (`account_fields_invalid`): ese error va junto al campo, con el
+   * diálogo abierto; los demás quedan junto a la fila.
+   */
+  async function runAction(action: "enable" | "revoke", reason = ""): Promise<string | null> {
     if (pendingRef.current) {
-      return;
+      return null;
     }
     pendingRef.current = true;
     setPendingAction(action);
@@ -350,12 +361,20 @@ function StaffAccountRow({
         await enableAccount({ userId: account._id });
         notify(`Cuenta de ${account.fullName} habilitada.`);
       } else {
-        await revokeAccount({ userId: account._id });
+        await revokeAccount(
+          reason === "" ? { userId: account._id } : { userId: account._id, reason },
+        );
+        setConfirmRevoke(false);
         notify(`Cuenta de ${account.fullName} revocada.`);
       }
       // La query reactiva actualiza el estado sola.
+      return null;
     } catch (error) {
       const publicError = publicErrorOf(error);
+      if (publicError?.code === ACCOUNT_FIELDS_INVALID_ERROR_CODE) {
+        return publicError.message;
+      }
+      setConfirmRevoke(false);
       if (publicError !== null) {
         // Los errores quedan fijos junto a la acción con `role="alert"`;
         // el aviso flotante es solo para confirmar éxitos. La denegación
@@ -372,6 +391,7 @@ function StaffAccountRow({
             : "No pudimos revocar la cuenta. Inténtalo de nuevo.",
         );
       }
+      return null;
     } finally {
       pendingRef.current = false;
       setPendingAction(null);
@@ -416,6 +436,11 @@ function StaffAccountRow({
                     },
                   ]
                 : []),
+              {
+                label: "Ver historial",
+                onSelect: () => setHistoryOpen(true),
+                hasPopup: true,
+              },
             ]}
           />
         </div>
@@ -425,34 +450,201 @@ function StaffAccountRow({
           </p>
         ) : null}
         {confirmRevoke ? (
+          <RevokeAccountDialog
+            pending={pendingAction === "revoke"}
+            onCancel={() => setConfirmRevoke(false)}
+            onConfirm={(reason) => runAction("revoke", reason)}
+          />
+        ) : null}
+        {historyOpen ? (
           <ModalDialog
-            title="Revocar cuenta"
-            description="Esta cuenta perderá acceso a CERETI en su próximo ingreso."
-            onClose={() => setConfirmRevoke(false)}
+            title={`Historial de ${account.fullName}`}
+            description="Habilitaciones y revocaciones de la cuenta, de la más reciente a la más antigua."
+            onClose={() => setHistoryOpen(false)}
             className="admin-confirm"
           >
+            <PanelErrorBoundary subject="el historial de la cuenta" tone="admin">
+              <EnablementHistory
+                userId={account._id}
+                institutionalStatus={account.institutionalStatus}
+              />
+            </PanelErrorBoundary>
             <div className="admin-confirm__actions">
               <button
                 type="button"
                 className="student-portal__btn student-portal__btn--ghost"
-                onClick={() => setConfirmRevoke(false)}
+                onClick={() => setHistoryOpen(false)}
               >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="student-portal__btn student-portal__btn--primary"
-                onClick={() => {
-                  setConfirmRevoke(false);
-                  void runAction("revoke");
-                }}
-              >
-                Revocar cuenta
+                Cerrar
               </button>
             </div>
           </ModalDialog>
         ) : null}
       </div>
     </li>
+  );
+}
+
+/**
+ * Confirmación de revocar con motivo opcional (TI4-84). El motivo se recorta
+ * y sobre el máximo del dominio se marca en el campo en vez de truncarse; el
+ * mismo rechazo del Backend (`account_fields_invalid`) se muestra ahí.
+ */
+function RevokeAccountDialog({
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: (reason: string) => Promise<string | null>;
+}) {
+  const [reason, setReason] = useState("");
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const length = reason.trim().length;
+
+  async function handleConfirm() {
+    if (length > ACCOUNT_REVOCATION_REASON_MAX_LENGTH) {
+      setFieldError(
+        `El motivo no puede superar ${ACCOUNT_REVOCATION_REASON_MAX_LENGTH} caracteres.`,
+      );
+      fieldRef.current?.focus();
+      return;
+    }
+    setFieldError(null);
+    const rejected = await onConfirm(reason.trim());
+    if (rejected !== null) {
+      setFieldError(rejected);
+      fieldRef.current?.focus();
+    }
+  }
+
+  return (
+    <ModalDialog
+      title="Revocar cuenta"
+      description="Esta cuenta perderá acceso a CERETI en su próximo ingreso."
+      onClose={onCancel}
+      busy={pending}
+      className="admin-confirm"
+    >
+      <div className="mt-4">
+        <label htmlFor="revoke-reason" className={GESTION_LABEL}>
+          Motivo (opcional)
+        </label>
+        <textarea
+          id="revoke-reason"
+          ref={fieldRef}
+          className={fieldError === null ? GESTION_TEXTAREA_CLASS : GESTION_TEXTAREA_ERROR_CLASS}
+          rows={3}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          aria-invalid={fieldError === null ? "false" : "true"}
+          aria-describedby={
+            fieldError === null ? "revoke-reason-hint" : "revoke-reason-error revoke-reason-hint"
+          }
+          disabled={pending}
+        />
+        {fieldError === null ? null : (
+          <p id="revoke-reason-error" role="alert" className="student-portal__error">
+            {fieldError}
+          </p>
+        )}
+        <p id="revoke-reason-hint" className={`${GESTION_HINT} mt-2`}>
+          Queda en el historial de la cuenta. Máximo {ACCOUNT_REVOCATION_REASON_MAX_LENGTH}{" "}
+          caracteres ({length}/{ACCOUNT_REVOCATION_REASON_MAX_LENGTH}).
+        </p>
+      </div>
+      <div className="admin-confirm__actions">
+        <button
+          type="button"
+          className="student-portal__btn student-portal__btn--ghost"
+          onClick={onCancel}
+          disabled={pending}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="student-portal__btn student-portal__btn--primary"
+          onClick={() => void handleConfirm()}
+          disabled={pending}
+          aria-busy={pending}
+        >
+          {pending ? "Revocando…" : "Revocar cuenta"}
+        </button>
+      </div>
+    </ModalDialog>
+  );
+}
+
+/** Historial de habilitaciones de una cuenta (TI4-84), con quién y cuándo. */
+function EnablementHistory({
+  userId,
+  institutionalStatus,
+}: {
+  userId: StaffAccountItem["_id"];
+  institutionalStatus: StaffAccountItem["institutionalStatus"];
+}) {
+  const { results, status, loadMore } = useAccountEnablements(userId);
+
+  if (status === "LoadingFirstPage") {
+    return <LoadingState label="Cargando el historial…" />;
+  }
+
+  if (results.length === 0) {
+    // Una cuenta habilitada o revocada sin eventos es anterior al historial:
+    // la migración `seedAccountEnablements` todavía no corre en ese deployment.
+    return institutionalStatus === "pending" ? (
+      <EmptyState title="Esta cuenta no tiene habilitaciones registradas." />
+    ) : (
+      <EmptyState title="El historial de esta cuenta todavía no está disponible." />
+    );
+  }
+
+  const loadingMore = status === "LoadingMore";
+  return (
+    <>
+      <ol className="m-0 mt-4 grid list-none gap-3 p-0">
+        {results.map((event) => (
+          <li key={event._id}>
+            <EnablementEventText event={event} />
+          </li>
+        ))}
+      </ol>
+      {status === "CanLoadMore" || loadingMore ? (
+        <button
+          type="button"
+          className="student-portal__btn student-portal__btn--ghost mt-4"
+          disabled={loadingMore}
+          aria-busy={loadingMore}
+          onClick={() => loadMore(ENABLEMENT_HISTORY_PAGE_SIZE)}
+        >
+          {loadingMore ? "Cargando…" : "Ver más cambios"}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+function EnablementEventText({ event }: { event: AccountEnablementEvent }) {
+  const enabledBy = event.enabledByName === undefined ? "" : ` por ${event.enabledByName}`;
+  const revokedBy = event.revokedByName === undefined ? "" : ` por ${event.revokedByName}`;
+  return (
+    <>
+      <p className="m-0">
+        Habilitada como {staffRoleLabel(event.role)} el {formatAgendaInstant(event.enabledAt)}
+        {enabledBy}.
+      </p>
+      {event.revokedAt === undefined ? (
+        <p className="m-0">Sigue vigente.</p>
+      ) : (
+        <p className="m-0">
+          Revocada el {formatAgendaInstant(event.revokedAt)}
+          {revokedBy}.
+          {event.revocationReason === undefined ? null : ` Motivo: ${event.revocationReason}`}
+        </p>
+      )}
+    </>
   );
 }

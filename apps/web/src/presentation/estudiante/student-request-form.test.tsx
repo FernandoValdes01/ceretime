@@ -168,14 +168,33 @@ describe("TI2-149: formulario de solicitud", () => {
     );
   });
 
-  test("un fallo recuperable conserva lo escrito y el reintento envía lo mismo", async () => {
+  test("TI4-70: un horario invertido se marca junto al campo y no se envía", async () => {
+    renderForm();
+    await fillRequiredFields();
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "18:00" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "08:00" } });
+    submit();
+
+    const mensaje = "La hora de término debe ser posterior a la de inicio.";
+    expect((await screen.findAllByText(new RegExp(mensaje))).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Hasta").getAttribute("aria-describedby")).toContain(
+      "availableTime",
+    );
+    expect(submitMock).not.toHaveBeenCalled();
+  });
+
+  test("TI4-70: un fallo desconocido conserva lo escrito, no culpa a la red ni promete evitar un duplicado y ofrece revisar «Mis solicitudes»", async () => {
     submitMock.mockResolvedValueOnce({ status: "failed" });
     submitMock.mockResolvedValueOnce({ status: "sent", requestId: "req-1" });
     renderForm();
     await fillRequiredFields();
     submit();
 
-    expect(await screen.findByText(/No pudimos enviar tu solicitud/)).toBeTruthy();
+    const aviso = await screen.findByText(/No sabemos si tu solicitud quedó registrada/);
+    expect(aviso.textContent).not.toMatch(/conexión|dos veces/);
+    expect(
+      screen.getByRole("link", { name: "Revisar «Mis solicitudes»" }).getAttribute("href"),
+    ).toBe("/estudiante/solicitudes");
     await expectFocusOnFailedSubmitSummary();
     expect(
       (screen.getByLabelText(/Describe la barrera o necesidad/) as HTMLTextAreaElement).value,

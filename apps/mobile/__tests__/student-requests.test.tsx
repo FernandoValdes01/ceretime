@@ -235,10 +235,10 @@ describe("Solicitudes del estudiante", () => {
     expect(await screen.findByText("¿Qué horario te acomoda?")).toBeOnTheScreen();
 
     // Vuelve a cambiar mientras está en otra pestaña: al regresar se ve el estado vigente.
-    fireEvent.press(screen.getByLabelText("Inicio, pestaña, 1 de 3"));
+    fireEvent.press(screen.getByLabelText("Inicio, pestaña, 1 de 4"));
     await screen.findByRole("button", { name: "Mis solicitudes" });
     current = withRequest({ ...received, status: "underReview" });
-    fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 3"));
+    fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 4"));
     expect(await screen.findByLabelText("Estado de la solicitud: En revisión")).toBeOnTheScreen();
   });
 
@@ -265,8 +265,8 @@ describe("Solicitudes del estudiante", () => {
     expect(screen.queryByText(notice)).not.toBeOnTheScreen();
 
     offline = true;
-    fireEvent.press(screen.getByLabelText("Perfil, pestaña, 3 de 3"));
-    fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 3"));
+    fireEvent.press(screen.getByLabelText("Perfil, pestaña, 4 de 4"));
+    fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 4"));
     expect(await screen.findByText(notice)).toBeOnTheScreen();
     expect(screen.getByDisplayValue("A medio escribir")).toBeOnTheScreen();
 
@@ -286,7 +286,7 @@ describe("Solicitudes del estudiante", () => {
         name: "Solicitud enviada el 10 de agosto de 2026. Solicitud de acompañamiento. Estado: Aceptada",
       }),
     ).toBeOnTheScreen();
-    fireEvent.press(screen.getByLabelText("Inicio, pestaña, 1 de 3"));
+    fireEvent.press(screen.getByLabelText("Inicio, pestaña, 1 de 4"));
     fireEvent.press(await screen.findByRole("button", { name: "Nueva solicitud" }));
     fillRequiredStudentRequestFields();
     announce.mockClear();
@@ -297,7 +297,7 @@ describe("Solicitudes del estudiante", () => {
       ["Enviando solicitud ficticia."],
       ["Solicitud ficticia enviada."],
     ]);
-    fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 3"));
+    fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 4"));
     await waitFor(() => expect(navigation.getPathname()).toBe("/estudiante/solicitudes"));
 
     const createdRequest = await screen.findByRole("button", {

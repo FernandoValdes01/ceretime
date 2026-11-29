@@ -246,7 +246,7 @@ describe.each(PORTALES)("portal $nombre (TI2-20)", (portal) => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(router.state.location.search).toMatchObject({ redirect: portal.ruta });
-    const accessHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
     expect(screen.queryByRole("heading", { name: portal.titulo })).toBeNull();
   });
@@ -498,6 +498,35 @@ describe("derivación por rol (TI2-20)", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/profesional"));
     const portalHeading = await screen.findByRole("heading", { name: "Portal del Profesional" });
     expect(portalHeading).toBeDefined();
+  });
+});
+
+describe("inicio del Profesional (TI4-91 y TI4-70)", () => {
+  test("enlaza las secciones disponibles en vez de anunciarlas como futuras", async () => {
+    sessionMocks.setPair({
+      session: sesionPersonal("pro@uct.cl"),
+      role: rolDe("professional", "pro@uct.cl"),
+    });
+    const { router } = renderAt("/profesional");
+
+    const heading = await screen.findByRole("heading", { name: "Portal del Profesional" });
+    const home = heading.closest("section") as HTMLElement;
+    expect(home.textContent).not.toMatch(/estarán disponibles/);
+    const destinos = Object.fromEntries(
+      within(home)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    );
+    expect(destinos).toEqual({
+      Solicitudes: "/profesional/solicitudes",
+      Acompañamientos: "/profesional/acompanamientos",
+      Practicantes: "/profesional/practicantes",
+      Agenda: "/profesional/agenda",
+      Disponibilidad: "/profesional/disponibilidad",
+    });
+
+    fireEvent.click(within(home).getByRole("link", { name: "Solicitudes" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profesional/solicitudes"));
   });
 });
 

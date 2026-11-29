@@ -5,6 +5,7 @@ import {
   toOfficialChannelCoordination,
   type NoCompatibleSlotReason,
 } from "../../../../../convex/domain/index.ts";
+import type { ListAppointmentsResult } from "../../application/agenda/agenda-port.ts";
 import { createConvexAgendaAdapter, type ConvexAgendaClient } from "./convex-agenda-adapter.ts";
 
 /**
@@ -20,11 +21,14 @@ import { createConvexAgendaAdapter, type ConvexAgendaClient } from "./convex-age
 const LIST_AVAILABILITY = "presentation/availability:listOwnAvailability";
 const PUBLISH_BLOCK = "presentation/availability:publishBlock";
 const PUBLISH_EXCEPTION = "presentation/availability:publishException";
+const UPDATE_BLOCK = "presentation/availability:updateBlock";
+const SET_BLOCK_ACTIVE = "presentation/availability:setBlockActive";
+const REMOVE_EXCEPTION = "presentation/availability:removeException";
 const LIST_APPOINTMENTS = "presentation/appointments:listAppointments";
 const GET_APPOINTMENT = "presentation/appointments:getAppointment";
 const CANCEL_APPOINTMENT = "presentation/appointments:cancelAppointment";
 const RECORD_ATTENDANCE = "presentation/appointments:recordAppointmentAttendance";
-const SEARCH_SLOTS = "presentation/availability:searchSlots";
+const SEARCH_SLOTS = "presentation/availability:searchAccompanimentSlots";
 const LIST_BOOKABLE = "presentation/availability:listBookableProfessionals";
 const BOOK_APPOINTMENT = "presentation/appointments:bookAppointment";
 const LIST_SPACES = "presentation/spaces:listSpaces";
@@ -224,10 +228,14 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     });
   });
 
-  test("guardar un bloque publica y relee la entidad real por identificador", async () => {
+  test("TI4-70: guardar un bloque se confirma con la mutación, aunque una lectura posterior fallara", async () => {
     const fake = createFakeClient({
       mutation: { [PUBLISH_BLOCK]: () => ({ blockId: "bloque-9" }) },
-      query: { [LIST_AVAILABILITY]: () => ({ blocks: [BLOCK], exceptions: [], version: "v1" }) },
+      query: {
+        [LIST_AVAILABILITY]: () => {
+          throw new Error("Lectura caída");
+        },
+      },
     });
 
     const result = await fake.adapter().saveBlock({
@@ -239,8 +247,9 @@ describe("disponibilidad contra la API (TI2-125)", () => {
       spaceId: "esp-1",
     });
 
-    expect(result).toEqual({ status: "saved", block: BLOCK });
-    expect(fake.calls.map((call) => call.name)).toEqual([PUBLISH_BLOCK, LIST_AVAILABILITY]);
+    expect(result).toEqual({ status: "saved", blockId: "bloque-9" });
+    // No relee: la vista vuelve a leer aparte y su fallo no se vuelve error de guardado.
+    expect(fake.calls.map((call) => call.name)).toEqual([PUBLISH_BLOCK]);
     expect(fake.calls[0].args).toEqual({
       weekday: 1,
       startMinute: 540,
@@ -252,12 +261,9 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     });
   });
 
-  test("guardar una excepción la relee en su propia fecha", async () => {
+  test("TI4-70: guardar una excepción se confirma con la mutación", async () => {
     const fake = createFakeClient({
       mutation: { [PUBLISH_EXCEPTION]: () => ({ exceptionId: "excepcion-9" }) },
-      query: {
-        [LIST_AVAILABILITY]: () => ({ blocks: [], exceptions: [EXCEPTION], version: "v1" }),
-      },
     });
 
     const result = await fake.adapter().saveException({
@@ -265,12 +271,76 @@ describe("disponibilidad contra la API (TI2-125)", () => {
       kind: "cancelled",
     });
 
-    expect(result).toEqual({ status: "saved", exception: EXCEPTION });
+    expect(result).toEqual({ status: "saved", exceptionId: "excepcion-9" });
+    expect(fake.calls.map((call) => call.name)).toEqual([PUBLISH_EXCEPTION]);
     expect(fake.calls[0].args).toEqual({ date: "2026-12-24", kind: "cancelled", version: "v1" });
-    expect(fake.calls[1].args).toEqual({
-      from: "2026-12-24",
-      to: "2026-12-24",
-      version: "v1",
+  });
+
+  test("TI4-70: editar, desactivar y retirar llaman a sus mutaciones con el contrato vigente", async () => {
+    const fake = createFakeClient({
+      mutation: {
+        [UPDATE_BLOCK]: () => null,
+        [SET_BLOCK_ACTIVE]: () => null,
+        [REMOVE_EXCEPTION]: () => null,
+      },
+    });
+    const adapter = fake.adapter();
+
+    await expect(
+      adapter.updateBlock({
+        blockId: "bloque-1",
+        weekday: 2,
+        startMinute: 600,
+        endMinute: 720,
+        slotMinutes: 60,
+        modality: "inPerson",
+        spaceId: "esp-2",
+      }),
+    ).resolves.toEqual({ status: "saved" });
+    await expect(adapter.setBlockActive({ blockId: "bloque-1", isActive: false })).resolves.toEqual(
+      { status: "saved" },
+    );
+    await expect(adapter.removeException({ exceptionId: "excepcion-1" })).resolves.toEqual({
+      status: "saved",
+    });
+
+    expect(fake.calls.map((call) => [call.name, call.args])).toEqual([
+      [
+        UPDATE_BLOCK,
+        {
+          blockId: "bloque-1",
+          weekday: 2,
+          startMinute: 600,
+          endMinute: 720,
+          slotMinutes: 60,
+          modality: "inPerson",
+          spaceId: "esp-2",
+          version: "v1",
+        },
+      ],
+      [SET_BLOCK_ACTIVE, { blockId: "bloque-1", isActive: false, version: "v1" }],
+      [REMOVE_EXCEPTION, { exceptionId: "excepcion-1", version: "v1" }],
+    ]);
+  });
+
+  test("TI4-70: un cambio rechazado conserva su código y la denegación no se vuelve éxito", async () => {
+    const fake = createFakeClient({
+      mutation: {
+        [SET_BLOCK_ACTIVE]: () => {
+          throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+        },
+        [REMOVE_EXCEPTION]: () => {
+          throw new ConvexError({ code: "conflict", message: "La excepción ya no existe." });
+        },
+      },
+    });
+
+    await expect(
+      fake.adapter().setBlockActive({ blockId: "ajeno", isActive: false }),
+    ).resolves.toEqual({ status: "denied" });
+    await expect(fake.adapter().removeException({ exceptionId: "x" })).resolves.toEqual({
+      status: "error",
+      error: { code: "conflict", message: "La excepción ya no existe." },
     });
   });
 
@@ -383,10 +453,14 @@ describe("agenda y detalle contra la API (TI2-125)", () => {
     });
   });
 
-  test("registrar la atención usa la mutación de asistencia y relee la atención", async () => {
+  test("TI4-70: registrar la atención se confirma con la mutación, aunque leerla fallara", async () => {
     const fake = createFakeClient({
       mutation: { [RECORD_ATTENDANCE]: () => ({ appointmentId: "aten-1" }) },
-      query: { [GET_APPOINTMENT]: () => fullProjection({ status: "completed" }) },
+      query: {
+        [GET_APPOINTMENT]: () => {
+          throw new Error("Lectura caída");
+        },
+      },
     });
 
     const result = await fake.adapter().changeAppointmentStatus({
@@ -400,7 +474,8 @@ describe("agenda y detalle contra la API (TI2-125)", () => {
       outcome: "completed",
       version: "v1",
     });
-    expect(fake.calls[1].name).toBe(GET_APPOINTMENT);
+    // Sin relectura: el detalle llega por su suscripción.
+    expect(fake.calls.map((call) => call.name)).toEqual([RECORD_ATTENDANCE]);
   });
 
   test("cancelar por CERETI envía el motivo obligatorio", async () => {
@@ -472,6 +547,38 @@ describe("agenda y detalle contra la API (TI2-125)", () => {
     fake.notify();
     await flush();
     expect(results.at(-1)).toBe("empty");
+
+    unsubscribe?.();
+  });
+
+  test("TI4-70: con la segunda página lenta, la primera se muestra marcada como parcial", async () => {
+    let second: unknown = undefined;
+    const fake = createFakeClient({
+      query: { [LIST_APPOINTMENTS]: () => secondPage },
+      watchResult: (_name, args) => (args.cursor === undefined ? firstPage : second),
+    });
+    const emissions: ListAppointmentsResult[] = [];
+    const unsubscribe = fake.adapter().watchAppointments?.((result) => {
+      emissions.push(result);
+    });
+
+    await flush();
+    expect(emissions).toHaveLength(1);
+    expect(emissions[0]).toMatchObject({ status: "ok", loadingMore: true });
+    if (emissions[0].status !== "ok") {
+      throw new Error("Se esperaba la primera página");
+    }
+    expect(emissions[0].appointments.map((item) => item.id)).toEqual(["aten-2"]);
+
+    second = secondPage;
+    fake.notify();
+    await flush();
+    const last = emissions.at(-1);
+    if (last?.status !== "ok") {
+      throw new Error("Se esperaba la agenda completa");
+    }
+    expect(last.loadingMore).toBeUndefined();
+    expect(last.appointments.map((item) => item.id)).toEqual(["aten-1", "aten-2"]);
 
     unsubscribe?.();
   });
@@ -592,7 +699,7 @@ describe("catálogo de espacios contra la API (TI2-125)", () => {
 
 describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
   const CONTEXT = { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1"] };
-  const SEARCH_ARGS = { accompanimentId: "acompanamiento-1", professionalId: "pro-1" };
+  const SEARCH_ARGS = { accompanimentId: "acompanamiento-1" };
   const IN_PERSON = {
     id: "cupo-1",
     professionalId: "pro-1",
@@ -647,26 +754,44 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     slot: { ...SLOT_IN_PERSON },
   };
 
-  test("recorre las páginas con la ventana de 92 días y resuelve la sala", async () => {
+  const LOCATION = {
+    campus: "San Juan Pablo II",
+    building: "A",
+    floor: "1",
+    room: "101",
+    accessConditions: "",
+    arrivalInstructions: "",
+  };
+
+  test("TI4-70: con `hasMore` hace una sola consulta y entrega el cursor de la siguiente", async () => {
     const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.cursor === undefined ? slotsPage([SLOT_IN_PERSON], "c2") : slotsPage([SLOT_ONLINE]),
-        [LIST_SPACES]: () => page([SPACE]),
-      },
+      query: { [SEARCH_SLOTS]: () => slotsPage([{ ...SLOT_IN_PERSON, space: LOCATION }], "c2") },
     });
 
     const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
 
-    const searches = fake.calls.filter((call) => call.name === SEARCH_SLOTS);
-    expect(searches.map((call) => call.args)).toEqual([
-      {
-        ...SEARCH_ARGS,
-        from: "2026-10-31",
-        to: "2027-01-30",
-        limit: 50,
-        version: "v1",
-      },
+    // Una página, una consulta: sin búsqueda por profesional ni catálogo de salas.
+    expect(fake.calls.map((call) => [call.name, call.args])).toEqual([
+      [
+        SEARCH_SLOTS,
+        { ...SEARCH_ARGS, from: "2026-10-31", to: "2027-01-30", limit: 50, version: "v1" },
+      ],
+    ]);
+    expect(result).toEqual({
+      status: "ok",
+      slots: [{ ...IN_PERSON, space: LOCATION, spaceLabel: "San Juan Pablo II · A · 1 · 101" }],
+      nextCursor: "c2",
+    });
+  });
+
+  test("TI4-70: con el cursor pide la página siguiente; la última no trae cursor", async () => {
+    const fake = createFakeClient({
+      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE]) },
+    });
+
+    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT }, "c2");
+
+    expect(fake.calls.map((call) => call.args)).toEqual([
       {
         ...SEARCH_ARGS,
         from: "2026-10-31",
@@ -676,119 +801,41 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
         version: "v1",
       },
     ]);
-    expect(result).toEqual({
-      status: "ok",
-      slots: [{ ...IN_PERSON, spaceLabel: expect.stringContaining("101") }, ONLINE],
-    });
+    expect(result).toEqual({ status: "ok", slots: [ONLINE] });
   });
 
-  test("junta los cupos de todos los profesionales por hora de inicio", async () => {
-    const OTHER = { ...ONLINE, id: "cupo-3", professionalId: "pro-2", startAt: 1, endAt: 2 };
+  test("TI4-70: una página posterior sin cupos compatibles es vacío, no falta de cupo", async () => {
     const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.professionalId === "pro-1"
-            ? slotsPage([SLOT_ONLINE])
-            : slotsPage([{ ...OTHER, version: "v1" }]),
-      },
+      query: { [SEARCH_SLOTS]: noCompatibleSlot("no_published_slots") },
     });
 
     await expect(
-      fake.adapter().searchSlots({
-        modality: "all",
-        context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-      }),
-    ).resolves.toEqual({ status: "ok", slots: [OTHER, ONLINE] });
+      fake.adapter().searchSlots({ modality: "all", context: CONTEXT }, "c2"),
+    ).resolves.toEqual({ status: "empty" });
   });
 
-  test("dos profesionales a la misma hora se muestran como una sola opción", async () => {
+  test("TI4-70: cupos equivalentes los resuelve el servidor; la Web no descarta ninguno", async () => {
     const OTRO_PROFESIONAL = { ...SLOT_ONLINE, id: "cupo-3", professionalId: "pro-2" };
-    const OTRO_FIN = {
-      ...SLOT_ONLINE,
-      id: "cupo-4",
-      professionalId: "pro-2",
-      endAt: SLOT_ONLINE.endAt + 1_800_000,
-    };
-    const OTRA_SALA = {
-      ...SLOT_IN_PERSON,
-      id: "cupo-5",
-      professionalId: "pro-2",
-      spaceId: "esp-2",
-    };
     const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.professionalId === "pro-1"
-            ? slotsPage([SLOT_IN_PERSON, SLOT_ONLINE])
-            : slotsPage([OTRA_SALA, OTRO_PROFESIONAL, OTRO_FIN]),
-        [LIST_SPACES]: () => page([SPACE]),
-      },
+      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE, OTRO_PROFESIONAL]) },
     });
 
-    const result = await fake.adapter().searchSlots({
-      modality: "all",
-      context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-    });
+    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
 
-    expect(result).toMatchObject({ status: "ok" });
     expect(result.status === "ok" ? result.slots.map((slot) => slot.id) : []).toEqual([
-      "cupo-1",
-      "cupo-5",
       "cupo-2",
-      "cupo-4",
+      "cupo-3",
     ]);
   });
 
-  test("superar el tope de páginas responde error y nunca una lista parcial", async () => {
+  test("TI4-70: filtrar una modalidad sin filas en una página con más conserva el cursor", async () => {
     const fake = createFakeClient({
-      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE], "siguiente") },
+      query: { [SEARCH_SLOTS]: () => slotsPage([SLOT_ONLINE], "c2") },
     });
 
     await expect(
-      fake.adapter().searchSlots({ modality: "all", context: CONTEXT }),
-    ).resolves.toEqual({
-      status: "error",
-      message: "Hay más horarios de los que esta vista puede cargar. Inténtalo de nuevo más tarde.",
-    });
-    expect(fake.calls).toHaveLength(40);
-  });
-
-  test("un profesional sin cupo no oculta los cupos de los demás", async () => {
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          args.professionalId === "pro-1"
-            ? noCompatibleSlot("slots_occupied")()
-            : slotsPage([SLOT_ONLINE]),
-      },
-    });
-
-    await expect(
-      fake.adapter().searchSlots({
-        modality: "all",
-        context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-      }),
-    ).resolves.toEqual({ status: "ok", slots: [ONLINE] });
-  });
-
-  test("sin cupo con ningún profesional entrega la coordinación del motivo de mayor prioridad", async () => {
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: (args) =>
-          noCompatibleSlot(args.professionalId === "pro-1" ? "needs_not_met" : "slots_occupied")(),
-      },
-    });
-
-    await expect(
-      fake.adapter().searchSlots({
-        modality: "all",
-        context: { accompanimentId: "acompanamiento-1", professionalIds: ["pro-1", "pro-2"] },
-      }),
-    ).resolves.toEqual({
-      status: "no_availability",
-      code: "no_availability",
-      coordination: toOfficialChannelCoordination("acompanamiento-1", "slots_occupied"),
-    });
+      fake.adapter().searchSlots({ modality: "inPerson", context: CONTEXT }),
+    ).resolves.toEqual({ status: "ok", slots: [], nextCursor: "c2" });
   });
 
   test("filtrar una modalidad sin filas responde vacío, no falta de cupo", async () => {
@@ -797,19 +844,6 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
     await expect(
       fake.adapter().searchSlots({ modality: "inPerson", context: CONTEXT }),
     ).resolves.toEqual({ status: "empty" });
-  });
-
-  test("si falla el catálogo, el cupo sigue disponible sin etiqueta", async () => {
-    const fake = createFakeClient({
-      query: {
-        [SEARCH_SLOTS]: () => slotsPage([SLOT_IN_PERSON]),
-        [LIST_SPACES]: publicError("unauthorized", "No autorizado"),
-      },
-    });
-
-    const result = await fake.adapter().searchSlots({ modality: "all", context: CONTEXT });
-
-    expect(result).toEqual({ status: "ok", slots: [IN_PERSON] });
   });
 
   test.each([

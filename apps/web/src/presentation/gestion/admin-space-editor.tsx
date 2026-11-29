@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
+import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import "../routes/student-portal.css";
 import "./admin-lists.css";
 import { availabilityModalityLabel } from "./professional-availability-labels.ts";
-import { getAgendaPort } from "./professional-availability-data.ts";
+import { getAgendaPort } from "../../composition/agenda.ts";
 import {
   toSaveSpaceInput,
   toSpaceForm,
@@ -24,7 +24,6 @@ import {
   ErrorState,
   LoadingState,
 } from "../shared/view-states.tsx";
-import { adminLoadFallback } from "./admin-load-fallback.tsx";
 
 /**
  * Clases Tailwind de las filas y campos de gestión (TI2-103): 44px de alto
@@ -94,13 +93,9 @@ export function AdminSpaceEditorPage() {
           Volver al inicio
         </Link>
       </p>
-      <StudentPanelErrorBoundary
-        subject="el editor de espacios"
-        level="section"
-        fallback={adminLoadFallback}
-      >
+      <PanelErrorBoundary subject="el editor de espacios" tone="admin">
         <SpaceEditorBody attempt={attempt} onRetry={() => setAttempt((value) => value + 1)} />
-      </StudentPanelErrorBoundary>
+      </PanelErrorBoundary>
     </section>
   );
 }

@@ -6,7 +6,8 @@ import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
 import type { AgendaAppointment } from "../../application/agenda/agenda-port.ts";
 import { justificationDeadlineFor, type Space } from "../../../../../convex/domain/index.ts";
-import { formatCivilDateWithYear } from "../shared/date-format.ts";
+import { civilDateToUtc, formatCivilDateWithYear } from "../shared/date-format.ts";
+import { agendaRangeAt } from "../../infrastructure/agenda/convex-agenda-adapter.ts";
 import { formatAppointmentInstant } from "./agenda-labels.ts";
 
 /**
@@ -286,13 +287,28 @@ describe("lista de atenciones propias (TI2-114)", () => {
     comoEstudiante();
     renderAt("/estudiante/atenciones");
 
+    const { from, to } = agendaRangeAt(Date.now());
     expect(
       await screen.findByText(
-        "Revisa tus atenciones de los últimos 45 días y los próximos 46, con el estado de cada una.",
+        `Revisa tus atenciones del ${formatCivilDateWithYear(from)} al ${formatCivilDateWithYear(to)}, con el estado de cada una.`,
       ),
     ).toBeDefined();
+    expect(listAppointmentsMock).toHaveBeenCalledWith({ from, to });
     expect(await screen.findByText("Realizada")).toBeDefined();
     expect(screen.queryByText(/ficticios|demostración/iu)).toBeNull();
+  });
+
+  test("TI4-70: una lista parcial muestra sus filas y avisa que faltan atenciones por cargar", async () => {
+    comoEstudiante();
+    listAppointmentsMock.mockResolvedValue({
+      status: "ok",
+      appointments: ATENCIONES_FICTICIAS.slice(0, 1),
+      loadingMore: true,
+    });
+    renderAt("/estudiante/atenciones");
+
+    expect(await screen.findByRole("link", { name: /Ver detalle/ })).toBeDefined();
+    expect(screen.getByText("Cargando más atenciones…").getAttribute("role")).toBe("status");
   });
 
   test("el estado vacío se acota al período de la lista", async () => {
@@ -300,11 +316,54 @@ describe("lista de atenciones propias (TI2-114)", () => {
     listAppointmentsMock.mockResolvedValue({ status: "empty" });
     renderAt("/estudiante/atenciones");
 
+    const { from, to } = agendaRangeAt(Date.now());
     expect(
-      await screen.findByText("No tienes atenciones en los últimos 45 días y los próximos 46."),
+      await screen.findByText(
+        `No tienes atenciones del ${formatCivilDateWithYear(from)} al ${formatCivilDateWithYear(to)}.`,
+      ),
     ).toBeDefined();
     expect(screen.queryByText("Aún no tienes atenciones.")).toBeNull();
     expect(screen.queryByRole("link", { name: /Ver detalle/ })).toBeNull();
+  });
+
+  test("TI4-70: elegir otro período consulta sus fechas y muestra atenciones fuera de la ventana inicial", async () => {
+    comoEstudiante();
+    const actual = agendaRangeAt(Date.now());
+    const anterior = agendaRangeAt(Date.now(), -1);
+    const antigua: AgendaAppointment = {
+      id: "at-est-antigua",
+      status: "completed",
+      modality: "online",
+      startAt: civilDateToUtc(anterior.from) + 15 * 60 * 60 * 1000,
+      endAt: civilDateToUtc(anterior.from) + 16 * 60 * 60 * 1000,
+    };
+    listAppointmentsMock.mockImplementation((range: { from: string }) =>
+      Promise.resolve(
+        range.from === anterior.from
+          ? { status: "ok", appointments: [antigua] }
+          : { status: "empty" },
+      ),
+    );
+    renderAt("/estudiante/atenciones");
+
+    expect(await screen.findByText(/No tienes atenciones del/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Volver al período actual" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+
+    expect(listAppointmentsMock).toHaveBeenLastCalledWith(anterior);
+    expect(await screen.findByRole("link", { name: /Ver detalle/ })).toBeDefined();
+    expect(
+      screen.getByText(
+        `Revisa tus atenciones del ${formatCivilDateWithYear(anterior.from)} al ${formatCivilDateWithYear(anterior.to)}, con el estado de cada una.`,
+      ),
+    ).toBeDefined();
+    // Períodos contiguos: el anterior termina el día antes de que empiece el actual.
+    expect(civilDateToUtc(actual.from) - civilDateToUtc(anterior.to)).toBe(24 * 60 * 60 * 1000);
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver al período actual" }));
+    expect(listAppointmentsMock).toHaveBeenLastCalledWith(actual);
+    expect(await screen.findByText(/No tienes atenciones del/)).toBeDefined();
   });
 
   test("denegación de la lectura es genérica sin detalles", async () => {

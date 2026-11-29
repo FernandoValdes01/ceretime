@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -50,6 +50,27 @@ export function useEnableStaffAccount() {
 export function useRevokeStaffAccount() {
   return useMutation(api.presentation.accounts.revokeAccount);
 }
+
+/** Eventos del historial por página, del más reciente al más antiguo. */
+export const ENABLEMENT_HISTORY_PAGE_SIZE = 20;
+
+/**
+ * Historial de habilitaciones y revocaciones de una cuenta (TI4-84). Se pagina
+ * con «Ver más» para que lo que hizo un Administrador anterior siga
+ * consultable (TI4-70).
+ */
+export function useAccountEnablements(userId: Id<"users">) {
+  return usePaginatedQuery(
+    api.presentation.accounts.listAccountEnablements,
+    { userId },
+    { initialNumItems: ENABLEMENT_HISTORY_PAGE_SIZE },
+  );
+}
+
+/** Ciclo de habilitación tal como lo entrega el Backend, con el nombre de cada actor. */
+export type AccountEnablementEvent = NonNullable<
+  FunctionReturnType<typeof api.presentation.accounts.listAccountEnablements>
+>["page"][number];
 
 /** Página paginada de cuentas, derivada del contrato generado (sin duplicar formas). */
 export type StaffAccountsPage = NonNullable<

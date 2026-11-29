@@ -16,15 +16,15 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 /** Tamaño de página de las bandejas; el Backend pagina con cursor. */
 export const PAGE_SIZE = 10;
 
-export function useOpenRequests(cursor: string | null) {
+export function useOpenRequests(cursor: string | null, numItems: number = PAGE_SIZE) {
   return useQuery(api.presentation.requests.listOpenRequests, {
-    paginationOpts: { numItems: PAGE_SIZE, cursor },
+    paginationOpts: { numItems, cursor },
   });
 }
 
-export function useAuthorizedRequests(cursor: string | null) {
+export function useAuthorizedRequests(cursor: string | null, numItems: number = PAGE_SIZE) {
   return useQuery(api.presentation.requests.listAuthorizedRequests, {
-    paginationOpts: { numItems: PAGE_SIZE, cursor },
+    paginationOpts: { numItems, cursor },
   });
 }
 
@@ -77,6 +77,11 @@ export function useRecordReferralAcceptance() {
 /** Derivación de salida a otra unidad (TI2-158), sin destinatarios ni antecedentes. */
 export function useReferRequest() {
   return useMutation(api.presentation.requests.referRequest);
+}
+
+/** Libera la solicitud tomada: vuelve a la bandeja de triage (TI4-84). */
+export function useReleaseRequest() {
+  return useMutation(api.presentation.requests.releaseRequest);
 }
 
 /** Página de bandeja o tomadas, derivada del contrato generado (sin duplicar formas). */

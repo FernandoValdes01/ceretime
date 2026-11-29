@@ -4,11 +4,11 @@ El [índice de documentación](docs/README.md) reúne las fuentes del producto, 
 
 ## Carrera del equipo
 
-[![Carrera de autores de PR fusionadas en CERETIME](.github/assets/release-balls.gif)](https://github.com/FernandoValdes01/ceretime/actions/workflows/release-balls.yml)
+[![Carrera de autores de PR fusionadas en CERETIME](https://raw.githubusercontent.com/FernandoValdes01/ceretime/refs/heads/release-balls-media/release-balls.gif)](https://github.com/FernandoValdes01/ceretime/actions/workflows/release-balls.yml)
 
-Generada con [Release Balls](https://github.com/maria-rcks/release-balls) a partir de las PR fusionadas durante los siete días previos al 03/10/2026. Cada bola representa a un autor; su velocidad depende de cuántas PR fusionadas tiene en ese período.
+El GIF se actualiza a diario con [Release Balls](https://github.com/maria-rcks/release-balls) y muestra las PR fusionadas en los últimos siete días. Cada bola representa a un autor y su velocidad depende de cuántas PR fusionó en ese período.
 
-El [workflow Release Balls](https://github.com/FernandoValdes01/ceretime/actions/workflows/release-balls.yml) genera GIF, video y datos al publicar una release o ejecutarlo manualmente. Los archivos quedan como artefactos de Actions. Para renovar esta imagen, descarga el GIF y reemplaza `.github/assets/release-balls.gif` mediante una PR.
+Puedes actualizar el GIF desde el [workflow Release Balls](https://github.com/FernandoValdes01/ceretime/actions/workflows/release-balls.yml) al ejecutarlo manualmente en `main`. Cada ejecución guarda el GIF, el video y los datos como artefactos de Actions, incluidas las ejecuciones por publicación de una release.
 
 ## Requisitos
 

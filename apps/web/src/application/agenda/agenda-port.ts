@@ -89,7 +89,15 @@ export type SlotSearchFilter = {
  * (TI2-144): motivo, explicación, código de referencia y canales.
  */
 export type SlotSearchResult =
-  | { readonly status: "ok"; readonly slots: ReadonlyArray<AgendaSlot> }
+  | {
+      readonly status: "ok";
+      readonly slots: ReadonlyArray<AgendaSlot>;
+      /**
+       * Cursor de la página siguiente, si la hay (TI4-70): la vista la pide
+       * solo cuando la persona quiere ver más horarios.
+       */
+      readonly nextCursor?: string;
+    }
   | { readonly status: "empty" }
   | {
       readonly status: "no_availability";
@@ -269,26 +277,52 @@ export type SaveExceptionInput = Pick<AvailabilityException, "date" | "kind"> & 
   readonly windows?: ReadonlyArray<AvailabilityWindow>;
 };
 
-/** Lectura del editor: bloques y excepciones del profesional vigente. */
+/**
+ * Excepción tal como la lee el editor: con el identificador que la retira
+ * (`removeException`). El contrato del dominio no lo trae porque las demás
+ * lecturas no lo necesitan.
+ */
+export type EditorAvailabilityException = AvailabilityException & { readonly id: string };
+
+/** Lectura del editor: bloques vigentes y excepciones del profesional vigente. */
 export type ListAvailabilityResult =
   | {
       readonly status: "ok";
       readonly blocks: ReadonlyArray<AvailabilityBlock>;
-      readonly exceptions: ReadonlyArray<AvailabilityException>;
+      readonly exceptions: ReadonlyArray<EditorAvailabilityException>;
     }
   | { readonly status: "empty" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly message: string };
 
-/** Guardado de un bloque: éxito tipado o error público compartido. */
+/**
+ * Guardado de un bloque nuevo. El éxito se confirma con la respuesta de la
+ * mutación (TI4-70): una lectura posterior que falle no convierte el guardado
+ * en error ni invita a escribir de nuevo; la vista se relee aparte.
+ */
 export type SaveBlockResult =
-  | { readonly status: "saved"; readonly block: AvailabilityBlock }
+  | { readonly status: "saved"; readonly blockId: string }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };
 
-/** Guardado de una excepción: éxito tipado o error público compartido. */
+/** Guardado de una excepción nueva, con el mismo criterio que los bloques. */
 export type SaveExceptionResult =
-  | { readonly status: "saved"; readonly exception: AvailabilityException }
+  | { readonly status: "saved"; readonly exceptionId: string }
+  | { readonly status: "denied" }
+  | { readonly status: "error"; readonly error: PublicApiError };
+
+/** Edición de un bloque propio: los mismos campos que al crearlo. */
+export type UpdateBlockInput = SaveBlockInput & { readonly blockId: string };
+
+/** Activa o desactiva un bloque propio sin borrar su historial. */
+export type SetBlockActiveInput = { readonly blockId: string; readonly isActive: boolean };
+
+/** Retira una excepción propia. */
+export type RemoveExceptionInput = { readonly exceptionId: string };
+
+/** Resultado de editar, desactivar o retirar: la mutación no devuelve datos. */
+export type AvailabilityChangeResult =
+  | { readonly status: "saved" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };
 
@@ -388,8 +422,22 @@ export type AgendaAppointment = Pick<
 };
 
 /** Lista de las atenciones propias del rol vigente (Profesional en TI2-115, Estudiante en TI2-114); el Backend resuelve el rol. */
+/**
+ * Período de lectura de la agenda en fechas civiles `AAAA-MM-DD`, ambos
+ * extremos incluidos. Sin período, el adaptador usa su ventana vigente.
+ */
+export type AgendaRange = { readonly from: string; readonly to: string };
+
+/**
+ * Lectura de la agenda. `loadingMore` marca una lista parcial (TI4-70): la
+ * suscripción entrega la primera página apenas llega y agrega las siguientes.
+ */
 export type ListAppointmentsResult =
-  | { readonly status: "ok"; readonly appointments: ReadonlyArray<AgendaAppointment> }
+  | {
+      readonly status: "ok";
+      readonly appointments: ReadonlyArray<AgendaAppointment>;
+      readonly loadingMore?: boolean;
+    }
   | { readonly status: "empty" }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly message: string };
@@ -421,8 +469,14 @@ export type ChangeAppointmentStatusInput = {
  * (`APPOINTMENT_REJECTION_CAUSES`), `denied` la denegación del Backend y
  * `error` el error público compartido.
  */
+/**
+ * Resultado de cambiar el estado de una atención. El éxito se confirma con la
+ * respuesta de la mutación (TI4-70): el detalle vigente llega por su
+ * suscripción, así que una lectura posterior que falle no convierte el cambio
+ * en error ni invita a registrarlo de nuevo.
+ */
 export type ChangeAppointmentStatusResult =
-  | { readonly status: "changed"; readonly appointment: AgendaAppointment }
+  | { readonly status: "changed" }
   | { readonly status: "rejected"; readonly cause: AppointmentRejectionCause }
   | { readonly status: "denied" }
   | { readonly status: "error"; readonly error: PublicApiError };
@@ -433,7 +487,8 @@ export type AgendaUnsubscribe = () => void;
 /** Capacidades de agenda que implementa el adaptador vigente. */
 export interface AgendaPort {
   findBookingProfessionals(accompanimentId: string): Promise<BookingProfessionalsResult>;
-  searchSlots(filter: SlotSearchFilter): Promise<SlotSearchResult>;
+  /** Una página de cupos; sin `cursor` es la primera. */
+  searchSlots(filter: SlotSearchFilter, cursor?: string): Promise<SlotSearchResult>;
   reserveSlot(input: ReserveSlotInput): Promise<ReserveSlotResult>;
   cancelReservation(input: CancelReservationInput): Promise<CancelReservationResult>;
   rescheduleAppointment(input: RescheduleAppointmentInput): Promise<RescheduleAppointmentResult>;
@@ -448,7 +503,10 @@ export interface AgendaPort {
   listAvailability(): Promise<ListAvailabilityResult>;
   saveBlock(input: SaveBlockInput): Promise<SaveBlockResult>;
   saveException(input: SaveExceptionInput): Promise<SaveExceptionResult>;
-  listAppointments(): Promise<ListAppointmentsResult>;
+  updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult>;
+  setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult>;
+  removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult>;
+  listAppointments(range?: AgendaRange): Promise<ListAppointmentsResult>;
   getAppointment(appointmentId: string): Promise<AgendaAppointmentResult>;
   changeAppointmentStatus(
     input: ChangeAppointmentStatusInput,
@@ -461,7 +519,10 @@ export interface AgendaPort {
    * cambios sin recargar la vista; el adaptador ficticio puede omitirla y las
    * páginas caen a la lectura puntual.
    */
-  watchAppointments?(onChange: (result: ListAppointmentsResult) => void): AgendaUnsubscribe;
+  watchAppointments?(
+    onChange: (result: ListAppointmentsResult) => void,
+    range?: AgendaRange,
+  ): AgendaUnsubscribe;
   /** Suscripción opcional al detalle de una atención. */
   watchAppointment?(
     appointmentId: string,

@@ -35,7 +35,8 @@ export type RequestAction =
   | "registerOfficial"
   | "recordReferralContact"
   | "recordReferralAcceptance"
-  | "refer";
+  | "refer"
+  | "release";
 
 const DETAIL_NEXT_STEP = "El detalle ya muestra el estado vigente; continúa desde ahí.";
 
@@ -66,6 +67,7 @@ const CONFLICT_NEXT_STEP: Record<RequestAction, string> = {
   recordReferralContact: DETAIL_NEXT_STEP,
   recordReferralAcceptance: DETAIL_NEXT_STEP,
   refer: DETAIL_NEXT_STEP,
+  release: DETAIL_NEXT_STEP,
 };
 
 /** Termina el mensaje público en punto para unirle el siguiente paso. */

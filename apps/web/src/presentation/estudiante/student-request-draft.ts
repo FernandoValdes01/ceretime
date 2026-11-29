@@ -93,9 +93,12 @@ export function emptyRequestDraft(): RequestDraft {
 }
 
 /**
- * Señala lo que falta para poder enviar. Solo revisa presencia y que el
- * horario venga completo: los topes, el formato y las demás reglas los
- * decide el Backend y su mensaje se muestra tal cual.
+ * Señala lo que falta para poder enviar. Revisa presencia y que el horario
+ * venga completo y en orden: el término debe ser posterior al inicio, con el
+ * mismo criterio que `toRequestSubmission` del dominio (`from >= to` se
+ * rechaza), para marcarlo junto al campo antes de enviar. Los topes, el
+ * formato y las demás reglas los decide el Backend y su mensaje se muestra
+ * tal cual.
  */
 export function findMissingFields(
   draft: RequestDraft,
@@ -126,6 +129,9 @@ export function findMissingFields(
   }
   if ((draft.availableFrom === "") !== (draft.availableTo === "")) {
     errors.availableTime = "Indica la hora de inicio y la de término, o deja ambas vacías.";
+  } else if (draft.availableFrom !== "" && draft.availableFrom >= draft.availableTo) {
+    // `HH:mm` con ceros a la izquierda: comparar el texto ordena las horas.
+    errors.availableTime = "La hora de término debe ser posterior a la de inicio.";
   }
   if (draft.preferredAccessibleInformationChannel.trim() === "") {
     errors.preferredAccessibleInformationChannel =

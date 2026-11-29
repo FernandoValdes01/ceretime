@@ -332,6 +332,36 @@ export function validateBootstrapCandidate(candidate: BootstrapCandidate): Boots
   return { ok: true };
 }
 
+/**
+ * Si el arranque puede convertir en el primer Administrador el perfil que dejó
+ * el primer ingreso de esa misma identidad.
+ *
+ * El `tokenIdentifier` que pide el arranque solo existe después de que la
+ * persona inicia sesión con Google, y ese inicio ya le crea su perfil: con un
+ * correo de personal, Profesional pendiente (`initialProfileFor`). Sin esta
+ * regla el arranque rechazaba siempre a quien había entrado, y no había forma
+ * de crear el primer Administrador de un deployment nuevo. Solo se acepta
+ * ese perfil tal como lo deja el primer ingreso, con el mismo correo que
+ * declara el operador: un Profesional ya habilitado, revocado o con otro
+ * correo se sigue rechazando.
+ */
+export function isFirstLoginBootstrapProfile(
+  profile: {
+    readonly role: Role;
+    readonly email: string;
+    readonly institutionalStatus: InstitutionalStatus;
+    readonly accountStatus: AccountStatus;
+  },
+  email: string,
+): boolean {
+  return (
+    profile.role === "professional" &&
+    profile.institutionalStatus === "pending" &&
+    profile.accountStatus === "active" &&
+    normalizeEmail(profile.email) === normalizeEmail(email)
+  );
+}
+
 /** Rol al que el operador puede corregir un Estudiante del primer ingreso (TI2-182). */
 export type ReclassifiedRole = "intern" | "professional";
 

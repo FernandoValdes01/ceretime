@@ -443,6 +443,36 @@ describe("formulario de reserva (TI2-102)", () => {
 
     expect(await screen.findByText("Cupo no disponible.")).toBeDefined();
   });
+
+  test("TI4-70: un cupo de la segunda página se encuentra y la búsqueda se detiene ahí", async () => {
+    comoEstudiante();
+    searchSlotsMock.mockImplementation((_filter: unknown, cursor?: string) =>
+      Promise.resolve(
+        cursor === undefined
+          ? { status: "ok", slots: [{ ...cupoFicticio(), id: "cupo-otro" }], nextCursor: "c2" }
+          : { status: "ok", slots: [cupoFicticio()], nextCursor: "c3" },
+      ),
+    );
+    renderAt("/estudiante/reservar?slotId=cupo-1");
+
+    expect(await screen.findByText("Campus Norte", { exact: false })).toBeDefined();
+    expect(searchSlotsMock.mock.calls.map((call) => call[1])).toEqual([undefined, "c2"]);
+  });
+
+  test("TI4-70: si las páginas se acaban sin el cupo, no está disponible", async () => {
+    comoEstudiante();
+    searchSlotsMock.mockImplementation((_filter: unknown, cursor?: string) =>
+      Promise.resolve(
+        cursor === undefined
+          ? { status: "ok", slots: [{ ...cupoFicticio(), id: "cupo-otro" }], nextCursor: "c2" }
+          : { status: "empty" },
+      ),
+    );
+    renderAt("/estudiante/reservar?slotId=cupo-1");
+
+    expect(await screen.findByText("Cupo no disponible.")).toBeDefined();
+    expect(searchSlotsMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("conflicto, denegación y cancelación visible (TI2-113)", () => {

@@ -11,6 +11,7 @@
 import type * as application_accompaniments_commands from "../application/accompaniments/commands.js";
 import type * as application_accompaniments_interns from "../application/accompaniments/interns.js";
 import type * as application_accompaniments_needs from "../application/accompaniments/needs.js";
+import type * as application_accompaniments_ports from "../application/accompaniments/ports.js";
 import type * as application_accompaniments_professionals from "../application/accompaniments/professionals.js";
 import type * as application_accompaniments_queries from "../application/accompaniments/queries.js";
 import type * as application_accompaniments_status from "../application/accompaniments/status.js";
@@ -26,6 +27,7 @@ import type * as application_appointments_occupancy from "../application/appoint
 import type * as application_appointments_online_access from "../application/appointments/online_access.js";
 import type * as application_appointments_queries from "../application/appointments/queries.js";
 import type * as application_authorization_authorize from "../application/authorization/authorize.js";
+import type * as application_availability_accompaniment_slots from "../application/availability/accompaniment_slots.js";
 import type * as application_availability_availability from "../application/availability/availability.js";
 import type * as application_availability_ports from "../application/availability/ports.js";
 import type * as application_calendar_calendar from "../application/calendar/calendar.js";
@@ -53,6 +55,7 @@ import type * as application_requests_referrals from "../application/requests/re
 import type * as application_requests_respond from "../application/requests/respond.js";
 import type * as application_requests_results from "../application/requests/results.js";
 import type * as application_requests_status_change from "../application/requests/status_change.js";
+import type * as application_requests_takes from "../application/requests/takes.js";
 import type * as application_session_minimal_identity from "../application/session/minimal_identity.js";
 import type * as application_session_portal_role from "../application/session/portal_role.js";
 import type * as application_session_ports from "../application/session/ports.js";
@@ -73,8 +76,10 @@ import type * as domain_appointments_audit from "../domain/appointments/audit.js
 import type * as domain_appointments_justification_deadline from "../domain/appointments/justification_deadline.js";
 import type * as domain_appointments_online_access from "../domain/appointments/online_access.js";
 import type * as domain_appointments_participants from "../domain/appointments/participants.js";
+import type * as domain_auth_demo_access from "../domain/auth/demo_access.js";
 import type * as domain_auth_institutional_domain from "../domain/auth/institutional_domain.js";
 import type * as domain_authorization_permissions from "../domain/authorization/permissions.js";
+import type * as domain_availability_accompaniment_slots from "../domain/availability/accompaniment_slots.js";
 import type * as domain_availability_availability from "../domain/availability/availability.js";
 import type * as domain_availability_official_channel from "../domain/availability/official_channel.js";
 import type * as domain_calendar_calendar_event from "../domain/calendar/calendar_event.js";
@@ -96,6 +101,7 @@ import type * as domain_reports_report from "../domain/reports/report.js";
 import type * as domain_requests_referral from "../domain/requests/referral.js";
 import type * as domain_requests_request from "../domain/requests/request.js";
 import type * as domain_requests_state from "../domain/requests/state.js";
+import type * as domain_requests_take from "../domain/requests/take.js";
 import type * as domain_requests_transition_policy from "../domain/requests/transition_policy.js";
 import type * as domain_requests_transitions from "../domain/requests/transitions.js";
 import type * as domain_spaces_compatibility from "../domain/spaces/compatibility.js";
@@ -105,6 +111,7 @@ import type * as infrastructure_accompaniments_repository from "../infrastructur
 import type * as infrastructure_accounts_repository from "../infrastructure/accounts/repository.js";
 import type * as infrastructure_appointments_repository from "../infrastructure/appointments/repository.js";
 import type * as infrastructure_audit_repository from "../infrastructure/audit/repository.js";
+import type * as infrastructure_auth_demo_sign_in from "../infrastructure/auth/demo_sign_in.js";
 import type * as infrastructure_auth_google_providers from "../infrastructure/auth/google_providers.js";
 import type * as infrastructure_availability_repository from "../infrastructure/availability/repository.js";
 import type * as infrastructure_calendar_google_calendar from "../infrastructure/calendar/google_calendar.js";
@@ -123,6 +130,7 @@ import type * as operations_accounts from "../operations/accounts.js";
 import type * as operations_appointments from "../operations/appointments.js";
 import type * as operations_assignments from "../operations/assignments.js";
 import type * as operations_calendar from "../operations/calendar.js";
+import type * as operations_demoAccess from "../operations/demoAccess.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
 import type * as operations_migrations from "../operations/migrations.js";
 import type * as operations_notifications from "../operations/notifications.js";
@@ -152,6 +160,7 @@ declare const fullApi: ApiFromModules<{
   "application/accompaniments/commands": typeof application_accompaniments_commands;
   "application/accompaniments/interns": typeof application_accompaniments_interns;
   "application/accompaniments/needs": typeof application_accompaniments_needs;
+  "application/accompaniments/ports": typeof application_accompaniments_ports;
   "application/accompaniments/professionals": typeof application_accompaniments_professionals;
   "application/accompaniments/queries": typeof application_accompaniments_queries;
   "application/accompaniments/status": typeof application_accompaniments_status;
@@ -167,6 +176,7 @@ declare const fullApi: ApiFromModules<{
   "application/appointments/online_access": typeof application_appointments_online_access;
   "application/appointments/queries": typeof application_appointments_queries;
   "application/authorization/authorize": typeof application_authorization_authorize;
+  "application/availability/accompaniment_slots": typeof application_availability_accompaniment_slots;
   "application/availability/availability": typeof application_availability_availability;
   "application/availability/ports": typeof application_availability_ports;
   "application/calendar/calendar": typeof application_calendar_calendar;
@@ -194,6 +204,7 @@ declare const fullApi: ApiFromModules<{
   "application/requests/respond": typeof application_requests_respond;
   "application/requests/results": typeof application_requests_results;
   "application/requests/status_change": typeof application_requests_status_change;
+  "application/requests/takes": typeof application_requests_takes;
   "application/session/minimal_identity": typeof application_session_minimal_identity;
   "application/session/portal_role": typeof application_session_portal_role;
   "application/session/ports": typeof application_session_ports;
@@ -214,8 +225,10 @@ declare const fullApi: ApiFromModules<{
   "domain/appointments/justification_deadline": typeof domain_appointments_justification_deadline;
   "domain/appointments/online_access": typeof domain_appointments_online_access;
   "domain/appointments/participants": typeof domain_appointments_participants;
+  "domain/auth/demo_access": typeof domain_auth_demo_access;
   "domain/auth/institutional_domain": typeof domain_auth_institutional_domain;
   "domain/authorization/permissions": typeof domain_authorization_permissions;
+  "domain/availability/accompaniment_slots": typeof domain_availability_accompaniment_slots;
   "domain/availability/availability": typeof domain_availability_availability;
   "domain/availability/official_channel": typeof domain_availability_official_channel;
   "domain/calendar/calendar_event": typeof domain_calendar_calendar_event;
@@ -237,6 +250,7 @@ declare const fullApi: ApiFromModules<{
   "domain/requests/referral": typeof domain_requests_referral;
   "domain/requests/request": typeof domain_requests_request;
   "domain/requests/state": typeof domain_requests_state;
+  "domain/requests/take": typeof domain_requests_take;
   "domain/requests/transition_policy": typeof domain_requests_transition_policy;
   "domain/requests/transitions": typeof domain_requests_transitions;
   "domain/spaces/compatibility": typeof domain_spaces_compatibility;
@@ -246,6 +260,7 @@ declare const fullApi: ApiFromModules<{
   "infrastructure/accounts/repository": typeof infrastructure_accounts_repository;
   "infrastructure/appointments/repository": typeof infrastructure_appointments_repository;
   "infrastructure/audit/repository": typeof infrastructure_audit_repository;
+  "infrastructure/auth/demo_sign_in": typeof infrastructure_auth_demo_sign_in;
   "infrastructure/auth/google_providers": typeof infrastructure_auth_google_providers;
   "infrastructure/availability/repository": typeof infrastructure_availability_repository;
   "infrastructure/calendar/google_calendar": typeof infrastructure_calendar_google_calendar;
@@ -264,6 +279,7 @@ declare const fullApi: ApiFromModules<{
   "operations/appointments": typeof operations_appointments;
   "operations/assignments": typeof operations_assignments;
   "operations/calendar": typeof operations_calendar;
+  "operations/demoAccess": typeof operations_demoAccess;
   "operations/fictitiousData": typeof operations_fictitiousData;
   "operations/migrations": typeof operations_migrations;
   "operations/notifications": typeof operations_notifications;

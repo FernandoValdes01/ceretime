@@ -4,6 +4,7 @@ import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-l
 import { isBackendConfigured } from "../../infrastructure/convex/convex-client.ts";
 import { AuthScreen } from "../auth/AuthScreen.tsx";
 import type { WebSessionState } from "../session/session-state.ts";
+import { PublicMain } from "./app-shell.tsx";
 import { useNavigateToPath } from "./navigation.ts";
 import {
   consumeReturnTarget,
@@ -52,7 +53,11 @@ export function LoginPage({ session }: { session: WebSessionState }) {
     return <AuthScreen />;
   }
   if (session === undefined || target !== null) {
-    return <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>;
+    return (
+      <PublicMain>
+        <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>
+      </PublicMain>
+    );
   }
   return <AuthScreen />;
 }

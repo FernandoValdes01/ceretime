@@ -99,7 +99,7 @@ describe("Navegación principal", () => {
   );
 
   test.each([
-    ["Estudiante", ["Inicio", "Solicitudes", "Perfil"]],
+    ["Estudiante", ["Inicio", "Solicitudes", "Horarios", "Perfil"]],
     ["Profesional", ["Agenda", "Solicitudes", "Acompañamientos", "Perfil"]],
     ["Practicante", ["Inicio", "Perfil"]],
     ["Administrador", ["Inicio", "Usuarios", "Perfil"]],
