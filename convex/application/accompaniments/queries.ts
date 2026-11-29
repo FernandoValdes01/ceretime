@@ -96,15 +96,18 @@ async function requireAuthorizedProfile(
 export async function getAccompanimentDetail(
   store: AccompanimentReadStore,
   identity: UserIdentity | null,
-  args: { readonly accompanimentId: Id<"accompaniments"> },
+  args: { readonly accompanimentId: string },
 ): Promise<AccompanimentViewResult> {
   const profile = await requireAuthorizedProfile(store, identity);
 
-  const accompaniment = await store.getAccompanimentById(args.accompanimentId);
+  // Un id mal formado responde como uno inexistente: no revela cuál de los dos es.
+  const accompanimentId = store.normalizeAccompanimentId(args.accompanimentId);
+  if (accompanimentId === null) deny();
+  const accompaniment = await store.getAccompanimentById(accompanimentId);
   if (accompaniment === null) deny();
 
   const assignments = toAuthorizableAssignments(
-    await store.findActiveAssignmentsForUser(args.accompanimentId, profile._id),
+    await store.findActiveAssignmentsForUser(accompanimentId, profile._id),
   );
   const view = authorizeAccompanimentRead({
     profile: toAuthorizableProfile(profile),
