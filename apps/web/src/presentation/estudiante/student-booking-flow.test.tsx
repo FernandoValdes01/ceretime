@@ -60,6 +60,7 @@ const CANCEL = getFunctionName(fn.appointments.cancelAppointment);
 const SEARCH = getFunctionName(fn.availability.searchSlots);
 const BOOKABLE = getFunctionName(fn.availability.listBookableProfessionals);
 const SESSION_STATE = getFunctionName(fn.session.getSessionState);
+const DEMO_ACCESS = getFunctionName(fn.session.getDemoAccess);
 const LIST_APPOINTMENTS = getFunctionName(fn.appointments.listAppointments);
 const GET_APPOINTMENT = getFunctionName(fn.appointments.getAppointment);
 
@@ -213,6 +214,7 @@ function createFakeBackend() {
   const queries: Record<string, (args: Args) => unknown> = {
     [SESSION_STATE]: (): Returns<typeof fn.session.getSessionState> =>
       mockedSession ?? { status: "unauthenticated" },
+    [DEMO_ACCESS]: (): Returns<typeof fn.session.getDemoAccess> => ({ enabled: false }),
     [getFunctionName(fn.accompaniments.listOwnedAccompaniments)]: (): Returns<
       typeof fn.accompaniments.listOwnedAccompaniments
     > => ({
@@ -818,8 +820,11 @@ describe("acceso directo y recursos de otro titular (TI2-124)", () => {
       const router = renderAt(path);
 
       await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
-      // La pantalla de acceso solo consulta el estado de la sesión.
-      expect(backend.calls.filter((call) => call.name !== SESSION_STATE)).toEqual([]);
+      // La pantalla de acceso solo consulta el estado de la sesión y si el
+      // deployment ofrece el acceso de prueba.
+      expect(
+        backend.calls.filter((call) => call.name !== SESSION_STATE && call.name !== DEMO_ACCESS),
+      ).toEqual([]);
     },
   );
 

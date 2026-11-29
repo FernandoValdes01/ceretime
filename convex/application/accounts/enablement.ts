@@ -1,6 +1,7 @@
 import type { PaginationOptions, UserIdentity } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { crossesDemoScope } from "../../domain/auth/demo_access";
 import {
   ACCOUNT_REVOCATION_REASON_MAX_LENGTH,
   checkEnablement,
@@ -319,6 +320,7 @@ export async function enableStaffAccount(
   }
   const target = await accounts.getUserById(args.userId);
   if (target === null) return unauthorized();
+  if (crossesDemoScope(caller.email, target.email)) return unauthorized();
   const check = validateStaffEnablementTarget({
     role: target.role,
     email: target.email,
@@ -395,6 +397,7 @@ export async function revokeStaffAccount(
   }
   const target = await accounts.getUserById(args.userId);
   if (target === null) return unauthorized();
+  if (crossesDemoScope(caller.email, target.email)) return unauthorized();
   if (target._id === caller._id) return conflict("No puedes revocar tu propia cuenta.");
   const check = validateStaffRevocationTarget({
     role: target.role,
@@ -451,6 +454,7 @@ export async function enableInternAccount(
 
   const target = await accounts.getUserById(args.userId);
   if (target === null) deny();
+  if (crossesDemoScope(caller.email, target.email)) deny();
 
   const check = checkEnablement({
     caller: {
@@ -527,6 +531,7 @@ async function enableWithDecision(
   if (caller === null) return unauthorized();
   const target = await accounts.getUserById(args.userId);
   if (target === null) return unauthorized();
+  if (crossesDemoScope(caller.email, target.email)) return unauthorized();
   const decision = check({
     caller: {
       role: caller.role,
