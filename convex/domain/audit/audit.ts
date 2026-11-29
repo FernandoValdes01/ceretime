@@ -460,10 +460,42 @@ function civilDateToDays(date: string): number {
   return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
+/** Cursor keyset decodificado para paginación descendente de la bitácora. */
+export interface AuditCursor {
+  readonly occurredAt: number;
+  readonly creationTime: number;
+  readonly id: string;
+}
+
+/** Codifica un cursor keyset opaco a partir de la última fila entregada. */
+export function encodeAuditCursor(cursor: AuditCursor): string {
+  return `${cursor.occurredAt}|${cursor.creationTime}|${cursor.id}`;
+}
+
+/** Decodifica y valida un cursor keyset; devuelve `null` si está mal formado. */
+export function parseAuditCursor(raw: string): AuditCursor | null {
+  const parts = raw.split("|");
+  if (parts.length !== 3) return null;
+  const [occurredRaw, creationRaw, idRaw] = parts;
+  if (occurredRaw === undefined || creationRaw === undefined || idRaw === undefined) {
+    return null;
+  }
+  const occurredAt = Number(occurredRaw);
+  const creationTime = Number(creationRaw);
+  const id = idRaw.trim();
+  if (!isUsableInstant(occurredAt) || !Number.isFinite(creationTime) || creationTime <= 0) {
+    return null;
+  }
+  if (!OPAQUE_RESOURCE_ID_PATTERN.test(id)) {
+    return null;
+  }
+  return { occurredAt, creationTime, id };
+}
+
 /**
  * Valida los filtros y la paginación de la consulta de auditoría.
  * Rechaza fechas inexistentes, rangos invertidos o mayores a 366 días,
- * literales desconocidos y límites fuera de `[1, 50]`.
+ * literales desconocidos, cursores mal formados y límites fuera de `[1, 50]`.
  */
 export function validateAuditQueryFilters(
   input: AuditQueryFiltersInput,
@@ -551,6 +583,12 @@ export function validateAuditQueryFilters(
     input.cursor === undefined || input.cursor === null || input.cursor.trim() === ""
       ? null
       : input.cursor.trim();
+  if (cursor !== null && parseAuditCursor(cursor) === null) {
+    return {
+      ok: false,
+      message: "El cursor de paginación de auditoría no es válido.",
+    };
+  }
 
   return {
     ok: true,

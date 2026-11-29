@@ -204,9 +204,10 @@ describe("modelo de dominio de auditoría extendida (TI2-176)", () => {
       outcome: "denied",
       actorRole: "student",
       limit: AUDIT_PAGE_LIMIT_MAX,
-      cursor: "1700000000000|id-1",
+      cursor: "1700000000000|1700000000001|id-1",
     });
     expect(filtered.ok).toBe(true);
+    expect(validateAuditQueryFilters({ cursor: "cursor-invalido" }).ok).toBe(false);
 
     expect(validateAuditQueryFilters({ from: "2026-02-29" }).ok).toBe(false);
     expect(validateAuditQueryFilters({ from: "2026-10-31", to: "2026-10-01" }).ok).toBe(false);
