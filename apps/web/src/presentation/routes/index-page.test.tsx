@@ -91,3 +91,51 @@ describe("portada con acceso de prueba", () => {
     expect(screen.queryByRole("heading", { name: "Acceso de prueba" })).toBeNull();
   });
 });
+
+describe("retorno tras cambiar de cuenta en la misma pestaña", () => {
+  const RETURN_KEY = "ceretime:post-login-redirect";
+
+  function renderStaff(role: "admin" | "professional", email: string) {
+    const session: WebSessionState = {
+      status: "authenticated",
+      email,
+      name: "Cuenta de prueba",
+      population: "personal",
+    };
+    const pair = {
+      session,
+      role: { status: "authenticated", role, email },
+    } as WebSessionAndRole;
+    return render(<IndexPage session={session} pair={pair} />);
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    mockedDemoAccess = { enabled: false };
+  });
+
+  test("un Administrador con retorno al portal del Profesional va a su portal", () => {
+    sessionStorage.setItem(RETURN_KEY, "/profesional/solicitudes");
+    renderStaff("admin", "demo.administrador@uct.cl");
+    expect(navigateMock).toHaveBeenCalledWith("/administrador");
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe(null);
+  });
+
+  test("un Profesional con retorno al portal del Estudiante va a su portal", () => {
+    sessionStorage.setItem(RETURN_KEY, "/estudiante/atenciones");
+    renderStaff("professional", "demo.profesional@uct.cl");
+    expect(navigateMock).toHaveBeenCalledWith("/profesional");
+  });
+
+  test("un Profesional conserva el retorno dentro de su portal", () => {
+    sessionStorage.setItem(RETURN_KEY, "/profesional/agenda");
+    renderStaff("professional", "demo.profesional@uct.cl");
+    expect(navigateMock).toHaveBeenCalledWith("/profesional/agenda");
+  });
+
+  test("un Estudiante con retorno al portal del personal va a su portal", () => {
+    sessionStorage.setItem(RETURN_KEY, "/administrador/cuentas");
+    renderIndex();
+    expect(navigateMock).toHaveBeenCalledWith("/estudiante");
+  });
+});

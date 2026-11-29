@@ -67,6 +67,27 @@ export function peekReturnTarget(): string | null {
   return readStoredTarget();
 }
 
+const PORTAL_HOMES = ["/estudiante", "/profesional", "/practicante", "/administrador"];
+
+function portalOf(target: string): string | null {
+  const pathname = target.split("?")[0] ?? target;
+  return PORTAL_HOMES.find((home) => pathname === home || pathname.startsWith(`${home}/`)) ?? null;
+}
+
+/**
+ * Filtra el retorno por el portal de quien entra: se conserva si está en su
+ * portal o fuera de todos (p. ej. `/privacidad`). El retorno lo guarda la
+ * pestaña, no la cuenta, así que tras cambiar de cuenta puede apuntar al
+ * portal de otro rol y la guardia terminaría en «Acceso denegado».
+ */
+export function returnTargetWithinPortal(target: string | null, home: string): string | null {
+  if (target === null) {
+    return null;
+  }
+  const portal = portalOf(target);
+  return portal === null || portal === home ? target : null;
+}
+
 /** Lee la ruta de retorno y la elimina: cada retorno se usa una sola vez. */
 export function consumeReturnTarget(): string | null {
   const target = readStoredTarget();
