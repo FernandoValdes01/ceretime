@@ -586,9 +586,10 @@ function availableActions(status: string): ReadonlySet<RequestAction> {
 }
 
 /**
- * Quién resolvió (TI2-157). El detalle solo llega con toma activa y cada
- * solicitud se toma una sola vez, así que quien lo lee es el Profesional a
- * cargo; la cancelación es siempre del Estudiante.
+ * Quién resolvió (TI2-157). El detalle solo llega con toma activa: una
+ * solicitud liberada puede tomarse de nuevo (TI4-70), pero quien la liberó
+ * deja de leerla, así que quien lee el detalle es el Profesional a cargo. La
+ * cancelación es siempre del Estudiante.
  */
 function responsibleRow(status: string): { term: string; value: string } {
   if (status === "cancelled") {
