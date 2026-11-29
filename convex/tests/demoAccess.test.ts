@@ -2,7 +2,9 @@
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
+import type { MutationCtx } from "../_generated/server";
 import { DEMO_ACCOUNTS } from "../domain/auth/demo_access";
+import { accompanimentNeedsAtDateReader } from "../infrastructure/accompaniments/repository";
 import schema from "../schema";
 
 const modules = import.meta.glob("../**/*.ts");
@@ -113,6 +115,36 @@ async function searchSeededAccompaniment(t: ReturnType<typeof convexTest>) {
     });
 }
 
+const OLD_ACCOMPANIMENT_NEEDS = "Tiempo adicional en evaluaciones escritas.";
+
+/** Historial con solo la necesidad anterior, como lo dejó la migración en una carga anterior. */
+async function insertOldNeedVersions(ctx: MutationCtx) {
+  for (const version of await ctx.db.query("accompanimentNeeds").collect()) {
+    await ctx.db.delete(version._id);
+  }
+  for (const row of await ctx.db.query("accompaniments").collect()) {
+    await ctx.db.insert("accompanimentNeeds", {
+      accompanimentId: row._id,
+      accessNeeds: OLD_ACCOMPANIMENT_NEEDS,
+      validFrom: 1,
+      createdAt: 1,
+    });
+  }
+}
+
+/** Necesidades con que la agenda evaluaría una atención del acompañamiento en una semana. */
+async function futureNeeds(t: ReturnType<typeof convexTest>) {
+  return await t.run(async (ctx) => {
+    const accompaniment = await ctx.db.query("accompaniments").first();
+    if (accompaniment === null) throw new Error("Falta el acompañamiento de la carga");
+    const found = await accompanimentNeedsAtDateReader(ctx).findNeedsAt(
+      accompaniment._id,
+      Date.now() + 7 * 86_400_000,
+    );
+    return found?.needs.map((need) => need.label).join("\n");
+  });
+}
+
 test("la Profesional puede coordinar en la Sala de Prueba el acompañamiento de la carga", async () => {
   enableDemo();
   const t = convexTest(schema, modules);
@@ -138,8 +170,9 @@ test("repetir la carga corrige las necesidades de una carga anterior sin cupos",
       await ctx.db.patch(row._id, { accessNeeds: "Material compatible con lector de pantalla." });
     }
     for (const row of await ctx.db.query("accompaniments").collect()) {
-      await ctx.db.patch(row._id, { accessNeeds: "Tiempo adicional en evaluaciones escritas." });
+      await ctx.db.patch(row._id, { accessNeeds: OLD_ACCOMPANIMENT_NEEDS });
     }
+    await insertOldNeedVersions(ctx);
     // Una sala real del catálogo, que la corrección no debe tocar.
     return await ctx.db.insert("spaces", {
       campus: "San Francisco",
@@ -169,6 +202,20 @@ test("repetir la carga corrige las necesidades de una carga anterior sin cupos",
   });
   expect(after.requests.map((request) => request.accessNeeds)).toEqual(["Comunicación escrita"]);
   expect(after.realSpace?.accessConditions).toBe(realConditions);
+  expect(await futureNeeds(t)).toBe("Más tiempo para comunicarme");
+});
+
+test("repetir la carga corrige la versión de necesidades aunque la copia ya esté al día", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  // Historial migrado con la necesidad anterior: la agenda evalúa las
+  // atenciones con esta versión y las marcaría como «Requiere coordinación».
+  await t.run(insertOldNeedVersions);
+  expect(await futureNeeds(t)).toBe(OLD_ACCOMPANIMENT_NEEDS);
+
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  expect(await futureNeeds(t)).toBe("Más tiempo para comunicarme");
 });
 
 test("repetir la carga rehabilita los perfiles sin duplicar datos", async () => {

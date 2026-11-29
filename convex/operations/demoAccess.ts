@@ -16,8 +16,10 @@ import type { Role } from "../domain/identity/roles";
 import { ACCESS_NEED_OPTIONS } from "../domain/requests/request";
 import {
   accompanimentAssignmentStore,
+  accompanimentNeedsAtDateReader,
   accompanimentOpener,
   findProfileByTokenIdentifier,
+  saveVersionedAccessNeeds,
 } from "../infrastructure/accompaniments/repository";
 import { findUserByEmail } from "../infrastructure/accounts/repository";
 import { internalNotificationEventRecorder } from "../infrastructure/notifications/repository";
@@ -188,7 +190,7 @@ const SUPPORT_NEEDS = {
  * «Sala de Prueba» y las filas de los estudiantes de apoyo; si ya coinciden,
  * no escribe nada.
  */
-async function alignDemoNeeds(ctx: MutationCtx): Promise<void> {
+async function alignDemoNeeds(ctx: MutationCtx, professionalId: Id<"users">): Promise<void> {
   const space = await ctx.db
     .query("spaces")
     .withIndex("by_campus_and_building_and_floor_and_room", (q) =>
@@ -217,8 +219,14 @@ async function alignDemoNeeds(ctx: MutationCtx): Promise<void> {
     for (const row of requests) {
       if (row.accessNeeds !== accessNeeds) await ctx.db.patch(row._id, { accessNeeds });
     }
+    // Por el historial de necesidades, como una edición normal: la agenda evalúa
+    // cada atención con la versión vigente a su fecha, no con esta copia.
+    const now = Date.now();
     for (const row of accompaniments) {
-      if (row.accessNeeds !== accessNeeds) await ctx.db.patch(row._id, { accessNeeds });
+      const current = await accompanimentNeedsAtDateReader(ctx).findNeedsAt(row._id, now);
+      const currentText = current?.needs.map((need) => need.label).join("\n");
+      if (row.accessNeeds === accessNeeds && currentText === accessNeeds) continue;
+      await saveVersionedAccessNeeds(ctx, row._id, accessNeeds, professionalId, now);
     }
   }
 }
@@ -356,7 +364,7 @@ export const seed = internalMutation({
       throw new Error("Faltan las cuentas de prueba de Profesional y Practicante");
     }
     const datasetLoaded = await seedDataset(ctx, { professionalId, internId }, professionalToken);
-    await alignDemoNeeds(ctx);
+    await alignDemoNeeds(ctx, professionalId);
     return datasetLoaded;
   },
 });
