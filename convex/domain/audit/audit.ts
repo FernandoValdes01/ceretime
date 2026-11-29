@@ -147,7 +147,7 @@ export const EXTENDED_AUDIT_ACTION_VALUES = [
 export type ExtendedAuditAction = (typeof EXTENDED_AUDIT_ACTION_VALUES)[number];
 
 /**
- * Unión única de todas las acciones auditables: conserva las cuatro acciones
+ * Unión única de todas las acciones de auditoría: conserva las cuatro acciones
  * de agenda de TI2-128 y suma las acciones extendidas de TI2-176.
  */
 export const AUDIT_ACTION_VALUES = [
@@ -460,7 +460,7 @@ function civilDateToDays(date: string): number {
   return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
-/** Cursor keyset decodificado para paginación descendente de la bitácora. */
+/** Cursor keyset decodificado para el paginado descendente de la bitácora. */
 export interface AuditCursor {
   readonly occurredAt: number;
   readonly creationTime: number;
@@ -493,7 +493,7 @@ export function parseAuditCursor(raw: string): AuditCursor | null {
 }
 
 /**
- * Valida los filtros y la paginación de la consulta de auditoría.
+ * Valida los filtros y el paginado de la consulta de auditoría.
  * Rechaza fechas inexistentes, rangos invertidos o mayores a 366 días,
  * literales desconocidos, cursores mal formados y límites fuera de `[1, 50]`.
  */
@@ -586,7 +586,7 @@ export function validateAuditQueryFilters(
   if (cursor !== null && parseAuditCursor(cursor) === null) {
     return {
       ok: false,
-      message: "El cursor de paginación de auditoría no es válido.",
+      message: "El cursor del paginado de auditoría no es válido.",
     };
   }
 

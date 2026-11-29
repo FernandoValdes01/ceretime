@@ -113,7 +113,7 @@ export const ACCOUNT_FIELDS_INVALID_ERROR_CODE = "account_fields_invalid" as con
 /** Filtros o umbral de reporte agregado inválidos (TI2-175). */
 export const REPORT_FILTERS_INVALID_ERROR_CODE = "report_filters_invalid" as const;
 
-/** Filtros o paginación de la consulta de auditoría inválidos (TI2-176). */
+/** Filtros o paginado de la consulta de auditoría inválidos (TI2-176). */
 export const AUDIT_FILTERS_INVALID_ERROR_CODE = "audit_filters_invalid" as const;
 
 /** Conflicto con el estado actual, sin filtrar la existencia del recurso. */

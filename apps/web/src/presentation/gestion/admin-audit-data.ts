@@ -17,8 +17,8 @@ import { appointmentStatusLabel } from "./gestion-labels.ts";
  * Adaptador de consulta de la bitácora de auditoría para Administración (TI2-176).
  *
  * Envoltorio delgado sobre `api.presentation.audit.listAuditEvents`: la
- * autorización por rol, el registro de rechazos, la validación de filtros y la
- * paginación acotada viven en el Backend. Aquí solo se derivan tipos desde el
+ * autorización por rol, el registro de rechazos, la validación de filtros y el
+ * paginado acotado viven en el Backend. Aquí solo se derivan tipos desde el
  * contrato público y se traducen los literales del dominio al español.
  */
 
