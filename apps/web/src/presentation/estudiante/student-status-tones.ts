@@ -107,7 +107,10 @@ export function privacyRequestStatusToneClasses(
   if (status === "resolved") {
     return TONE_CLASSES.primary;
   }
-  if (status === "awaiting_information" || (status !== "withdrawn" && hasExtension)) {
+  if (
+    status === "awaiting_information" ||
+    ((status === "received" || status === "in_review") && hasExtension)
+  ) {
     return TONE_CLASSES.attention;
   }
   if (status === "received" || status === "in_review") {

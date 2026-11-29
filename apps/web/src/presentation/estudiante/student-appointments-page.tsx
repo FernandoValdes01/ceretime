@@ -58,7 +58,7 @@ const ATENCIONES_BACK_LINK = `flex min-h-[44px] w-fit items-center gap-1 rounded
  * foco es visible, siguiendo la fila de la agenda por el puerto común.
  */
 const ATENCION_ITEM =
-  "rounded-lg border border-border-low bg-surface-container-lowest transition-colors hover:border-outline";
+  "rounded-lg border border-border-low bg-surface-container-lowest transition-colors hover:bg-surface-container-low";
 
 const ATENCION_ITEM_LINK = `flex min-h-[44px] flex-col gap-2 rounded-lg px-5 py-4 text-left text-base text-on-surface no-underline ${ATENCIONES_FOCUS_VISIBLE}`;
 

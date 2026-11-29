@@ -44,5 +44,6 @@ describe("tonos visuales por estado del Portal del Estudiante", () => {
     expect(privacyRequestStatusToneClasses("awaiting_information").tone).toBe("attention");
     expect(privacyRequestStatusToneClasses("resolved", true).tone).toBe("primary");
     expect(privacyRequestStatusToneClasses("withdrawn", true).tone).toBe("neutral");
+    expect(privacyRequestStatusToneClasses("desconocido", true).tone).toBe("neutral");
   });
 });
