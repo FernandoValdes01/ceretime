@@ -58,6 +58,21 @@
   min-height: 44px;
 }
 
+.admin-audit__btn--secondary {
+  background: var(--ct-card);
+  color: var(--ct-ink);
+  border: 1px solid var(--ct-outline, #5a5a5a);
+}
+
+.admin-audit__btn--secondary:hover:not(:disabled) {
+  background: var(--ct-tonal);
+}
+
+.admin-audit__btn--secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .admin-audit__actions button:focus-visible,
 .admin-audit__pager button:focus-visible {
   outline: 3px solid var(--ct-ring);

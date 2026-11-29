@@ -363,14 +363,14 @@ function AdminAuditConsole() {
           </button>
           <button
             type="button"
-            className="student-portal__btn student-portal__btn--secondary"
+            className="student-portal__btn admin-audit__btn--secondary"
             onClick={handleResetFilters}
           >
             Limpiar filtros
           </button>
           <button
             type="button"
-            className="student-portal__btn student-portal__btn--secondary"
+            className="student-portal__btn admin-audit__btn--secondary"
             onClick={handleRefresh}
             disabled={state.kind === "loading"}
           >
@@ -415,7 +415,7 @@ function AdminAuditConsole() {
             <div className="admin-audit__pager">
               <button
                 type="button"
-                className="student-portal__btn student-portal__btn--secondary"
+                className="student-portal__btn admin-audit__btn--secondary"
                 disabled={loadingMore}
                 aria-busy={loadingMore}
                 onClick={() => void handleLoadMore()}
@@ -465,7 +465,7 @@ function AdminAuditConsole() {
             <div className="admin-audit__pager">
               <button
                 type="button"
-                className="student-portal__btn student-portal__btn--secondary"
+                className="student-portal__btn admin-audit__btn--secondary"
                 disabled={loadingMore}
                 aria-busy={loadingMore}
                 onClick={() => void handleLoadMore()}
