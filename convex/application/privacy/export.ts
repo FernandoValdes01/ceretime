@@ -223,11 +223,29 @@ export async function downloadPersonalDataExportUseCase<
     });
   }
 
+  const accompanimentBlock = await guardPrivacyTreatment(
+    { blocks: deps.blocks, now: deps.now },
+    { subjectId: profile._id, category: "accompaniment_requests", treatment: "export" },
+  );
+
+  let content = record.content;
+  if (accompanimentBlock.status === "blocked") {
+    try {
+      const parsed = JSON.parse(content);
+      if (parsed && typeof parsed === "object" && "accompanimentRequests" in parsed) {
+        delete parsed.accompanimentRequests;
+        content = JSON.stringify(parsed, null, 2);
+      }
+    } catch {
+      // Si el contenido no es JSON válido, se entrega tal cual.
+    }
+  }
+
   return okResult({
     exportId: record.id,
     exportedAt: record.exportedAt,
     format: record.format,
     fileName: record.fileName,
-    content: record.content,
+    content,
   });
 }

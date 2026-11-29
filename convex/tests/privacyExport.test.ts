@@ -94,6 +94,45 @@ test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", 
   expect(data.profile.email).toBe("ti173-est@uct.cl");
 });
 
+test("TI2-173: un bloqueo de accompaniment_requests excluye esa sección", async () => {
+  const t = convexTest(schema, modules);
+  const studentId = await seedUser(t, "ti173-blk2", "student");
+  await seedUser(t, "ti173-adm3", "admin");
+  const asStudent = t.withIdentity(identityFor("ti173-blk2"));
+  const asAdmin = t.withIdentity(identityFor("ti173-adm3"));
+
+  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+    kind: "portability",
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+    requestId: receipt.id,
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+    requestId: receipt.id,
+    outcome: "granted",
+    reasons: "Se concede.",
+    version: VERSION,
+  });
+
+  await t.run(async (ctx: any) => {
+    await ctx.db.insert("privacyBlocks", {
+      subjectId: studentId,
+      scope: "accompaniment_requests",
+      startsAt: NOW,
+      endsAt: NOW + 60_000,
+      createdBy: studentId,
+      createdAt: NOW,
+      reason: "Bloqueo de acompañamiento",
+    });
+  });
+
+  const result = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  const data = JSON.parse(result.content);
+  expect(data).not.toHaveProperty("accompanimentRequests");
+});
+
 test("TI2-173: otra persona no puede usar la descarga", async () => {
   const t = convexTest(schema, modules);
   await seedUser(t, "ti173-a", "student");
