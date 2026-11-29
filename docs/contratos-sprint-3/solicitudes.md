@@ -43,6 +43,8 @@ Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeed
 | `presentation/requests.listAuthorizedRequests` | `paginationOpts` | Página de solicitudes con toma activa o terminada, en cualquier estado | Profesional vigente |
 | `presentation/requests.getRequest` | `requestId` | Detalle (ver abajo) | Estudiante dueño o Profesional con toma activa o terminada |
 
+`getRequest` recibe `requestId` como texto, igual que `getAppointment`: un identificador mal formado, por ejemplo copiado de una URL, responde la misma `unauthorized` que uno inexistente o ajeno, sin un error de validación que revele la diferencia. Un id válido se envía igual que antes.
+
 Los listados conservan los cinco campos de la entidad y ya no omiten las solicitudes canceladas ni las cerradas. La página conserva la forma de `paginate`: `{ page, isDone, continueCursor }`.
 
 El detalle suma campos que no viajan en los listados ni en la bandeja. Tres son opcionales y de texto libre:

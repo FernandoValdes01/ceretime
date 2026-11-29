@@ -176,6 +176,8 @@ Estudiante, Practicante y Administrador reciben `unauthorized` en las cuatro. So
 
 ### Estados que llegan a las lecturas
 
+`getAccompaniment` recibe `accompanimentId` como texto, igual que `getAppointment`: un identificador mal formado responde la misma denegación genérica que uno inexistente o ajeno. Un id válido se envía igual que antes.
+
 `getAccompaniment`, `listOwnedAccompaniments` y `listAssignedAccompaniments` entregan `status` con uno de estos tres valores, sin otros:
 
 | `status` | Significado | Operar sobre sus atenciones | Leer |

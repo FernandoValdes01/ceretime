@@ -129,7 +129,8 @@ const assignedListValidator = v.object({
  * El Administrador siempre recibe denegación, sin acceso general.
  */
 export const getAccompaniment = query({
-  args: { accompanimentId: v.id("accompaniments") },
+  // Texto y no `v.id`: un id mal formado de una URL recibe la misma denegación que uno inexistente.
+  args: { accompanimentId: v.string() },
   returns: accompanimentViewValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
