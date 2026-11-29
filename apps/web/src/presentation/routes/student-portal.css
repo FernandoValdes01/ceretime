@@ -298,16 +298,8 @@
 }
 
 .student-portal__step {
-  border-top: 3px solid var(--color-secondary-container);
+  border-top: 3px solid var(--ct-primary);
   padding-top: 1rem;
-}
-
-.student-portal__step:nth-child(3n + 2) {
-  border-top-color: var(--color-calm-blue);
-}
-
-.student-portal__step:nth-child(3n + 3) {
-  border-top-color: var(--color-support-green);
 }
 
 .student-portal__step-num {
@@ -317,21 +309,10 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 999px;
-  background: var(--color-secondary-fixed);
-  color: var(--color-on-secondary-fixed);
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.student-portal__step:nth-child(3n + 2) .student-portal__step-num {
-  background: var(--color-surface-container);
-  border: 2px solid var(--color-calm-blue);
-  color: var(--color-on-surface);
-}
-
-.student-portal__step:nth-child(3n + 3) .student-portal__step-num {
   background: var(--color-primary-fixed);
   color: var(--color-on-primary-fixed);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .student-portal__step h3 {
@@ -505,14 +486,14 @@
 }
 
 .hc .student-portal__badge,
-.hc .student-portal__step:nth-child(n) .student-portal__step-num,
+.hc .student-portal__step-num,
 .hc .student-portal__chip {
   background: var(--ct-card);
   color: var(--ct-ink);
   border: 2px solid var(--ct-ink);
 }
 
-.hc .student-portal__step:nth-child(n) {
+.hc .student-portal__step {
   border-top-color: var(--ct-ink);
 }
 
@@ -528,14 +509,14 @@
   }
 
   .student-portal__badge,
-  .student-portal__step:nth-child(n) .student-portal__step-num,
+  .student-portal__step-num,
   .student-portal__chip {
     background: var(--ct-card);
     color: var(--ct-ink);
     border: 2px solid var(--ct-ink);
   }
 
-  .student-portal__step:nth-child(n) {
+  .student-portal__step {
     border-top-color: var(--ct-ink);
   }
 

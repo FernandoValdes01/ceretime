@@ -145,12 +145,6 @@ function OwnRequestsBody() {
   );
 }
 
-const PROCESS_STEP_BADGE_CLASSES = [
-  "bg-secondary-fixed text-on-secondary-fixed",
-  "border-2 border-calm-blue bg-surface-container text-on-surface",
-  "bg-primary-fixed text-on-primary-fixed",
-] as const;
-
 /**
  * Sin solicitudes: explica el proceso con los mismos pasos de Inicio y
  * ofrece empezar, en vez de dejar la página vacía.
@@ -170,7 +164,7 @@ function NoRequestsYet() {
           <li key={step.title} className="flex gap-3">
             <span
               aria-hidden="true"
-              className={`flex size-8 shrink-0 items-center justify-center rounded-full font-bold ${PROCESS_STEP_BADGE_CLASSES[index % PROCESS_STEP_BADGE_CLASSES.length]}`}
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-fixed font-bold text-on-primary-fixed"
             >
               {index + 1}
             </span>
