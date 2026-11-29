@@ -7,7 +7,7 @@ import { DeniedState, ErrorState } from "./view-states.tsx";
  * Administración y Privacidad (TI4-70). Antes reutilizaban el del portal del
  * Estudiante.
  *
- * Distingue dos casos sin leer el texto del error:
+ * Distingue dos desenlaces sin leer el texto del error:
  * - La denegación del Backend (`unauthorized`, también la forma anterior con
  *   el texto en `error.data`) es permanente: muestra el aviso genérico, sin
  *   reintento y sin revelar si el recurso existe.
