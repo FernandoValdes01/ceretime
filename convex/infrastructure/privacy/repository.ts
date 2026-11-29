@@ -1226,3 +1226,70 @@ export function privacyRequestStore(ctx: MutationCtx) {
       recordPrivacyResponseDelivery(ctx, input),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Exportación de datos personales (TI2-173)
+// ---------------------------------------------------------------------------
+
+/** Registro persistido de una exportación de datos personales del titular. */
+export interface StoredPersonalDataExport {
+  readonly id: Id<"personalDataExports">;
+  readonly subjectId: Id<"users">;
+  readonly format: string;
+  readonly fileName: string;
+  readonly content: string;
+  readonly exportedAt: number;
+}
+
+export async function createPersonalDataExport(
+  ctx: MutationCtx,
+  input: {
+    readonly subjectId: Id<"users">;
+    readonly format: string;
+    readonly fileName: string;
+    readonly content: string;
+    readonly exportedAt: number;
+  },
+): Promise<Id<"personalDataExports">> {
+  return await ctx.db.insert("personalDataExports", {
+    subjectId: input.subjectId,
+    format: input.format,
+    fileName: input.fileName,
+    content: input.content,
+    exportedAt: input.exportedAt,
+  });
+}
+
+export async function getPersonalDataExport(
+  ctx: DbReader,
+  exportId: Id<"personalDataExports">,
+): Promise<StoredPersonalDataExport | null> {
+  const row = await ctx.db.get(exportId);
+  if (row === null) return null;
+  return {
+    id: row._id,
+    subjectId: row.subjectId,
+    format: row.format,
+    fileName: row.fileName,
+    content: row.content,
+    exportedAt: row.exportedAt,
+  };
+}
+
+/** Solicitudes de acompañamiento del titular. */
+export async function listAccompanimentRequestsByStudent(
+  ctx: DbReader,
+  studentId: Id<"users">,
+): Promise<
+  readonly { readonly id: string; readonly status: string; readonly createdAt: number }[]
+> {
+  const rows = await ctx.db
+    .query("requests")
+    .withIndex("by_student", (q) => q.eq("studentId", studentId))
+    .collect();
+  return rows.map((row) => ({
+    id: String(row._id),
+    status: row.status,
+    createdAt: row.createdAt,
+  }));
+}
