@@ -5,6 +5,7 @@ import {
   peekReturnTarget,
   persistReturnTarget,
   resolveReturnTarget,
+  returnTargetWithinPortal,
 } from "./return-target";
 
 const STORAGE_KEY = "ceretime:post-login-redirect";
@@ -53,5 +54,32 @@ describe("persistencia del retorno", () => {
     persistReturnTarget("/estudiante");
     persistReturnTarget("/login");
     expect(peekReturnTarget()).toBe(null);
+  });
+});
+
+describe("retorno dentro del portal de quien entra", () => {
+  test("conserva una ruta de su propio portal, con query", () => {
+    expect(returnTargetWithinPortal("/profesional/agenda?x=1", "/profesional")).toBe(
+      "/profesional/agenda?x=1",
+    );
+    expect(returnTargetWithinPortal("/estudiante", "/estudiante")).toBe("/estudiante");
+  });
+
+  test("conserva una ruta fuera de todos los portales", () => {
+    expect(returnTargetWithinPortal("/privacidad", "/administrador")).toBe("/privacidad");
+  });
+
+  test("descarta una ruta del portal de otro rol", () => {
+    expect(returnTargetWithinPortal("/profesional/solicitudes", "/administrador")).toBe(null);
+    expect(returnTargetWithinPortal("/estudiante/atenciones", "/profesional")).toBe(null);
+    expect(returnTargetWithinPortal("/administrador", "/estudiante")).toBe(null);
+  });
+
+  test("no confunde un prefijo parcial con el portal", () => {
+    expect(returnTargetWithinPortal("/estudiantes", "/profesional")).toBe("/estudiantes");
+  });
+
+  test("sin retorno no hay destino", () => {
+    expect(returnTargetWithinPortal(null, "/profesional")).toBe(null);
   });
 });

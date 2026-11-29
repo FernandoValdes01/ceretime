@@ -11,6 +11,7 @@ import type {
   ActiveRequestViewerReader,
   ActiveStudentReader,
   ReadableTakeReader,
+  RequestIdNormalizer,
   RequestListReader,
   RequestReader,
   ResultingAccompanimentReader,
@@ -186,7 +187,8 @@ export interface GetRequestDetailDeps<
   readonly viewers: ActiveRequestViewerReader<UserId>;
   readonly requests: RequestReader<RequestId, UserId> &
     ReadableTakeReader<RequestId, UserId> &
-    RequestListReader<RequestId, UserId>;
+    RequestListReader<RequestId, UserId> &
+    RequestIdNormalizer<RequestId>;
   readonly accompaniments: ResultingAccompanimentReader<RequestId, AccompanimentId>;
 }
 
@@ -291,9 +293,12 @@ export async function getRequestDetailUseCase<
   AccompanimentId extends string,
 >(
   deps: GetRequestDetailDeps<RequestId, UserId, AccompanimentId>,
-  input: { readonly tokenIdentifier: string | null; readonly requestId: RequestId },
+  input: { readonly tokenIdentifier: string | null; readonly requestId: string },
 ): Promise<ApiResult<RequestDetail<RequestId, UserId, AccompanimentId>>> {
-  const request = await findReadableRequest(deps, input);
+  // Un id mal formado responde como uno inexistente: no revela cuál de los dos es.
+  const requestId = deps.requests.normalizeRequestId(input.requestId);
+  if (requestId === null) return denied();
+  const request = await findReadableRequest(deps, { ...input, requestId });
   if (request === null) return denied();
   return okResult(await toRequestDetail(deps, request));
 }

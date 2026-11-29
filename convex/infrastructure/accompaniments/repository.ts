@@ -844,6 +844,7 @@ export function accompanimentInternsReader(ctx: DbReader) {
  */
 export function accompanimentReadStore(ctx: DbReader) {
   return {
+    normalizeAccompanimentId: (raw: string) => ctx.db.normalizeId("accompaniments", raw),
     findProfileByTokenIdentifier: (tokenIdentifier: string) =>
       findProfileByTokenIdentifier(ctx, tokenIdentifier),
     getAccompanimentById: (accompanimentId: Id<"accompaniments">) =>

@@ -857,4 +857,18 @@ export default defineSchema({
   })
     .index("by_exportedAt", ["exportedAt"])
     .index("by_actorId_and_exportedAt", ["actorId", "exportedAt"]),
+
+  // Tabla 'personalDataExports': registro append-only de cada exportación de
+  // datos personales del titular (TI2-173). Guarda solo sujeto, formato,
+  // nombre de archivo, contenido estructurado y fecha; el contenido excluye
+  // notas internas y datos de terceros. Protege la descarga por titularidad.
+  personalDataExports: defineTable({
+    subjectId: v.id("users"),
+    format: v.string(),
+    fileName: v.string(),
+    content: v.string(),
+    exportedAt: v.number(),
+  })
+    .index("by_subjectId_and_exportedAt", ["subjectId", "exportedAt"])
+    .index("by_exportedAt", ["exportedAt"]),
 });

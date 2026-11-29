@@ -38,6 +38,8 @@ export interface PrivacyProfile<UserId extends string> {
   readonly role: Role;
   readonly institutionalStatus: InstitutionalStatus;
   readonly accountStatus: AccountStatus;
+  readonly fullName?: string;
+  readonly email?: string;
 }
 
 /** Perfil de quien llama, o `null` sin identidad o sin perfil vinculado. */

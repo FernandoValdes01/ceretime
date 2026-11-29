@@ -134,6 +134,36 @@ function mensajeDeError(error: unknown): string {
 }
 ```
 
+## Exportación de datos personales (TI2-173)
+
+Superficie pública versionada para que el titular descargue sus datos personales en formato estructurado (JSON), protegida por titularidad y por el guardia de bloqueo temporal. Opera con datos ficticios y no se presenta como política aprobada por la UCT.
+
+### Operaciones públicas
+
+| Operación | Argumentos | Devuelve | Quién | Denegación |
+| --- | --- | --- | --- | --- |
+| `presentation.privacy.exportPersonalData` (mutation) | `version?` | `{ exportId, exportedAt, format, fileName, content }` | Titular con cuenta vigente | `unauthorized` sin sesión, perfil o vigencia; `conflict` si un bloqueo vigente suspende el tratamiento |
+| `presentation.privacy.downloadPersonalData` (mutation) | `exportId`, `version?` | `{ exportId, exportedAt, format, fileName, content }` | El titular que generó la exportación | `unauthorized` si no es el titular o la exportación no existe; `conflict` si un bloqueo vigente suspende el tratamiento |
+
+### Claves del JSON
+
+El campo `content` es un JSON con las claves exactas:
+
+- `profile`: `{ fullName, email, role, institutionalStatus, accountStatus }`.
+- `privacyRequests`: arreglo de `{ id, kind, status, receivedAt, dueAt, effect? }`, donde `effect` solo aparece cuando hay respuesta (`"authorized"` o `"preserved"`).
+- `accompanimentRequests`: arreglo de `{ id, status, createdAt }`, presente solo cuando existe una solicitud de acceso o portabilidad concedida y no hay un bloqueo vigente de `accompaniment_requests`.
+- `exportedAt`: instante epoch de la generación.
+
+El JSON no incluye notas internas ni datos de terceros. Todas las solicitudes del titular se leen sin tope silencioso.
+
+### Errores
+
+Los mismos códigos del contrato común (`unauthorized`, `conflict`). `exportId` es obligatorio para la descarga; su ausencia la rechaza el validador de Convex antes de llegar al caso de uso.
+
+### Transmisión directa
+
+Se evaluó si CERETI puede transmitir la exportación directamente a otro responsable cuando sea técnicamente posible. Hoy no es posible: el prototipo no cuenta con un canal de transmisión a terceros responsables ni con un acuerdo de encargo firmado con el proveedor, y la base de datos no expone una interfaz de exportación hacia sistemas externos. La transmisión directa queda fuera de alcance de esta entrega; para habilitarla haría falta definir el canal institucional, el formato acordado con el receptor y el contrato de tratamiento. Mientras tanto, el titular descarga el archivo y lo entrega por su propio medio, y la operación queda registrada en `personalDataExports`.
+
 ## Fuera de este contrato
 
 - Bloqueo temporal y oposición: siguiente tarea del módulo.

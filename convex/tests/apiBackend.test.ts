@@ -422,6 +422,31 @@ test("Contrato TI2-88: identificador ajeno e inexistente responden igual sin fil
   expect(foreignAccompaniment).toBe(missingAccompaniment);
 });
 
+test("Contrato TI2-88: un identificador mal formado responde igual que uno inexistente", async () => {
+  const t = convexTest(schema, modules);
+  await seedUser(t, { subject: "ti88-est-3", email: "ti88-est-3@alu.uct.cl", role: "student" });
+  const asStudent = t.withIdentity(identityFor("ti88-est-3", "ti88-est-3@alu.uct.cl"));
+  const readMessage = async (promise: Promise<unknown>) =>
+    await promise.then(
+      () => {
+        throw new Error("Se esperaba denegación");
+      },
+      (error: Error) => error.message,
+    );
+
+  const malformedRequest = await readMessage(
+    asStudent.query(api.presentation.requests.getRequest, { requestId: "abc" }),
+  );
+  const malformedAccompaniment = await readMessage(
+    asStudent.query(api.presentation.accompaniments.getAccompaniment, { accompanimentId: "abc" }),
+  );
+  for (const message of [malformedRequest, malformedAccompaniment]) {
+    expect(message).toContain("No autorizado");
+    expect(message).not.toContain("ArgumentValidationError");
+    expect(message).not.toContain("abc");
+  }
+});
+
 // ── TI2-111: bloques y excepciones por api.presentation.availability ─────────
 //
 // La API compone los casos de uso de TI2-97 con los adaptadores de TI2-86 y
