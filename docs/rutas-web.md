@@ -1,6 +1,6 @@
 ---
 created: 2026-11-09T00:00
-updated: 2026-11-09T00:00
+updated: 2026-11-29T00:00
 ---
 
 # Rutas web por rol y navegación común
@@ -24,14 +24,14 @@ La Web conserva de esa referencia el encabezado fijo, la marca con retorno al in
 
 Cada área define su árbol en un archivo propio. `router.tsx` solo compone la raíz y no contiene definiciones de ruta.
 
-| Archivo | Área | Rutas |
-| --- | --- | --- |
-| `root-route.ts` | Raíz | Envoltorio común, 404 y destino desconocido |
-| `public-routes.ts` | Pública | `/`, `/login`, `/denegado` y `/privacidad` (aviso de privacidad, sin sesión) |
-| `student-routes.ts` | Estudiante | `/estudiante`, `/estudiante/solicitudes`, `/estudiante/solicitudes/$requestId`, `/estudiante/horarios`, `/estudiante/reservar`, `/estudiante/atenciones`, `/estudiante/atenciones/$appointmentId`, `/estudiante/acompanamientos/$accompanimentId`, `/estudiante/avisos`, `/estudiante/privacidad` y `/estudiante/privacidad/$requestId` |
-| `professional-routes.ts` | Profesional | `/profesional`, `/profesional/solicitudes`, `/profesional/solicitudes/$requestId`, `/profesional/solicitudes/registrar`, `/profesional/disponibilidad`, `/profesional/agenda`, `/profesional/agenda/$appointmentId` y `/profesional/avisos` |
-| `practitioner-routes.ts` | Practicante | `/practicante`, `/practicante/acompanamientos` y `/practicante/acompanamientos/$accompanimentId` |
-| `admin-routes.ts` | Administrador | `/administrador`, `/administrador/cuentas`, `/administrador/espacios`, `/administrador/privacidad`, `/administrador/privacidad/$requestId` y `/administrador/reportes` |
+| Archivo                  | Área          | Rutas                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root-route.ts`          | Raíz          | Envoltorio común, 404 y destino desconocido                                                                                                                                                                                                                                                                                             |
+| `public-routes.ts`       | Pública       | `/`, `/login`, `/denegado` y `/privacidad` (aviso de privacidad, sin sesión)                                                                                                                                                                                                                                                            |
+| `student-routes.ts`      | Estudiante    | `/estudiante`, `/estudiante/solicitudes`, `/estudiante/solicitudes/$requestId`, `/estudiante/horarios`, `/estudiante/reservar`, `/estudiante/atenciones`, `/estudiante/atenciones/$appointmentId`, `/estudiante/acompanamientos/$accompanimentId`, `/estudiante/avisos`, `/estudiante/privacidad` y `/estudiante/privacidad/$requestId` |
+| `professional-routes.ts` | Profesional   | `/profesional`, `/profesional/solicitudes`, `/profesional/solicitudes/$requestId`, `/profesional/solicitudes/registrar`, `/profesional/disponibilidad`, `/profesional/agenda`, `/profesional/agenda/$appointmentId` y `/profesional/avisos`                                                                                             |
+| `practitioner-routes.ts` | Practicante   | `/practicante`, `/practicante/acompanamientos` y `/practicante/acompanamientos/$accompanimentId`                                                                                                                                                                                                                                        |
+| `admin-routes.ts`        | Administrador | `/administrador`, `/administrador/cuentas`, `/administrador/espacios`, `/administrador/privacidad`, `/administrador/privacidad/$requestId` y `/administrador/reportes`                                                                                                                                                                  |
 
 Las URL y las guardias vigentes no cambian: cada layout conserva su `RequireStudent` o `RequireStaffRole`, y las páginas siguen resolviendo sus parámetros con `getRouteApi` sobre la misma ruta.
 
@@ -39,12 +39,12 @@ Las URL y las guardias vigentes no cambian: cada layout conserva su `RequireStud
 
 `navigation.ts` concentra la navegación visible de los cuatro portales. Solo enlaza pantallas reales; el cierre de sesión es un botón y no una ruta.
 
-| Portal | Enlaces |
-| --- | --- |
-| Estudiante | Inicio, Solicitudes, Horarios, Atenciones, Avisos y Privacidad |
-| Profesional | Inicio, Solicitudes, Acompañamientos, Agenda, Disponibilidad y Avisos |
-| Practicante | Inicio y Acompañamientos |
-| Administrador | Inicio, Cuentas, Espacios, Privacidad y Reportes |
+| Portal        | Enlaces                                                               |
+| ------------- | --------------------------------------------------------------------- |
+| Estudiante    | Inicio, Solicitudes, Horarios, Atenciones, Avisos y Privacidad        |
+| Profesional   | Inicio, Solicitudes, Acompañamientos, Agenda, Disponibilidad y Avisos |
+| Practicante   | Inicio y Acompañamientos                                              |
+| Administrador | Inicio, Cuentas, Espacios, Privacidad y Reportes                      |
 
 El encabezado común vive en `app-shell.tsx` y `app-shell.css`. Marca la sección actual con `aria-current="page"`, distingue el elemento activo con fondo y subrayado (no solo color) y mantiene objetivos táctiles de 44 × 44 px. El portal de Administración usa el mismo encabezado convertido en menú lateral: misma marca, navegación, accesibilidad y cierre de sesión, con el botón abajo a la izquierda y el contenido a ancho completo. El botón «Cerrar sesión» llama a `authClient.signOut()`, espera la invalidación de la sesión y vuelve al índice. Se retiró el enlace «Sesión» que apuntaba a `/login` porque no cerraba la sesión.
 
@@ -64,7 +64,7 @@ La confirmación de reserva (`/estudiante/reservar`) no aparece en la navegació
 - **Tipografía:** la referencia usa Nunito y Nunito Sans; la Web conserva Fira Sans y la escala de `DESIGN.md`.
 - **Color:** la referencia usa un primario azul y un fondo cálido; la Web conserva el teal institucional de `DESIGN.md`.
 - **Navegación:** la referencia tiene un único enlace «Mis citas»; la Web separa los portales por rol y enlaza solo las pantallas entregadas.
-- **Pie de página:** no se porta el pie de la referencia porque sus teléfonos, correo, horario y dirección son inventados. Publicarlos como datos reales induciría a error; si se agrega más adelante, debe usar canales oficiales.
+- **Pie de página:** el portal del Estudiante incorpora su propio pie institucional (`student-footer.tsx`, TI2-188) con los canales oficiales de CERETI y la UCT (teléfono, correo, ubicaciones en campus, horario general y enlace al Aviso de privacidad) en lugar de los datos ficticios de la referencia; los portales de personal no muestran ese pie.
 - **Panel:** la referencia muestra un nombre fijo y citas de ejemplo; la Web consulta datos propios según el rol y no inventa atenciones.
 - **Sesión:** la referencia no modela el cierre de sesión; la Web lo resuelve con Better Auth en el encabezado.
 

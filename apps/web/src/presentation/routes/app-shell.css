@@ -396,3 +396,173 @@ html {
     scroll-padding-top: 8rem;
   }
 }
+
+/* Pie de página institucional del portal del Estudiante (TI2-188). */
+.app-shell__footer {
+  width: 100%;
+  background: var(--ct-card);
+  border-top: 1px solid var(--ct-line);
+  color: var(--ct-ink);
+  text-align: left;
+}
+
+.app-shell__footer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2.25rem 1rem 2.5rem;
+  box-sizing: border-box;
+}
+
+.app-shell__footer-grid > section {
+  min-width: 0;
+}
+
+.app-shell__footer-heading {
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: normal;
+  margin: 0 0 0.75rem;
+  color: var(--ct-ink);
+}
+
+.app-shell__footer-text,
+.app-shell__footer-note {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ct-muted);
+  overflow-wrap: anywhere;
+}
+
+.app-shell__footer-note {
+  margin-top: 0.625rem;
+  font-size: 0.875rem;
+}
+
+.app-shell__footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.app-shell__footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  border-radius: 0.375rem;
+  color: var(--ct-ink);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ct-line);
+  overflow-wrap: anywhere;
+}
+
+.app-shell__footer-link:hover {
+  color: var(--ct-primary);
+  text-decoration-color: currentColor;
+}
+
+.app-shell__footer-link:focus-visible,
+.app-shell__footer-privacy:focus-visible {
+  outline: 3px solid var(--ct-ring);
+  outline-offset: 2px;
+}
+
+.app-shell__footer-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: 0;
+  padding-block: 0.375rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ct-ink);
+  overflow-wrap: anywhere;
+}
+
+.app-shell__footer-row .app-shell__footer-icon {
+  margin-top: 0.125rem;
+}
+
+.app-shell__footer-hours {
+  padding-top: 0;
+}
+
+.app-shell__footer-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  color: var(--ct-primary);
+}
+
+.app-shell__footer-privacy-wrap {
+  margin: 0.5rem 0 0;
+}
+
+.app-shell__footer-privacy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: 0.375rem;
+  color: var(--ct-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.app-shell__footer-privacy:hover {
+  color: var(--ct-primary-hover);
+}
+
+@media (min-width: 48rem) {
+  .app-shell__footer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+}
+
+.hc .app-shell__footer {
+  border-top: 2px solid var(--ct-ink);
+}
+
+.hc .app-shell__footer-text,
+.hc .app-shell__footer-note,
+.hc .app-shell__footer-icon,
+.hc .app-shell__footer-link,
+.hc .app-shell__footer-privacy {
+  color: var(--ct-ink);
+}
+
+.hc .app-shell__footer-link {
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-contrast: more) {
+  .app-shell__footer {
+    border-top: 2px solid var(--ct-ink);
+  }
+
+  .app-shell__footer-text,
+  .app-shell__footer-note,
+  .app-shell__footer-icon,
+  .app-shell__footer-link,
+  .app-shell__footer-privacy {
+    color: var(--ct-ink);
+  }
+
+  .app-shell__footer-link {
+    text-decoration-color: currentColor;
+  }
+}

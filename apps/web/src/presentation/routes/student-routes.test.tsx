@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAppRouter } from "./router.tsx";
@@ -241,5 +241,38 @@ describe("títulos por pantalla (TI2-185)", () => {
 
     await screen.findByRole("heading", { name: "Acceso denegado" });
     expect(document.title).toBe("Acceso denegado · CERETI");
+  });
+});
+
+describe("pie de página institucional del portal del Estudiante (TI2-188)", () => {
+  test("muestra canales oficiales de CERETI, horario y enlace al aviso de privacidad", async () => {
+    mockedSession = ESTUDIANTE;
+    renderAt("/estudiante");
+
+    await screen.findByRole("heading", { name: "Portal del Estudiante" });
+    const footer = screen.getByRole("contentinfo", { name: "Información de contacto de CERETI" });
+    const scope = within(footer);
+
+    expect(scope.getByRole("heading", { name: "CERETI · UCT" })).toBeDefined();
+    expect(scope.getByRole("heading", { name: "Contacto" })).toBeDefined();
+    expect(scope.getByRole("heading", { name: "Horario de atención" })).toBeDefined();
+    expect(scope.getByRole("link", { name: "+56 45 255 3779" }).getAttribute("href")).toBe(
+      "tel:+56452553779",
+    );
+    expect(scope.getByRole("link", { name: "cereti@uct.cl" }).getAttribute("href")).toBe(
+      "mailto:cereti@uct.cl",
+    );
+    expect(scope.getByText(/Campus San Juan Pablo II/)).toBeDefined();
+    expect(scope.getByText(/Campus San Francisco/)).toBeDefined();
+    expect(scope.getByText("Lunes a viernes, 09:00 a 17:00")).toBeDefined();
+    expect(scope.getByRole("link", { name: "Aviso de privacidad" }).getAttribute("href")).toBe(
+      "/privacidad",
+    );
+
+    const icons = footer.querySelectorAll("svg.app-shell__footer-icon");
+    expect(icons.length).toBe(4);
+    for (const icon of icons) {
+      expect(icon.getAttribute("aria-hidden")).toBe("true");
+    }
   });
 });

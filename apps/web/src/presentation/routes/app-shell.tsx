@@ -5,6 +5,7 @@ import { authClient } from "../../infrastructure/auth/auth-client.ts";
 import { AccessibilityMenu } from "../accessibility/AccessibilityMenu.tsx";
 import { clearAllRequestDrafts } from "../estudiante/student-request-draft.ts";
 import { PORTAL_NAVIGATION, type PortalArea } from "./navigation.ts";
+import { StudentFooter } from "./student-footer.tsx";
 import "./app-shell.css";
 
 /**
@@ -204,6 +205,7 @@ export function AppShell({ area, children }: { area: PortalArea; children?: Reac
       >
         {children ?? <Outlet />}
       </main>
+      {area === "student" ? <StudentFooter /> : null}
     </div>
   );
 }
