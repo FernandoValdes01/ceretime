@@ -129,18 +129,46 @@ test("repetir la carga corrige las necesidades de una carga anterior sin cupos",
   const t = convexTest(schema, modules);
   await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
   // Datos de la primera versión de la carga: ninguna sala cubría la necesidad.
-  await t.run(async (ctx) => {
+  const realConditions = "Rampa de acceso\nAscensor";
+  const realSpaceId = await t.run(async (ctx) => {
     for (const space of await ctx.db.query("spaces").collect()) {
       await ctx.db.patch(space._id, { accessConditions: "Sala con acceso sin escaleras." });
+    }
+    for (const row of await ctx.db.query("requests").collect()) {
+      await ctx.db.patch(row._id, { accessNeeds: "Material compatible con lector de pantalla." });
     }
     for (const row of await ctx.db.query("accompaniments").collect()) {
       await ctx.db.patch(row._id, { accessNeeds: "Tiempo adicional en evaluaciones escritas." });
     }
+    // Una sala real del catálogo, que la corrección no debe tocar.
+    return await ctx.db.insert("spaces", {
+      campus: "San Francisco",
+      building: "Real",
+      floor: "2",
+      room: "Sala 201",
+      accessConditions: realConditions,
+      accessInstructions: "Entrada lateral.",
+      isActive: true,
+    });
   });
   expect((await searchSeededAccompaniment(t)).status).toBe("no_compatible_slot");
 
   expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toBe(false);
   expect((await searchSeededAccompaniment(t)).status).toBe("available");
+  const after = await t.run(async (ctx) => {
+    const received = await ctx.db
+      .query("users")
+      .withIndex("by_token_identifier", (q) => q.eq("tokenIdentifier", "demo-ficticio|received"))
+      .unique();
+    if (received === null) throw new Error("Falta el estudiante de apoyo de la solicitud recibida");
+    const requests = await ctx.db
+      .query("requests")
+      .withIndex("by_student", (q) => q.eq("studentId", received._id))
+      .collect();
+    return { requests, realSpace: await ctx.db.get(realSpaceId) };
+  });
+  expect(after.requests.map((request) => request.accessNeeds)).toEqual(["Comunicación escrita"]);
+  expect(after.realSpace?.accessConditions).toBe(realConditions);
 });
 
 test("repetir la carga rehabilita los perfiles sin duplicar datos", async () => {
