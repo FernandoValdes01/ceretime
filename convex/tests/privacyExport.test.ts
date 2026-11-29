@@ -1,6 +1,5 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import schema from "../schema";
@@ -46,13 +45,36 @@ const privacyApi = (api as any).presentation.privacy;
 test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", async () => {
   const t = convexTest(schema, modules);
   await seedUser(t, "ti173-est", "student");
+  await seedUser(t, "ti173-adm", "admin");
   const asStudent = t.withIdentity(identityFor("ti173-est"));
+  const asAdmin = t.withIdentity(identityFor("ti173-adm"));
+
+  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+    kind: "portability",
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+    requestId: receipt.id,
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+    requestId: receipt.id,
+    outcome: "granted",
+    reasons: "Se concede.",
+    version: VERSION,
+  });
 
   const result = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
   const data = JSON.parse(result.content);
-  expect(Object.keys(data).sort()).toEqual(["exportedAt", "privacyRequests", "profile"].sort());
+  expect(Object.keys(data).sort()).toEqual(
+    ["exportedAt", "privacyRequests", "profile", "requests"].sort(),
+  );
   expect(Object.keys(data.profile).sort()).toEqual(
     ["accountStatus", "email", "fullName", "institutionalStatus", "role"].sort(),
+  );
+  expect(data.privacyRequests).toHaveLength(1);
+  expect(Object.keys(data.privacyRequests[0]).sort()).toEqual(
+    ["dueAt", "effect", "id", "kind", "receivedAt", "status"].sort(),
   );
   expect(data.profile.email).toBe("ti173-est@uct.cl");
 });
@@ -73,10 +95,8 @@ test("TI2-173: otra persona no puede usar la descarga", async () => {
 test("TI2-173: un bloqueo vigente detiene la exportación", async () => {
   const t = convexTest(schema, modules);
   const studentId = await seedUser(t, "ti173-blk", "student");
-  await seedUser(t, "ti173-adm", "admin");
   const asStudent = t.withIdentity(identityFor("ti173-blk"));
 
-  // Materializa un bloqueo vigente sobre todos los datos personales.
   await t.run(async (ctx: any) => {
     await ctx.db.insert("privacyBlocks", {
       subjectId: studentId,
@@ -142,12 +162,10 @@ test("TI2-173: sin solicitud, con denegada y con autorizada", async () => {
   const expDen = await asDen.mutation(privacyApi.exportPersonalData, { version: VERSION });
   const expAut = await asAut.mutation(privacyApi.exportPersonalData, { version: VERSION });
 
-  for (const r of [expSin, expDen, expAut]) {
-    const d = JSON.parse(r.content);
-    expect(Object.keys(d).sort()).toEqual(["exportedAt", "privacyRequests", "profile"].sort());
-  }
-  const autData = JSON.parse(expAut.content);
-  expect(autData.privacyRequests.some((r: any) => r.effect === "authorized")).toBe(true);
-  const denData = JSON.parse(expDen.content);
-  expect(denData.privacyRequests.some((r: any) => r.effect === "preserved")).toBe(true);
+  const keysSin = Object.keys(JSON.parse(expSin.content)).sort();
+  const keysDen = Object.keys(JSON.parse(expDen.content)).sort();
+  const keysAut = Object.keys(JSON.parse(expAut.content)).sort();
+  expect(keysSin).toEqual(["exportedAt", "privacyRequests", "profile"]);
+  expect(keysDen).toEqual(["exportedAt", "privacyRequests", "profile"]);
+  expect(keysAut).toEqual(["exportedAt", "privacyRequests", "profile", "requests"]);
 });

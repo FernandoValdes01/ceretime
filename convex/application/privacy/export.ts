@@ -44,6 +44,11 @@ export interface PersonalDataExportData {
     readonly accountStatus: string;
   };
   readonly privacyRequests: readonly PersonalDataExportRequest[];
+  readonly requests?: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly createdAt: number;
+  }[];
 }
 
 export interface PersonalDataExportOutput<ExportId extends string = string> {
@@ -54,9 +59,18 @@ export interface PersonalDataExportOutput<ExportId extends string = string> {
   readonly content: string;
 }
 
+export interface PersonalDataServiceRequestReader<UserId extends string> {
+  listByStudent(
+    studentId: UserId,
+  ): Promise<
+    readonly { readonly id: string; readonly status: string; readonly createdAt: number }[]
+  >;
+}
+
 export interface PersonalDataExportDeps<UserId extends string, ExportId extends string> {
   readonly profiles: PrivacyProfileReader<UserId>;
   readonly requests: PrivacyRequestReader<string, UserId>;
+  readonly serviceRequests: PersonalDataServiceRequestReader<UserId>;
   readonly blocks: PrivacyBlockGuardReader<UserId>;
   readonly now: () => number;
   readonly recordExport: (input: {
@@ -89,7 +103,7 @@ export async function exportPersonalDataUseCase<UserId extends string, ExportId 
   }
 
   // Lee todas las solicitudes propias (sin tope silencioso) y proyecta con la
-  // misma vista que usa el titular, así `effect` no se recalcula en otro lugar.
+  // misma vista que usa el titular, así `effect` se calcula en un solo lugar.
   const all: PrivacyRequestRecord<string, UserId>[] = [];
   let cursor: string | null = null;
   let isDone = false;
@@ -116,14 +130,14 @@ export async function exportPersonalDataUseCase<UserId extends string, ExportId 
   });
 
   // Sigue la decisión autorizada de una solicitud formal de acceso o
-  // portabilidad: si existe una concedida, el titular ya cuenta con la
-  // autorización registrada; si no, se mantiene la exclusión por defecto.
+  // portabilidad: solo si existe una concedida se incluyen las solicitudes de
+  // servicio (información restringida); en caso contrario se mantienen
+  // excluidas por defecto.
   const hasAuthorizedFormalRequest = privacyRequests.some(
     (request) =>
       (request.kind === "access" || request.kind === "portability") &&
       request.effect === "authorized",
   );
-  void hasAuthorizedFormalRequest;
 
   const data: PersonalDataExportData = {
     profile: {
@@ -134,6 +148,9 @@ export async function exportPersonalDataUseCase<UserId extends string, ExportId 
       accountStatus: profile.accountStatus,
     },
     privacyRequests,
+    ...(hasAuthorizedFormalRequest
+      ? { requests: await deps.serviceRequests.listByStudent(profile._id) }
+      : {}),
   };
 
   const exportedAt = deps.now();

@@ -18,9 +18,11 @@ import {
 } from "../application/privacy/queries";
 import { mutation, query } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
 import {
   createPersonalDataExport,
   getPersonalDataExport,
+  listServiceRequestsByStudent,
   privacyBlockReader,
   privacyBlockWriter,
   privacyProfileReader,
@@ -353,9 +355,18 @@ async function runPersonalDataExport(ctx: MutationCtx) {
   const deps = {
     profiles: privacyProfileReader(ctx),
     requests: privacyRequestReader(ctx),
+    serviceRequests: {
+      listByStudent: (studentId: Id<"users">) => listServiceRequestsByStudent(ctx, studentId),
+    },
     blocks: privacyBlockReader(ctx),
     now: Date.now,
-    recordExport: async (input: any) => {
+    recordExport: async (input: {
+      subjectId: Id<"users">;
+      format: string;
+      fileName: string;
+      content: string;
+      exportedAt: number;
+    }) => {
       return await createPersonalDataExport(ctx, {
         subjectId: input.subjectId,
         format: input.format,
@@ -388,7 +399,7 @@ export const downloadPersonalData = mutation({
       profiles: privacyProfileReader(ctx),
       blocks: privacyBlockReader(ctx),
       now: Date.now,
-      getExport: (id: any) => getPersonalDataExport(ctx, id),
+      getExport: (id: Id<"personalDataExports">) => getPersonalDataExport(ctx, id),
     };
     const result = await downloadPersonalDataExportUseCase(deps, {
       tokenIdentifier: identity?.tokenIdentifier ?? null,

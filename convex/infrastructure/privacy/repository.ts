@@ -1275,3 +1275,21 @@ export async function getPersonalDataExport(
     exportedAt: row.exportedAt,
   };
 }
+
+/** Solicitudes de servicio (con necesidades de acceso) del titular. */
+export async function listServiceRequestsByStudent(
+  ctx: DbReader,
+  studentId: Id<"users">,
+): Promise<
+  readonly { readonly id: string; readonly status: string; readonly createdAt: number }[]
+> {
+  const rows = await ctx.db
+    .query("requests")
+    .withIndex("by_student", (q) => q.eq("studentId", studentId))
+    .collect();
+  return rows.map((row) => ({
+    id: String(row._id),
+    status: row.status,
+    createdAt: row.createdAt,
+  }));
+}

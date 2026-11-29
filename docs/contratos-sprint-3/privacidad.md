@@ -161,7 +161,7 @@ Los mismos códigos del contrato común (`unauthorized`, `conflict`). `exportId`
 
 ### Transmisión directa
 
-Se evaluó la transmisión directa del archivo al titular. En este prototipo la descarga se entrega como contenido estructurado en la respuesta de la mutación, que el cliente guarda como archivo; no se genera un enlace firmado ni un archivo en almacenamiento externo, porque Convex no ofrece URLs firmadas estables para contenido generado en la misma transacción sin una tabla paralela. La protección se garantiza por titularidad y por el guardia de bloqueo, y cada operación queda registrada en `personalDataExports`.
+Se evaluó si CERETI puede transmitir la exportación directamente a otro responsable cuando sea técnicamente posible. Hoy no es posible: el prototipo no cuenta con un canal de transmisión a terceros responsables ni con un acuerdo de encargo firmado con el proveedor, y la base de datos no expone una interfaz de exportación hacia sistemas externos. La transmisión directa queda fuera de alcance de esta entrega; para habilitarla haría falta definir el canal institucional, el formato acordado con el receptor y el contrato de tratamiento. Mientras tanto, el titular descarga el archivo y lo entrega por su propio medio, y la operación queda registrada en `personalDataExports`.
 
 ## Fuera de este contrato
 
