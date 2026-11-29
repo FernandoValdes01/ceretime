@@ -96,6 +96,53 @@ test("el Practicante ve el acompañamiento asignado y la Profesional tiene agend
   expect(new Set(blocks.map((block) => block.weekday))).toEqual(new Set([1, 2, 3, 4, 5]));
 });
 
+/** Cupos de la próxima semana para el acompañamiento sembrado, vistos por la Profesional. */
+async function searchSeededAccompaniment(t: ReturnType<typeof convexTest>) {
+  const accompaniment = await t.run(async (ctx) => await ctx.db.query("accompaniments").first());
+  if (accompaniment === null) throw new Error("Falta el acompañamiento de la carga");
+  const civilDate = (daysAhead: number) =>
+    new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+  return await t
+    .withIdentity(identityOf("professional"))
+    .query(api.presentation.availability.searchAccompanimentSlots, {
+      accompanimentId: accompaniment._id,
+      from: civilDate(7),
+      to: civilDate(13),
+      limit: 20,
+      version: "v1",
+    });
+}
+
+test("la Profesional puede coordinar en la Sala de Prueba el acompañamiento de la carga", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+
+  const search = await searchSeededAccompaniment(t);
+  if (search.status !== "available") throw new Error(`Sin cupos: ${JSON.stringify(search)}`);
+  expect(search.items.length).toBeGreaterThan(0);
+  expect(search.items.every((slot) => slot.modality === "inPerson")).toBe(true);
+});
+
+test("repetir la carga corrige las necesidades de una carga anterior sin cupos", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  // Datos de la primera versión de la carga: ninguna sala cubría la necesidad.
+  await t.run(async (ctx) => {
+    for (const space of await ctx.db.query("spaces").collect()) {
+      await ctx.db.patch(space._id, { accessConditions: "Sala con acceso sin escaleras." });
+    }
+    for (const row of await ctx.db.query("accompaniments").collect()) {
+      await ctx.db.patch(row._id, { accessNeeds: "Tiempo adicional en evaluaciones escritas." });
+    }
+  });
+  expect((await searchSeededAccompaniment(t)).status).toBe("no_compatible_slot");
+
+  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toBe(false);
+  expect((await searchSeededAccompaniment(t)).status).toBe("available");
+});
+
 test("repetir la carga rehabilita los perfiles sin duplicar datos", async () => {
   enableDemo();
   const t = convexTest(schema, modules);

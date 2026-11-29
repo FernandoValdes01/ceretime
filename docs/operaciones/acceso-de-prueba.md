@@ -23,9 +23,11 @@ Las cuentas de prueba solo habilitan o revocan cuentas ficticias (correo `demo.*
 
 La carga deja la agenda de la Profesional de prueba de lunes a viernes, en línea de 09:00 a 12:00 y presencial de 14:00 a 17:00 en la «Sala de Prueba». También crea dos estudiantes de apoyo sin acceso: uno con una solicitud recibida y otro con un acompañamiento aceptado y asignado al Practicante de prueba. La cuenta del Estudiante de prueba parte vacía para hacer su recorrido desde cero.
 
+Un cupo solo se ofrece si cubre cada necesidad de acceso del acompañamiento. En línea no hay apoyos declarados, así que solo son compatibles los cupos presenciales de la «Sala de Prueba», que cubre «Sala físicamente accesible», «Reducción de estímulos», «Más tiempo para comunicarme» y «Comunicación escrita». Las solicitudes de apoyo piden una de ellas. Si el Estudiante de prueba marca otra necesidad o escribe «otra condición», su acompañamiento queda sin horarios disponibles.
+
 ## Recorrido sugerido
 
-1. **Estudiante** (`/estudiante/solicitudes`): registra una solicitud de apoyo.
+1. **Estudiante** (`/estudiante/solicitudes`): registra una solicitud de apoyo con necesidades que cubre la «Sala de Prueba», sin «otra condición».
 2. **Profesional** (`/profesional/solicitudes`): toma esa solicitud (no otra de la bandeja), la acepta y asigna al Practicante; en `/profesional/agenda` y `/profesional/disponibilidad` revisa su agenda.
 3. **Estudiante** (`/estudiante/reservar`): reserva un cupo de la agenda y luego lo cambia o lo cancela desde `/estudiante/atenciones`.
 4. **Practicante** (`/practicante/acompanamientos`): ve los acompañamientos asignados con la información que su rol permite.
@@ -47,7 +49,7 @@ Define quiénes harán la demo, con sus correos `@alu.uct.cl` separados por coma
 bunx convex env set DEMO_ALLOWED_EMAILS "nombre.apellido@alu.uct.cl,otra.persona@alu.uct.cl" --env-file $HOME\ceretime-prod.env
 ```
 
-Con el código de esta función ya desplegado, crea las cuentas y los datos. Repetirlo no duplica nada y rehabilita los perfiles de prueba.
+Con el código de esta función ya desplegado, crea las cuentas y los datos. Repetirlo no duplica nada, rehabilita los perfiles de prueba y corrige las necesidades de la «Sala de Prueba» y de las solicitudes de apoyo de una carga anterior.
 
 ```powershell
 bunx convex run operations/demoAccess:load --env-file $HOME\ceretime-prod.env
