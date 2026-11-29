@@ -107,15 +107,16 @@
 }
 
 .auth-header__divider {
+  display: none;
   align-self: stretch;
   width: 1.5px;
   background: rgb(99 102 106 / 0.7);
   flex-shrink: 0;
 }
 
-@media (max-width: 23.5rem) {
+@media (min-width: 40rem) {
   .auth-header__divider {
-    display: none;
+    display: block;
   }
 }
 

@@ -25,6 +25,16 @@ afterEach(() => {
 });
 
 describe("preferencias de accesibilidad (rescate v0)", () => {
+  test("muestra el icono decorativo y la etiqueta Accesibilidad conservando el nombre accesible", () => {
+    renderMenu();
+    const trigger = screen.getByRole("button", { name: "Opciones de accesibilidad" });
+    const icon = trigger.querySelector("svg.a11y-icon");
+
+    expect(icon).not.toBeNull();
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(trigger.textContent).toBe("Accesibilidad");
+  });
+
   test("abre y cierra el panel con Escape devolviendo el foco", async () => {
     renderMenu();
     const trigger = screen.getByRole("button", { name: "Opciones de accesibilidad" });

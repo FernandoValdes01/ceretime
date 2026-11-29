@@ -9,10 +9,31 @@ const TEXT_SIZE_OPTIONS: { id: TextSize; label: string }[] = [
   { id: "muy-grande", label: "Muy grande" },
 ];
 
+/** Símbolo dinámico de accesibilidad (SVG local sin dependencias externas). */
+function AccessibilityIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      className="a11y-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="15.5" cy="4.5" r="1.75" fill="currentColor" stroke="none" />
+      <path d="M6.5 9.5 10 6.5 14 9.5 11.5 13H17.5L16.5 18.5" />
+      <path d="M7.1 12.5A4.25 4.25 0 1 0 13.2 18.1" />
+    </svg>
+  );
+}
+
 /**
  * Botón y panel de accesibilidad (rescate del mockup v0).
  *
- * Sin dependencias de iconos: controles de texto con objetivos de 44 px,
+ * Sin librerías externas de iconos: botón píldora con objetivos de 44 px,
  * cierre con Escape o clic fuera y retorno del foco al botón.
  */
 export function AccessibilityMenu() {
@@ -67,9 +88,7 @@ export function AccessibilityMenu() {
         aria-label="Opciones de accesibilidad"
         className="a11y-button"
       >
-        <span className="a11y-mark" aria-hidden="true">
-          Aa
-        </span>
+        <AccessibilityIcon />
         <span className="a11y-label">Accesibilidad</span>
       </button>
 

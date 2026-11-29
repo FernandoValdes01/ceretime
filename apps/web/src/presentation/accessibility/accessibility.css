@@ -8,22 +8,25 @@
   display: inline-flex;
   box-sizing: border-box;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   min-width: 44px;
   min-height: 44px;
-  padding: 0.5rem 1.25rem;
-  border-radius: 0.75rem;
+  padding: 0.5rem;
+  border-radius: 9999px;
   border: 2px solid var(--ct-primary);
-  background: var(--ct-card);
+  background: var(--ct-tonal);
   color: var(--ct-primary);
   font-family: inherit;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
 .a11y-button:hover {
-  background: var(--ct-tonal);
+  background: #e6f2f0;
 }
 
 .a11y-button:focus-visible {
@@ -31,8 +34,10 @@
   outline-offset: 2px;
 }
 
-.a11y-mark {
-  font-weight: 600;
+.a11y-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
 }
 
 .a11y-label {
@@ -259,7 +264,39 @@
 }
 
 @media (min-width: 40rem) {
+  .a11y-button {
+    padding: 0.5rem 1.25rem;
+  }
+
   .a11y-label {
     display: inline;
+  }
+}
+
+.hc .a11y-button {
+  background: var(--ct-card);
+  border-color: var(--ct-ink);
+  color: var(--ct-ink);
+}
+
+.hc .a11y-button:hover {
+  background: var(--ct-tonal);
+}
+
+@media (prefers-contrast: more) {
+  .a11y-button {
+    background: var(--ct-card);
+    border-color: var(--ct-ink);
+    color: var(--ct-ink);
+  }
+
+  .a11y-button:hover {
+    background: var(--ct-tonal);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a11y-button {
+    transition: none;
   }
 }
