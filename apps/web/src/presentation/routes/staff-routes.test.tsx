@@ -246,7 +246,7 @@ describe.each(PORTALES)("portal $nombre (TI2-20)", (portal) => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(router.state.location.search).toMatchObject({ redirect: portal.ruta });
-    const accessHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
     expect(screen.queryByRole("heading", { name: portal.titulo })).toBeNull();
   });

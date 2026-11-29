@@ -8,10 +8,11 @@
   display: inline-flex;
   box-sizing: border-box;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   min-width: 44px;
   min-height: 44px;
-  padding: 0.5rem 1.25rem;
+  padding: 0.5rem;
   border-radius: 0.75rem;
   border: 2px solid var(--ct-primary);
   background: var(--ct-card);
@@ -31,8 +32,10 @@
   outline-offset: 2px;
 }
 
-.a11y-mark {
-  font-weight: 600;
+.a11y-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
 }
 
 .a11y-label {
@@ -259,7 +262,33 @@
 }
 
 @media (min-width: 40rem) {
+  .a11y-button {
+    padding: 0.5rem 1.25rem;
+  }
+
   .a11y-label {
     display: inline;
+  }
+}
+
+.hc .a11y-button {
+  background: var(--ct-card);
+  border-color: var(--ct-ink);
+  color: var(--ct-ink);
+}
+
+.hc .a11y-button:hover {
+  background: var(--ct-tonal);
+}
+
+@media (prefers-contrast: more) {
+  .a11y-button {
+    background: var(--ct-card);
+    border-color: var(--ct-ink);
+    color: var(--ct-ink);
+  }
+
+  .a11y-button:hover {
+    background: var(--ct-tonal);
   }
 }

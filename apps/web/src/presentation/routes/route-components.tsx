@@ -92,20 +92,12 @@ export function NotFoundPage() {
 
 export function IndexRouteComponent() {
   useDocumentTitle("Acceso institucional");
-  return (
-    <PublicMain>
-      <IndexPage session={useSessionState()} pair={useSessionAndRole()} />
-    </PublicMain>
-  );
+  return <IndexPage session={useSessionState()} pair={useSessionAndRole()} />;
 }
 
 export function LoginRouteComponent() {
   useDocumentTitle("Acceso institucional");
-  return (
-    <PublicMain>
-      <LoginPage session={useSessionState()} />
-    </PublicMain>
-  );
+  return <LoginPage session={useSessionState()} />;
 }
 
 export function PrivacyNoticeRouteComponent() {
