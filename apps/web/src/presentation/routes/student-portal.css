@@ -18,7 +18,8 @@
         var(--color-secondary-container) 75%,
         var(--color-tertiary) 100%
       )
-      border-box;
+      top / 100% 1.25rem no-repeat border-box,
+    var(--ct-card);
   border: 1px solid var(--ct-line);
   border-top: 4px solid transparent;
   border-radius: 1rem;
