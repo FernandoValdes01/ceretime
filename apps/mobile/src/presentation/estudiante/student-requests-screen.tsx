@@ -6,43 +6,12 @@ import type { StudentRequest } from "@/domain/student-area-models";
 import type { StudentAreaCollectionStatus } from "@/presentation/hooks/use-student-area";
 import { OperationAnnouncement } from "../accessibility/operation-announcement";
 import { StudentAction, StudentScreen } from "./student-screen";
+import { StateMessage } from "./student-state-message";
 import { StudentRefreshNotice } from "./student-refresh-notice";
 import { StudentText } from "./student-text";
 import { useStudentAreaContext } from "./student-area-provider";
 import { formatRequestDate } from "./student-request-formatters";
 import { getStudentRequestStatusPresentation } from "./student-request-status-indicator";
-
-function StateMessage({
-  title,
-  message,
-  children,
-}: {
-  title: string;
-  message?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <View
-      className="gap-4 rounded-xl border border-student-border bg-student-surface p-4"
-      style={{ borderCurve: "continuous" }}
-    >
-      <StudentText
-        weight="semibold"
-        accessibilityRole="header"
-        className="text-student-text text-xl leading-[28px]"
-        selectable
-      >
-        {title}
-      </StudentText>
-      {message ? (
-        <StudentText className="text-student-secondary text-base leading-[26px]" selectable>
-          {message}
-        </StudentText>
-      ) : null}
-      {children}
-    </View>
-  );
-}
 
 function RequestCard({ request }: { request: StudentRequest }) {
   const createdAt = formatRequestDate(request.createdAt);

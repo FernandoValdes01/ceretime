@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
@@ -107,6 +107,22 @@ async function authorizeProfessional(
       userId: input.professionalId,
       assignedRole: "professional",
     });
+}
+
+/**
+ * `_id` del perfil vinculado al `subject`: el `operatorId` con que el
+ * operador ejecuta una migración (TI4-84). Convex no admite `--identity` en
+ * funciones internas, así que el operador llega como argumento.
+ */
+async function operatorIdOf(t: TestConvex<typeof schema>, subject: string): Promise<Id<"users">> {
+  const profile = await t.run(async (ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_token_identifier", (q) => q.eq("tokenIdentifier", `${ISSUER}|${subject}`))
+      .unique(),
+  );
+  if (profile === null) throw new Error(`No existe el perfil ficticio ${subject}`);
+  return profile._id;
 }
 
 test("profesional habilita practicante pendiente y registra actor y fecha", async () => {
@@ -1183,13 +1199,10 @@ test("TI4-84: la migración pasa a `expired` los vencimientos guardados como `re
     };
   });
 
-  const asAdmin = t.withIdentity(identityFor("ti84-adm", "ti84-adm@uct.cl"));
-  const first = await asAdmin.mutation(
-    internal.operations.migrations.reclassifyExpiredAssignments,
-    {
-      paginationOpts: { numItems: 10, cursor: null },
-    },
-  );
+  const first = await t.mutation(internal.operations.migrations.reclassifyExpiredAssignments, {
+    operatorId: await operatorIdOf(t, "ti84-adm"),
+    paginationOpts: { numItems: 10, cursor: null },
+  });
   expect(first).toMatchObject({ reclassified: 1, isDone: true });
 
   const rows = await t.run(async (ctx) => ({
@@ -1203,19 +1216,16 @@ test("TI4-84: la migración pasa a `expired` los vencimientos guardados como `re
   expect(rows.revokedWithoutWindow).toMatchObject({ status: "revoked" });
 
   // Idempotente, y solo la ejecuta un Administrador vigente.
-  const again = await asAdmin.mutation(
-    internal.operations.migrations.reclassifyExpiredAssignments,
-    {
-      paginationOpts: { numItems: 10, cursor: null },
-    },
-  );
+  const again = await t.mutation(internal.operations.migrations.reclassifyExpiredAssignments, {
+    operatorId: await operatorIdOf(t, "ti84-adm"),
+    paginationOpts: { numItems: 10, cursor: null },
+  });
   expect(again).toMatchObject({ reclassified: 0 });
   await expect(
-    t
-      .withIdentity(identityFor("ti84-pro", "ti84-pro@uct.cl"))
-      .mutation(internal.operations.migrations.reclassifyExpiredAssignments, {
-        paginationOpts: { numItems: 10, cursor: null },
-      }),
+    t.mutation(internal.operations.migrations.reclassifyExpiredAssignments, {
+      operatorId: pro.id,
+      paginationOpts: { numItems: 10, cursor: null },
+    }),
   ).rejects.toThrow("No autorizado");
 });
 
