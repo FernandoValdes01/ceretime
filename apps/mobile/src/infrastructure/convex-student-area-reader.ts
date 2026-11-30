@@ -6,7 +6,7 @@ import type {
   StudentIdentity,
   StudentRequest,
 } from "../domain/student-area-models";
-import type { MobileConvexClient } from "./convex-client";
+import { mobileUnauthorizedError, type MobileConvexClient } from "./convex-client";
 import {
   mapListedStudentAccompaniment,
   mapStudentRequestDetail,
@@ -109,6 +109,22 @@ export function createConvexStudentAreaReader({
       // Sin éxito parcial: si una de las dos lecturas falla, falla la carga completa.
       const [requests, accompaniments] = await Promise.all([readRequests(), readAccompaniments()]);
       return { student, requests, accompaniments };
+    },
+    subscribe: subscribeToStudentAreaChanges,
+  };
+}
+
+export function createSessionStudentAreaReader(
+  client: Pick<MobileConvexClient, "query">,
+): StudentAreaReader {
+  return {
+    async readStudentArea() {
+      const { session, role } = await client.query(api.presentation.session.getSessionWithRole, {});
+      if (session.status !== "authenticated" || role.status !== "authenticated") {
+        throw mobileUnauthorizedError();
+      }
+      const student = { id: role.email, displayName: session.name, email: role.email };
+      return createConvexStudentAreaReader({ client, student }).readStudentArea();
     },
     subscribe: subscribeToStudentAreaChanges,
   };

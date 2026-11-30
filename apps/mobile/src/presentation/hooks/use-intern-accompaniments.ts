@@ -9,6 +9,8 @@ import { useInternAccessRevalidation } from "../practicante/use-intern-access-re
 import { useAsyncResource } from "./use-async-resource";
 import { toMobileOperationError } from "../to-mobile-operation-error";
 
+const retainOnRefreshError = (error: unknown) => !isMobileAccessDenied(error);
+
 export type InternAccompanimentsLoadStatus =
   | "loading"
   | "success"
@@ -26,17 +28,16 @@ export interface InternAccompanimentsState {
 export function useInternAccompaniments(
   reader: InternAccompanimentReader,
   internId: string | null,
-  revalidateAccess = false,
 ): InternAccompanimentsState {
   const read = useCallback(
     () => (internId ? reader.readAssignedAccompaniments(internId) : Promise.resolve([])),
     [reader, internId],
   );
-  const resource = useAsyncResource(read, Boolean(internId));
+  const resource = useAsyncResource(read, Boolean(internId), retainOnRefreshError);
   useInternAccessRevalidation(
-    revalidateAccess && Boolean(internId),
+    Boolean(reader.checksRemoteAccess) && Boolean(internId),
     resource.status === "success",
-    resource.reload,
+    resource.refresh,
   );
   const data = resource.data ?? [];
   const status =

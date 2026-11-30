@@ -3,13 +3,14 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import type { ReactNode } from "react";
 
 import type { InternAccompaniment } from "../../domain/intern-accompaniment-models";
-import { authMode, mobileDependencies } from "../../composition/mobile-dependencies";
+import { mobileDependencies } from "../../composition/mobile-dependencies";
 import { AppIcon } from "../components/app-icon";
 import { RoleHome } from "../components/role-home";
 import { StudentText } from "../estudiante/student-text";
 import { useInternAccompaniments } from "../hooks/use-intern-accompaniments";
 import { InternAssignmentGuard } from "../navigation/intern-assignment-guard";
 import { useNavigationSession } from "../navigation/session";
+import { InternAccessDeniedNotice } from "./intern-access-denied-notice";
 import { InternAccompanimentStatusBadge } from "./intern-accompaniment-status-badge";
 import { internAccompanimentStatusLabels } from "./intern-accompaniment-formatters";
 
@@ -88,7 +89,12 @@ export function InternAccompanimentsContent({
   }
 
   if (status === "access-denied") {
-    return <StateMessage title="Acceso denegado" />;
+    return (
+      <InternAccessDeniedNotice
+        backLabel="Ir a mi perfil"
+        onBack={() => router.replace("/practicante/perfil")}
+      />
+    );
   }
 
   if (status === "error") {
@@ -132,7 +138,6 @@ function AssignedInternAccompaniments() {
   const state = useInternAccompaniments(
     mobileDependencies.internAccompanimentReader,
     session?.user.id ?? null,
-    authMode === "institutional",
   );
 
   return (

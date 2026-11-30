@@ -22,13 +22,8 @@ import { createNativeSpeechRecognitionAdapter } from "../infrastructure/native-s
 import { createDemoStudentAreaReader } from "../infrastructure/demo-student-area-reader";
 import { createDemoStudentRequestSubmitter } from "../infrastructure/demo-student-request-submitter";
 import { createDemoStudentAreaStore } from "../infrastructure/demo-student-area-store";
-import { api } from "../../../../convex/_generated/api";
-import type { StudentAreaReader } from "../application/student-area-port";
 import { createConvexAdministratorAccountsAdapter } from "../infrastructure/convex-administrator-accounts-adapter";
-import {
-  createConvexStudentAreaReader,
-  subscribeToStudentAreaChanges,
-} from "../infrastructure/convex-student-area-reader";
+import { createSessionStudentAreaReader } from "../infrastructure/convex-student-area-reader";
 import { createConvexStudentRequestSubmitter } from "../infrastructure/convex-student-request-submitter";
 import { createConvexProfessionalReviewAdapter } from "../infrastructure/convex-professional-review-adapter";
 import { createConvexProfessionalAccompanimentReader } from "../infrastructure/convex-professional-accompaniment-reader";
@@ -105,7 +100,7 @@ function getInstitutionalAuth() {
 }
 
 // Con ingreso institucional solo se crean adaptadores reales; la demostración local queda para la
-// agenda del profesional, que aún no tiene operación pública en Convex.
+// agenda del profesional, cuya conexión en Mobile queda pendiente.
 function createDataDependencies(): DataDependencies {
   if (authMode === "demo") return createDemoDataDependencies();
   const client = lazyConvexClient();
@@ -117,24 +112,6 @@ function createDataDependencies(): DataDependencies {
     professionalAccompanimentReader: createConvexProfessionalAccompanimentReader(client),
     professionalReviewPort: createConvexProfessionalReviewAdapter(client),
     internAccompanimentReader: createConvexPractitionerAccompanimentReader(client),
-  };
-}
-
-// El servidor entrega el nombre y el correo de la sesión; el lector estudiantil solo los usa para
-// rotular. La identidad se pide en cada lectura, así que una cuenta nueva nunca ve la de otra.
-function createSessionStudentAreaReader(
-  client: Pick<MobileConvexClient, "query">,
-): StudentAreaReader {
-  return {
-    async readStudentArea() {
-      const { session, role } = await client.query(api.presentation.session.getSessionWithRole, {});
-      if (session.status !== "authenticated" || role.status !== "authenticated") {
-        throw Object.assign(new Error("No autorizado"), { code: "unauthorized" });
-      }
-      const student = { id: role.email, displayName: session.name, email: role.email };
-      return createConvexStudentAreaReader({ client, student }).readStudentArea();
-    },
-    subscribe: subscribeToStudentAreaChanges,
   };
 }
 
@@ -181,30 +158,3 @@ export function getMobileConvexClient(): MobileConvexClient {
 }
 
 type DataDependencies = ReturnType<typeof createDemoDataDependencies>;
-
-export interface MobileConvexAdapterFactories {
-  student(
-    client: MobileConvexClient,
-  ): Pick<DataDependencies, "studentAreaReader" | "studentRequestSubmitter">;
-  professional(
-    client: MobileConvexClient,
-  ): Pick<
-    DataDependencies,
-    "professionalAgendaReader" | "professionalAccompanimentReader" | "professionalReviewPort"
-  >;
-  intern(client: MobileConvexClient): Pick<DataDependencies, "internAccompanimentReader">;
-  administrator(client: MobileConvexClient): Pick<DataDependencies, "administratorAccountsPort">;
-}
-
-/** Las próximas issues aportan las fábricas reales; esta base no reemplaza los adaptadores demo. */
-export function createConvexDataDependencies(
-  factories: MobileConvexAdapterFactories,
-): DataDependencies {
-  const client = getMobileConvexClient();
-  return {
-    ...factories.student(client),
-    ...factories.professional(client),
-    ...factories.intern(client),
-    ...factories.administrator(client),
-  };
-}

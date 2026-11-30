@@ -2,7 +2,7 @@ import { Redirect } from "expo-router";
 
 import { RoleGuard } from "../../../src/presentation/navigation/role-guard";
 import { useNavigationSession } from "../../../src/presentation/navigation/session";
-import { authMode } from "../../../src/composition/mobile-dependencies";
+import { mobileDependencies } from "../../../src/composition/mobile-dependencies";
 import {
   getInternRoute,
   internHasAssignmentAccess,
@@ -12,7 +12,7 @@ export default function InternHome() {
   const { session } = useNavigationSession();
   const hasAssignments = internHasAssignmentAccess(
     session?.user.assignedAccompaniments ?? [],
-    authMode === "institutional",
+    Boolean(mobileDependencies.internAccompanimentReader.checksRemoteAccess),
   );
 
   return (

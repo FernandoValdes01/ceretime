@@ -2,7 +2,7 @@ import { Redirect } from "expo-router";
 import { type PropsWithChildren } from "react";
 
 import { useNavigationSession } from "./session";
-import { authMode } from "../../composition/mobile-dependencies";
+import { mobileDependencies } from "../../composition/mobile-dependencies";
 import { internHasAssignmentAccess, getInternRoute } from "./intern-routes";
 import { RoleGuard } from "./role-guard";
 
@@ -16,7 +16,7 @@ export function InternAssignmentGuard({
   const { session } = useNavigationSession();
   const hasAssignments = internHasAssignmentAccess(
     session?.user.assignedAccompaniments ?? [],
-    authMode === "institutional",
+    Boolean(mobileDependencies.internAccompanimentReader.checksRemoteAccess),
   );
   const expectedAssignments = state === "assigned";
   const destination = getInternRoute(hasAssignments);

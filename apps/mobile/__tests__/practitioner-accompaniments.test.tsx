@@ -104,7 +104,7 @@ describe("lector Convex de acompañamientos del Practicante", () => {
       query.mockResolvedValueOnce(minimized).mockRejectedValueOnce(deniedError);
 
       const { result } = renderHook(() =>
-        useInternAccompaniment(reader, "practicante@uct.cl", minimized._id, true),
+        useInternAccompaniment(reader, "practicante@uct.cl", minimized._id),
       );
       await act(async () => {});
       expect(result.current.status).toBe("success");
@@ -115,6 +115,36 @@ describe("lector Convex de acompañamientos del Practicante", () => {
 
       expect(query).toHaveBeenCalledTimes(2);
       expect(query.mock.calls[1]).toEqual(query.mock.calls[0]);
+      expect(result.current.status).toBe("access-denied");
+      expect(result.current.data).toBeNull();
+    } finally {
+      AppState.currentState = previousState;
+      jest.useRealTimers();
+    }
+  });
+
+  test("conserva el detalle durante un fallo transitorio y vuelve a comprobar el acceso", async () => {
+    const previousState = AppState.currentState;
+    AppState.currentState = "active";
+    jest.useFakeTimers();
+
+    try {
+      const { query, reader } = setup();
+      let rejectRefresh!: (error: unknown) => void;
+      query
+        .mockResolvedValueOnce(minimized)
+        .mockImplementationOnce(() => new Promise((_resolve, reject) => (rejectRefresh = reject)))
+        .mockRejectedValueOnce(deniedError);
+      const { result } = renderHook(() =>
+        useInternAccompaniment(reader, "practicante@uct.cl", minimized._id),
+      );
+      await act(async () => {});
+      await act(async () => jest.advanceTimersByTime(INTERN_ACCESS_REVALIDATION_MS));
+      expect(result.current.status).toBe("success");
+      await act(async () => rejectRefresh(new Error("Sin conexión")));
+      expect(result.current.data?.id).toBe(minimized._id);
+      await act(async () => jest.advanceTimersByTime(INTERN_ACCESS_REVALIDATION_MS));
+      expect(query).toHaveBeenCalledTimes(3);
       expect(result.current.status).toBe("access-denied");
       expect(result.current.data).toBeNull();
     } finally {
@@ -139,7 +169,7 @@ describe("lector Convex de acompañamientos del Practicante", () => {
 
     try {
       const { result, unmount } = renderHook(() =>
-        useInternAccompaniments(reader, "practicante@uct.cl", true),
+        useInternAccompaniments(reader, "practicante@uct.cl"),
       );
       await waitFor(() => expect(result.current.status).toBe("success"));
 

@@ -4,6 +4,10 @@
 
 La revisión de TI4-74 es `717563689b1a2d93be9c3a1955026c5830314ec9`. Está disponible localmente en `refs/ceretime/builds/ti4-74-preview`. El perfil `preview` de EAS usa distribución interna y genera un APK para el paquete `cl.rmv.ceretime`. Este APK es de integración.
 
+## Descarga adicional
+
+El [APK firmado de integración con producción](https://drive.google.com/file/d/1diZXSnXGrcqHROanLgD-XN-eCR2siz-j/view?usp=drivesdk) se distribuye dentro de un ZIP con acceso para cuentas `@alu.uct.cl`. Corresponde a la revisión `ecacd1f891985ca84729f370ca7ffb5b55383e83` de la rama separada e incluye cupos, reservas y agenda. Su SHA-256 es `0749a04b8fa2ba04803195033bf5610b2b034a2dc9c58a2a09ecc801044ff511`. La instalación descrita en este informe corresponde a `71756368`. El recorrido autenticado sigue pendiente.
+
 ## Configuración pública
 
 | Variable                      | Valor del entorno `preview`             |
@@ -11,7 +15,7 @@ La revisión de TI4-74 es `717563689b1a2d93be9c3a1955026c5830314ec9`. Está disp
 | `EXPO_PUBLIC_CONVEX_URL`      | `https://friendly-ant-473.convex.cloud` |
 | `EXPO_PUBLIC_CONVEX_SITE_URL` | `https://friendly-ant-473.convex.site`  |
 
-La primera URL conecta con la API y la segunda activa el ingreso institucional. EAS usa la firma Android existente del proyecto. La agenda del Profesional conserva los datos de demostración porque su consulta real queda pendiente de integración.
+La primera URL conecta con la API y la segunda activa el ingreso institucional. EAS usa la firma Android existente del proyecto. La agenda del Profesional y los horarios del Estudiante conservan los datos de demostración en esta revisión. Su integración pertenece a otro cambio de Mobile.
 
 ## Instalar y comprobar
 

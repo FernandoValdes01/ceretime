@@ -8,8 +8,10 @@ let mockAuthMode: "institutional" | "demo" = "institutional";
 let mockAssignments: { id: string; title: string }[] = [];
 
 jest.mock("../src/composition/mobile-dependencies", () => ({
-  get authMode() {
-    return mockAuthMode;
+  mobileDependencies: {
+    get internAccompanimentReader() {
+      return { checksRemoteAccess: mockAuthMode === "institutional" };
+    },
   },
 }));
 jest.mock("../src/presentation/navigation/session", () => ({

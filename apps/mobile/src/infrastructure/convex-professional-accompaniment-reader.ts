@@ -5,7 +5,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import type { ProfessionalAccompanimentReader } from "../application/professional-accompaniment-port";
 import type { ProfessionalAccompaniment } from "../domain/professional-accompaniment-models";
 import type { MobileConvexClient } from "./convex-client";
-import { MAX_PAGES, PAGE_SIZE, tooManyPagesMessage } from "./read-all-pages";
+import { readAllKeysetPages } from "./read-all-pages";
 
 type BackendAccompanimentView = FunctionReturnType<
   typeof api.presentation.accompaniments.getAccompaniment
@@ -28,23 +28,15 @@ export function createConvexProfessionalAccompanimentReader(
 ): ProfessionalAccompanimentReader {
   return {
     async readAccompaniments() {
-      const accompaniments: ProfessionalAccompaniment[] = [];
-      let after: Id<"accompaniments"> | undefined;
-      for (let page = 0; page < MAX_PAGES; page += 1) {
-        const { items, hasMore, lastId } = await client.query(
-          api.presentation.accompaniments.listAssignedAccompaniments,
-          { limit: PAGE_SIZE, after },
-        );
-        accompaniments.push(...items.map(mapAccompaniment));
-        if (!hasMore || !lastId) return accompaniments;
-        after = lastId;
-      }
-      throw new Error(tooManyPagesMessage);
+      const items = await readAllKeysetPages((limit, after: Id<"accompaniments"> | undefined) =>
+        client.query(api.presentation.accompaniments.listAssignedAccompaniments, { limit, after }),
+      );
+      return items.map(mapAccompaniment);
     },
     async readAccompaniment(accompanimentId) {
       // La app solo reenvía IDs recibidos de Convex; el servidor valida el formato y el permiso.
       const view = await client.query(api.presentation.accompaniments.getAccompaniment, {
-        accompanimentId: accompanimentId as Id<"accompaniments">,
+        accompanimentId,
       });
       return mapAccompaniment(view);
     },

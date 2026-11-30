@@ -87,7 +87,7 @@ export interface StudentAreaReader {
   subscribe?(onChange: () => void): () => void;
 }
 
-/** Envío de contenido completo. La composición actual selecciona un simulador local. */
+/** Envío de contenido completo con el adaptador del modo de ingreso. */
 export interface StudentRequestSubmitter {
   /** Verdadero solo si el envío llega al servidor; sin indicarlo, la interfaz avisa que es una simulación. */
   readonly persistsToServer?: boolean;
