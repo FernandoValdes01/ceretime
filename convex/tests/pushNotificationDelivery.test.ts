@@ -158,7 +158,7 @@ test("TI2-160: activar push envía mensaje cifrado, registra resultado y un rein
   const student = t.withIdentity(identityFor("ti160-con-push"));
 
   const sub = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}activo`);
-  const activated = await student.mutation(
+  const activated = await student.action(
     api.presentation.notifications.activatePushSubscription,
     sub,
   );
@@ -204,7 +204,7 @@ test("TI2-160: una suscripción vencida (410 Gone) se retira automáticamente y 
   const student = t.withIdentity(identityFor("ti160-vencida"));
 
   const sub = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}vencida`);
-  await student.mutation(api.presentation.notifications.activatePushSubscription, sub);
+  await student.action(api.presentation.notifications.activatePushSubscription, sub);
   expect(await pushSubscriptions(t)).toHaveLength(1);
 
   await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
@@ -232,7 +232,7 @@ test("TI2-160: desactivar push solo borra suscripciones propias y exige sesión 
   const u2 = t.withIdentity(identityFor("ti160-u2"));
 
   const sub1 = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}u1`);
-  await u1.mutation(api.presentation.notifications.activatePushSubscription, sub1);
+  await u1.action(api.presentation.notifications.activatePushSubscription, sub1);
 
   // Otra persona no puede desactivar la suscripción de u1.
   await expect(
@@ -262,7 +262,7 @@ test("TI2-160: un corte tras reservar la entrega push marca delivery_uncertain y
   const student = t.withIdentity(identityFor("ti160-corte"));
 
   const sub = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}corte`);
-  await student.mutation(api.presentation.notifications.activatePushSubscription, sub);
+  await student.action(api.presentation.notifications.activatePushSubscription, sub);
   await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
 
   const queued = await pushDeliveries(t);
@@ -325,11 +325,11 @@ test.each([
     await seedStudent(t, `ti160-multi-${order}`, `multi-${order}@alu.uct.cl`);
     const student = t.withIdentity(identityFor(`ti160-multi-${order}`));
 
-    await student.mutation(
+    await student.action(
       api.presentation.notifications.activatePushSubscription,
       await generateBrowserSubscription(firstEndpoint),
     );
-    await student.mutation(
+    await student.action(
       api.presentation.notifications.activatePushSubscription,
       await generateBrowserSubscription(secondEndpoint),
     );
@@ -366,7 +366,7 @@ test("TI2-160: activar push rechaza un origen ajeno a los proveedores admitidos"
 
   const untrusted = await generateBrowserSubscription("https://evil.example.test/push/hook");
   await expect(
-    student.mutation(api.presentation.notifications.activatePushSubscription, untrusted),
+    student.action(api.presentation.notifications.activatePushSubscription, untrusted),
   ).rejects.toThrow(ConvexError);
 
   expect(await pushSubscriptions(t)).toHaveLength(0);
@@ -380,25 +380,25 @@ test("TI2-160: aplica el límite de 20 suscripciones por persona y rechaza la n�
 
   const firstSub = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}disp-1`);
   await expect(
-    student.mutation(api.presentation.notifications.activatePushSubscription, firstSub),
+    student.action(api.presentation.notifications.activatePushSubscription, firstSub),
   ).resolves.toEqual({ created: true });
 
   for (let i = 2; i <= 20; i += 1) {
     const sub = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}disp-${i}`);
     await expect(
-      student.mutation(api.presentation.notifications.activatePushSubscription, sub),
+      student.action(api.presentation.notifications.activatePushSubscription, sub),
     ).resolves.toEqual({ created: true });
   }
 
   // Actualizar una suscripción propia ya registrada sigue permitido al llegar al límite.
   await expect(
-    student.mutation(api.presentation.notifications.activatePushSubscription, firstSub),
+    student.action(api.presentation.notifications.activatePushSubscription, firstSub),
   ).resolves.toEqual({ created: false });
 
   // La suscripción número 21 se rechaza y no queda guardada sin avisos.
   const twentyFirst = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}disp-21`);
   await expect(
-    student.mutation(api.presentation.notifications.activatePushSubscription, twentyFirst),
+    student.action(api.presentation.notifications.activatePushSubscription, twentyFirst),
   ).rejects.toThrow(ConvexError);
 
   expect(await pushSubscriptions(t)).toHaveLength(20);
@@ -412,7 +412,7 @@ test("TI2-160: aplica el límite de 20 suscripciones por persona y rechaza la n�
     }),
   ).resolves.toEqual({ deleted: true });
   await expect(
-    student.mutation(api.presentation.notifications.activatePushSubscription, twentyFirst),
+    student.action(api.presentation.notifications.activatePushSubscription, twentyFirst),
   ).resolves.toEqual({ created: true });
   expect(await pushSubscriptions(t)).toHaveLength(20);
 });

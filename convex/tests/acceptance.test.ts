@@ -1221,7 +1221,7 @@ test("TI2-85: cerrar o cancelar no abre acompañamiento y la aceptación posteri
   // Cerrada por el Profesional con toma, cancelada por el Estudiante en revisión
   const closedId = (await registerOwnRequest(t, "ti85-acc-est-1"))._id as Id<"requests">;
   await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: closedId });
-  await asProfessional.mutation(api.presentation.requests.closeRequestWithoutAccompaniment, {
+  await asProfessional.action(api.presentation.requests.closeRequestWithoutAccompaniment, {
     requestId: closedId,
     reason: "La necesidad corresponde a otra unidad",
   });
@@ -1263,7 +1263,7 @@ test("TI2-85: una solicitud aceptada conserva exactamente un acompañamiento ant
       .mutation(api.presentation.requests.cancelRequest, { requestId, reason: "Motivo ficticio" }),
   ).rejects.toThrow("no admite la cancelación");
   await expect(
-    asProfessional.mutation(api.presentation.requests.closeRequestWithoutAccompaniment, {
+    asProfessional.action(api.presentation.requests.closeRequestWithoutAccompaniment, {
       requestId,
       reason: "Motivo ficticio",
     }),
@@ -3775,13 +3775,13 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
     const internId = await pending("intern", "Practicante Ficticio");
     expect(
       await ti179ErrorCode(
-        as("professional").mutation(api.presentation.accounts.enableIntern, { userId: internId }),
+        as("professional").action(api.presentation.accounts.enableIntern, { userId: internId }),
       ),
     ).toBe("unauthorized");
     await as("admin").mutation(api.presentation.accounts.enableAccount, {
       userId: professionalId,
     });
-    await as("professional").mutation(api.presentation.accounts.enableIntern, {
+    await as("professional").action(api.presentation.accounts.enableIntern, {
       userId: internId,
     });
     const stored = await t.run(async (ctx) => ({
@@ -3822,7 +3822,7 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
         as("intern").query(api.presentation.accompaniments.getAccompaniment, { accompanimentId }),
       ),
     ).toBe("unauthorized");
-    await as("professional").mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    await as("professional").action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: internId,
       assignedRole: "intern",
@@ -3845,7 +3845,7 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
       version: "v1",
     });
     const spaceId = space.id;
-    await as("professional").mutation(api.presentation.availability.publishBlock, {
+    await as("professional").action(api.presentation.availability.publishBlock, {
       weekday: 1,
       startMinute: 600,
       endMinute: 660,
@@ -3940,7 +3940,7 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
     ).toBe("unauthorized");
 
     // La revocación corta el acceso del Practicante desde la llamada siguiente.
-    await as("professional").mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+    await as("professional").action(api.presentation.accompaniments.revokeAccompanimentAccess, {
       accompanimentId,
       userId: internId,
       assignedRole: "intern",
@@ -3954,14 +3954,14 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
 
     // Cierre: no se reabre ni admite reservas, y el Estudiante conserva su historial.
     expect(
-      await as("professional").mutation(api.presentation.accompaniments.closeAccompaniment, {
+      await as("professional").action(api.presentation.accompaniments.closeAccompaniment, {
         accompanimentId,
         reason: "Motivo ficticio del cierre",
       }),
     ).toMatchObject({ accompanimentId, status: "closed" });
     expect(
       await ti179ErrorCode(
-        as("professional").mutation(api.presentation.accompaniments.reactivateAccompaniment, {
+        as("professional").action(api.presentation.accompaniments.reactivateAccompaniment, {
           accompanimentId,
         }),
       ),

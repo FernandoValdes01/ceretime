@@ -119,7 +119,7 @@ test("profesional lista practicantes y habilita pendientes; otros roles denegado
     }),
   ).rejects.toThrow("No autorizado");
 
-  await asPro.mutation(api.presentation.accounts.enableIntern, { userId: pending.id });
+  await asPro.action(api.presentation.accounts.enableIntern, { userId: pending.id });
   const relisted = await asPro.query(api.presentation.accounts.listInternAccounts, {
     paginationOpts: { numItems: 10, cursor: null },
   });
@@ -200,7 +200,7 @@ test("acompañamiento expone asignados y asignables; retiro corta la lectura con
   // aunque todavía no autoriza al practicante.
   const futureFrom = Date.UTC(2027, 0, 15);
   const futureUntil = Date.UTC(2027, 5, 15);
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: otherIntern.id,
     assignedRole: "intern",
@@ -223,7 +223,7 @@ test("acompañamiento expone asignados y asignables; retiro corta la lectura con
     asOtherIntern.query(api.presentation.accompaniments.getAccompaniment, { accompanimentId }),
   ).rejects.toThrow("No autorizado");
   // La programada también se modifica y se retira desde la Web.
-  await asPro.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.updateAccompanimentAccess, {
     accompanimentId,
     userId: otherIntern.id,
     assignedRole: "intern",
@@ -233,7 +233,7 @@ test("acompañamiento expone asignados y asignables; retiro corta la lectura con
     accompanimentId,
   });
   expect(rescheduled.assigned[0]?.validUntil).toBeUndefined();
-  await asPro.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
     accompanimentId,
     userId: otherIntern.id,
     assignedRole: "intern",
@@ -248,7 +248,7 @@ test("acompañamiento expone asignados y asignables; retiro corta la lectura con
   // Asigna con vigencia acordada.
   const validFrom = Date.UTC(2026, 10, 1);
   const validUntil = Date.UTC(2026, 11, 31);
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -272,7 +272,7 @@ test("acompañamiento expone asignados y asignables; retiro corta la lectura con
   expect(detail.view).toBe("minimized");
 
   // Modifica la vigencia: quita el fin con null.
-  await asPro.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.updateAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -284,7 +284,7 @@ test("acompañamiento expone asignados y asignables; retiro corta la lectura con
   expect(updated.assigned[0]?.validUntil).toBeUndefined();
 
   // Retira: el listado del practicante queda vacío y el detalle conservado deniega.
-  await asPro.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",

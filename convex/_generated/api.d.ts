@@ -26,6 +26,7 @@ import type * as application_appointments_impact from "../application/appointmen
 import type * as application_appointments_occupancy from "../application/appointments/occupancy.js";
 import type * as application_appointments_online_access from "../application/appointments/online_access.js";
 import type * as application_appointments_queries from "../application/appointments/queries.js";
+import type * as application_audit_identity from "../application/audit/identity.js";
 import type * as application_audit_ports from "../application/audit/ports.js";
 import type * as application_audit_recorder from "../application/audit/recorder.js";
 import type * as application_audit_use_cases from "../application/audit/use_cases.js";
@@ -189,6 +190,7 @@ declare const fullApi: ApiFromModules<{
   "application/appointments/occupancy": typeof application_appointments_occupancy;
   "application/appointments/online_access": typeof application_appointments_online_access;
   "application/appointments/queries": typeof application_appointments_queries;
+  "application/audit/identity": typeof application_audit_identity;
   "application/audit/ports": typeof application_audit_ports;
   "application/audit/recorder": typeof application_audit_recorder;
   "application/audit/use_cases": typeof application_audit_use_cases;

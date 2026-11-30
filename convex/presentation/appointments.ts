@@ -8,15 +8,11 @@ import {
   type AppointmentCalendarResult,
   type CalendarAppointmentContext,
 } from "../application/calendar/calendar";
-import { recordOperationAudit } from "../application/audit/recorder";
 import { bookAppointment as bookAppointmentUseCase } from "../application/appointments/booking";
-import { setOnlineAccessLink as setOnlineAccessLinkUseCase } from "../application/appointments/online_access";
 import {
   cancelAppointment as cancelAppointmentUseCase,
   recordAppointmentAttendance as recordAppointmentAttendanceUseCase,
   rescheduleAppointment as rescheduleAppointmentUseCase,
-  submitAppointmentJustification as submitAppointmentJustificationUseCase,
-  reviewAppointmentJustification as reviewAppointmentJustificationUseCase,
 } from "../application/appointments/changes";
 import {
   getAppointment as getAppointmentUseCase,
@@ -30,11 +26,7 @@ import {
   accompanimentNeedsAtDateReader,
   accompanimentNeedsReader,
 } from "../infrastructure/accompaniments/repository";
-import {
-  appointmentAuditRecorder,
-  auditActorReader,
-  auditEventRecorder,
-} from "../infrastructure/audit/repository";
+import { appointmentAuditRecorder } from "../infrastructure/audit/repository";
 import {
   appointmentAgendaReader,
   appointmentCalendarReader,
@@ -43,7 +35,6 @@ import {
   appointmentOccupier,
   appointmentParticipantsReader,
   appointmentTransitionRepository,
-  onlineAccessStore,
 } from "../infrastructure/appointments/repository";
 import { availabilityReader } from "../infrastructure/availability/repository";
 import {
@@ -263,7 +254,7 @@ export const recordAppointmentAttendance = mutation({
  * dentro del plazo de cinco días hábiles (TI2-119). El respaldo se registra
  * como recepción por canal institucional: no se sube ni se guarda archivo.
  */
-export const submitAppointmentJustification = mutation({
+export const submitAppointmentJustification = action({
   args: {
     appointmentId: v.string(),
     explanation: v.string(),
@@ -274,36 +265,23 @@ export const submitAppointmentJustification = mutation({
   handler: async (
     ctx,
     { version: _version, appointmentId, explanation, supportingDocumentReceived },
-  ) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrapApiResult(
-      await submitAppointmentJustificationUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: appointmentChangeReader(ctx),
-          persister: appointmentTransitionRepository(ctx).persister,
-          notifications: notificationEventRecorder(ctx),
-        },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          appointmentId,
-          explanation,
-          supportingDocumentReceived,
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+  ): Promise<Infer<typeof appointmentResultValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.appointments.submitAppointmentJustification,
       {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "appointment:justification_submitted",
-        resourceType: "appointment",
-        resourceId: updated.appointmentId,
-        appointmentId: updated.appointmentId,
-        result: "succeeded",
+        tokenIdentifier,
+        appointmentId,
+        explanation,
+        supportingDocumentReceived,
+        version: APPOINTMENT_CONTRACT_VERSION,
       },
     );
-    return updated;
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "appointment:justification_submitted",
+      resourceType: "appointment",
+    });
   },
 });
 
@@ -312,7 +290,7 @@ export const submitAppointmentJustification = mutation({
  * rechaza (TI2-119). Sin cron, la misma operación con `rejected` cierra una
  * inasistencia cuyo plazo venció sin entrega; el dominio decide el plazo.
  */
-export const reviewAppointmentJustification = mutation({
+export const reviewAppointmentJustification = action({
   args: {
     appointmentId: v.string(),
     review: justificationDecisionUnion,
@@ -320,36 +298,26 @@ export const reviewAppointmentJustification = mutation({
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: appointmentResultValidator,
-  handler: async (ctx, { version: _version, appointmentId, review, explanation }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const reviewed = unwrapApiResult(
-      await reviewAppointmentJustificationUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: appointmentChangeReader(ctx),
-          persister: appointmentTransitionRepository(ctx).persister,
-          notifications: notificationEventRecorder(ctx),
-        },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          appointmentId,
-          review,
-          ...(explanation === undefined ? {} : { explanation }),
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+  handler: async (
+    ctx,
+    { version: _version, appointmentId, review, explanation },
+  ): Promise<Infer<typeof appointmentResultValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.appointments.reviewAppointmentJustification,
       {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "appointment:justification_reviewed",
-        resourceType: "appointment",
-        resourceId: reviewed.appointmentId,
-        appointmentId: reviewed.appointmentId,
-        result: "succeeded",
+        tokenIdentifier,
+        appointmentId,
+        review,
+        ...(explanation === undefined ? {} : { explanation }),
+        version: APPOINTMENT_CONTRACT_VERSION,
       },
     );
-    return reviewed;
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "appointment:justification_reviewed",
+      resourceType: "appointment",
+    });
   },
 });
 
@@ -683,37 +651,29 @@ export const addAppointmentToGoogleCalendar = action({
  * inexistente; `conflict` ante un enlace inválido o reutilizado, una atención
  * presencial o una que ya no está vigente.
  */
-export const setOnlineAccessLink = mutation({
+export const setOnlineAccessLink = action({
   args: {
     appointmentId: v.string(),
     link: v.string(),
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: appointmentResultValidator,
-  handler: async (ctx, { version: _version, appointmentId, link }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrapApiResult(
-      await setOnlineAccessLinkUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: onlineAccessStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, appointmentId, link },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "appointment:online_access_updated",
-        resourceType: "appointment",
-        resourceId: updated.appointmentId,
-        appointmentId: updated.appointmentId,
-        result: "succeeded",
-      },
-    );
-    return updated;
+  handler: async (
+    ctx,
+    { version: _version, appointmentId, link },
+  ): Promise<Infer<typeof appointmentResultValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.appointments.setOnlineAccessLink, {
+      tokenIdentifier,
+      appointmentId,
+      link,
+      version: APPOINTMENT_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "appointment:online_access_updated",
+      resourceType: "appointment",
+    });
   },
 });
 

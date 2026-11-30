@@ -15,6 +15,8 @@ import { unwrapApiResult } from "./session";
  * `internal.operations.audit.recordAuditEvent` en una transacción propia y
  * recién entonces lance `ConvexError({ code: "unauthorized", message: "No autorizado" })`.
  */
+export { identityFromTokenIdentifier } from "../application/audit/identity";
+
 export async function unwrapAuditedActionResult<T>(
   ctx: ActionCtx,
   result: ApiResult<T>,

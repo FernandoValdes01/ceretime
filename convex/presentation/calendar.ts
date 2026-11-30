@@ -1,21 +1,18 @@
-import { v } from "convex/values";
-import { recordOperationAudit } from "../application/audit/recorder";
+import { v, type Infer } from "convex/values";
 import {
-  confirmCalendarLink as confirmCalendarLinkUseCase,
   getCalendarLinkStatus as getCalendarLinkStatusUseCase,
   revokeCalendarOAuthAccess as revokeCalendarOAuthAccessUseCase,
 } from "../application/calendar/calendar_link";
 import type { CalendarLinkDisconnectResult } from "../application/calendar/calendar_link";
 import { unauthorizedError } from "../domain/errors/api_error";
-import { action, mutation, query } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import { internal } from "../_generated/api";
-import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   googleCalendarConnectionReader,
   googleCalendarOAuthAccess,
 } from "../infrastructure/calendar/google_calendar";
-import { calendarLinkReader, calendarLinkStore } from "../infrastructure/calendar/repository";
-import { calendarLinkSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
+import { calendarLinkReader } from "../infrastructure/calendar/repository";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { throwPublicApiError, unwrapApiResult } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -89,36 +86,19 @@ export const getCalendarLinkStatus = query({
  * alcance mínimo esté concedido; si se rechazó, responde `connected: false`
  * sin error. La referencia de cuenta se resuelve en el servidor.
  */
-export const confirmCalendarLink = mutation({
+export const confirmCalendarLink = action({
   args: {},
   returns: calendarLinkConfirmValidator,
-  handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const confirmed = unwrapApiResult(
-      await confirmCalendarLinkUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          oauth: googleCalendarConnectionReader(ctx),
-          store: calendarLinkStore(ctx),
-          linkSync: calendarLinkSyncScheduler(ctx),
-          now: () => Date.now(),
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null },
-      ),
-    );
-    if (confirmed.connected && confirmed.status === "linked") {
-      await recordOperationAudit(
-        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          action: "calendar:linked",
-          resourceType: "calendar",
-          result: "succeeded",
-          occurredAt: confirmed.linkedAt,
-        },
-      );
-    }
-    return confirmed;
+  handler: async (ctx): Promise<Infer<typeof calendarLinkConfirmValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.calendar.confirmCalendarLink, {
+      tokenIdentifier,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "calendar:linked",
+      resourceType: "calendar",
+    });
   },
 });
 

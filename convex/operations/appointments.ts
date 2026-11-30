@@ -1,15 +1,27 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalMutation, internalQuery } from "../_generated/server";
-import { expireOverdueJustifications as expireOverdueJustificationsUseCase } from "../application/appointments/changes";
-import { getOnlineAccess as getOnlineAccessUseCase } from "../application/appointments/online_access";
+import { recordOperationAudit } from "../application/audit/recorder";
+import {
+  expireOverdueJustifications as expireOverdueJustificationsUseCase,
+  reviewAppointmentJustification as reviewAppointmentJustificationUseCase,
+  submitAppointmentJustification as submitAppointmentJustificationUseCase,
+} from "../application/appointments/changes";
+import {
+  getOnlineAccess as getOnlineAccessUseCase,
+  setOnlineAccessLink as setOnlineAccessLinkUseCase,
+} from "../application/appointments/online_access";
 import { APPOINTMENT_CONTRACT_VERSION } from "../domain/appointments/appointment";
 import {
+  appointmentChangeReader,
   appointmentTransitionRepository,
   onlineAccessReader,
+  onlineAccessStore,
   pendingJustificationsReader,
 } from "../infrastructure/appointments/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
+import { justificationDecisionUnion } from "../infrastructure/validators";
 import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
 
 /**
@@ -102,5 +114,147 @@ export const readOnlineAccess = internalQuery({
       data: { ...result.data, version: APPOINTMENT_CONTRACT_VERSION },
       normalizedAppointmentId: ctx.db.normalizeId("appointments", args.appointmentId),
     };
+  },
+});
+
+/**
+ * Operaciones internas auditadas de atenciones (TI2-176).
+ *
+ * Devuelven `ApiResult` para que las acciones públicas de
+ * `presentation/appointments` persistan todo rechazo (`denied`) en
+ * `appointmentAuditEvents` antes de lanzar `unauthorized`. El éxito registra su
+ * evento en la misma transacción que el cambio.
+ */
+
+const appointmentChangeResultValidator = v.union(
+  v.object({ status: v.literal("ok"), data: v.object({ appointmentId: v.string() }) }),
+  v.object({
+    status: v.literal("error"),
+    error: v.object({ code: v.string(), message: v.string() }),
+  }),
+);
+
+const appointmentVersion = v.literal(APPOINTMENT_CONTRACT_VERSION);
+
+/** Entrega la justificación de una inasistencia y audita el envío. */
+export const submitAppointmentJustification = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    appointmentId: v.string(),
+    explanation: v.string(),
+    supportingDocumentReceived: v.boolean(),
+    version: appointmentVersion,
+  },
+  returns: appointmentChangeResultValidator,
+  handler: async (ctx, args) => {
+    const result = await submitAppointmentJustificationUseCase(
+      {
+        auth: privacyAwareAuthorizationReader(ctx),
+        appointments: appointmentChangeReader(ctx),
+        persister: appointmentTransitionRepository(ctx).persister,
+        notifications: notificationEventRecorder(ctx),
+      },
+      {
+        tokenIdentifier: args.tokenIdentifier,
+        appointmentId: args.appointmentId,
+        explanation: args.explanation,
+        supportingDocumentReceived: args.supportingDocumentReceived,
+      },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "appointment:justification_submitted",
+          resourceType: "appointment",
+          resourceId: result.data.appointmentId,
+          appointmentId: result.data.appointmentId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Revisa la justificación pendiente y audita la decisión. */
+export const reviewAppointmentJustification = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    appointmentId: v.string(),
+    review: justificationDecisionUnion,
+    explanation: v.optional(v.string()),
+    version: appointmentVersion,
+  },
+  returns: appointmentChangeResultValidator,
+  handler: async (ctx, args) => {
+    const result = await reviewAppointmentJustificationUseCase(
+      {
+        auth: privacyAwareAuthorizationReader(ctx),
+        appointments: appointmentChangeReader(ctx),
+        persister: appointmentTransitionRepository(ctx).persister,
+        notifications: notificationEventRecorder(ctx),
+      },
+      {
+        tokenIdentifier: args.tokenIdentifier,
+        appointmentId: args.appointmentId,
+        review: args.review,
+        ...(args.explanation === undefined ? {} : { explanation: args.explanation }),
+      },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "appointment:justification_reviewed",
+          resourceType: "appointment",
+          resourceId: result.data.appointmentId,
+          appointmentId: result.data.appointmentId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Agrega o reemplaza el enlace de la atención y audita el cambio. */
+export const setOnlineAccessLink = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    appointmentId: v.string(),
+    link: v.string(),
+    version: appointmentVersion,
+  },
+  returns: appointmentChangeResultValidator,
+  handler: async (ctx, args) => {
+    const result = await setOnlineAccessLinkUseCase(
+      {
+        auth: privacyAwareAuthorizationReader(ctx),
+        appointments: onlineAccessStore(ctx),
+        notifications: notificationEventRecorder(ctx),
+      },
+      {
+        tokenIdentifier: args.tokenIdentifier,
+        appointmentId: args.appointmentId,
+        link: args.link,
+      },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "appointment:online_access_updated",
+          resourceType: "appointment",
+          resourceId: result.data.appointmentId,
+          appointmentId: result.data.appointmentId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
   },
 });

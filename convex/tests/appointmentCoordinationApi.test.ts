@@ -380,22 +380,18 @@ test(
     }
 
     // Solo un profesional de la atención lo agrega, con un enlace de Meet válido.
-    expect(await publicError(asStudent.mutation(set, { ...read, link: LINK }))).toStrictEqual(
-      DENIED,
-    );
+    expect(await publicError(asStudent.action(set, { ...read, link: LINK }))).toStrictEqual(DENIED);
     for (const caller of strangers) {
-      expect(await publicError(caller.mutation(set, { ...read, link: LINK }))).toStrictEqual(
-        DENIED,
-      );
+      expect(await publicError(caller.action(set, { ...read, link: LINK }))).toStrictEqual(DENIED);
     }
     for (const link of ["http://meet.google.com/sol-casa-pan", "https://zoom.us/j/123456789"]) {
-      expect(await publicError(asAdditional.mutation(set, { ...read, link }))).toStrictEqual(
+      expect(await publicError(asAdditional.action(set, { ...read, link }))).toStrictEqual(
         CONFLICT,
       );
     }
     expect(await notifications()).toHaveLength(0);
 
-    await asAdditional.mutation(set, { ...read, link: `${LINK}?origen=copia` });
+    await asAdditional.action(set, { ...read, link: `${LINK}?origen=copia` });
     expect(await asStudent.action(get, read)).toEqual({
       status: "available",
       link: LINK,
@@ -412,10 +408,10 @@ test(
     // de repetirlo: con el mismo instante, un segundo aviso tendría la misma
     // clave y no se guardaría aunque el caso de uso escribiera de nuevo.
     vi.setSystemTime(NOW + 30_000);
-    await asResponsible.mutation(set, { ...read, link: LINK });
+    await asResponsible.action(set, { ...read, link: LINK });
     expect(await notifications()).toHaveLength(1);
     vi.setSystemTime(NOW + 60_000);
-    await asResponsible.mutation(set, { ...read, link: OTHER_LINK });
+    await asResponsible.action(set, { ...read, link: OTHER_LINK });
     expect(await notifications()).toHaveLength(2);
 
     // Los listados de agenda nunca traen el enlace.
@@ -436,7 +432,7 @@ test(
       });
     expect(
       await publicError(
-        asAdditional.mutation(set, {
+        asAdditional.action(set, {
           appointmentId: other.appointmentId,
           link: OTHER_LINK,
           version: "v1",
@@ -460,7 +456,7 @@ test(
     // Cancelada la atención, el enlace deja de entregarse y no se cambia.
     await asStudent.mutation(api.presentation.appointments.cancelAppointment, read);
     expect(await asStudent.action(get, read)).toEqual({ status: "not_applicable", version: "v1" });
-    expect(await publicError(asResponsible.mutation(set, { ...read, link: LINK }))).toStrictEqual(
+    expect(await publicError(asResponsible.action(set, { ...read, link: LINK }))).toStrictEqual(
       CONFLICT,
     );
 

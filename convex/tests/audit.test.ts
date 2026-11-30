@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { AUDIT_CONTRACT_VERSION, type PublicAuditLogEntry } from "../domain/audit/audit";
+import { APPOINTMENT_CONTRACT_VERSION } from "../domain/appointments/appointment";
 import { AVAILABILITY_CONTRACT_VERSION } from "../domain/availability/availability";
 import { FOLLOW_UP_CONTRACT_VERSION } from "../domain/follow_up/follow_up";
 import { PRIVACY_REQUEST_CONTRACT_VERSION } from "../domain/privacy/privacy_request";
@@ -611,7 +612,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       requestId: createdReq._id,
       objective: "objetivo-clinico-176",
     });
-    await asStudent.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+    await asStudent.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
       accompanimentId: accepted._id,
       accessNeeds: "necesidad-confidencial-176",
     });
@@ -686,7 +687,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     });
 
     // 5. Eliminaciones: excepción de disponibilidad y suscripción push
-    const exception = await asPro.mutation(api.presentation.availability.publishException, {
+    const exception = await asPro.action(api.presentation.availability.publishException, {
       date: "2026-12-15",
       kind: "cancelled",
       version: AVAILABILITY_CONTRACT_VERSION,
@@ -695,7 +696,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       exceptionId: exception.exceptionId,
       version: AVAILABILITY_CONTRACT_VERSION,
     });
-    await asStudent.mutation(api.presentation.notifications.activatePushSubscription, {
+    await asStudent.action(api.presentation.notifications.activatePushSubscription, {
       endpoint: "https://fcm.googleapis.com/fcm/send/secret-endpoint-176",
       p256dh: "clave-publica-ficticia-1234567890",
       auth: "secreto-auth-ficticio",
@@ -799,7 +800,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       .withIdentity(otherStudentIdentity)
       .action(api.presentation.privacy.exportPersonalData, {});
 
-    const proException = await asPro.mutation(api.presentation.availability.publishException, {
+    const proException = await asPro.action(api.presentation.availability.publishException, {
       date: "2026-12-20",
       kind: "cancelled",
       version: AVAILABILITY_CONTRACT_VERSION,
@@ -1032,6 +1033,234 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       expect(serialized).not.toContain(sentinel);
     }
     expect(serialized).not.toContain("meet.google.com");
+  });
+
+  test("persiste denied en las 24 escrituras convertidas a acción cuando las intenta un rol sin permiso", async () => {
+    const t = convexTest(schema, modules);
+    const users = await seedUsers(t);
+    const asPro = t.withIdentity(PROFESSIONAL_IDENTITY);
+    const asStudent = t.withIdentity(STUDENT_IDENTITY);
+    const asIntern = t.withIdentity(INTERN_IDENTITY);
+
+    // Fixtures reales: solicitud aceptada (acompañamiento), espacio con bloque y atención vigente.
+    const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+      accessNeeds: "necesidad neutra de auditoría",
+    });
+    await asPro.mutation(api.presentation.requests.takeRequest, { requestId: created._id });
+    const accepted = await asPro.mutation(api.presentation.requests.acceptRequest, {
+      requestId: created._id,
+      objective: "objetivo neutro de auditoría",
+    });
+    const space = await t.withIdentity(ADMIN_IDENTITY).action(api.presentation.spaces.createSpace, {
+      campus: "Campus neutro",
+      building: "Edificio neutro",
+      floor: "1",
+      room: "101",
+      accessConditions: "Acceso neutro",
+      arrivalInstructions: "Instrucción neutra",
+      version: SPACE_CATALOG_CONTRACT_VERSION,
+    });
+    const block = await asPro.action(api.presentation.availability.publishBlock, {
+      weekday: 2,
+      startMinute: 600,
+      endMinute: 660,
+      slotMinutes: 30,
+      modality: "inPerson",
+      spaceId: space.space.id,
+      version: AVAILABILITY_CONTRACT_VERSION,
+    });
+    const appointmentId = await t.run(async (ctx) =>
+      ctx.db.insert("appointments", {
+        accompanimentId: accepted._id,
+        studentId: users.studentId,
+        professionalId: users.professionalId,
+        modality: "online",
+        startsAt: Date.now() + 3_600_000,
+        endsAt: Date.now() + 7_200_000,
+        status: "scheduled",
+        createdAt: Date.now(),
+      }),
+    );
+
+    const denied = async (attempt: Promise<unknown>) => {
+      await expect(attempt).rejects.toThrow("No autorizado");
+    };
+
+    // Cuentas: el Estudiante no habilita.
+    await denied(
+      asStudent.action(api.presentation.accounts.enableIntern, { userId: users.internId }),
+    );
+    await denied(
+      asStudent.action(api.presentation.accounts.enableTestProfessional, {
+        userId: users.internId,
+      }),
+    );
+
+    // Solicitudes: el Estudiante no opera tomas ni registra por canal oficial.
+    await denied(
+      asStudent.action(api.presentation.requests.releaseRequest, { requestId: created._id }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.closeRequestWithoutAccompaniment, {
+        requestId: created._id,
+        reason: "razón neutra de auditoría",
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.registerOfficialRequest, {
+        studentEmail: STUDENT_IDENTITY.email,
+        accessNeeds: "necesidad neutra de auditoría",
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.recordReferralContact, { requestId: created._id }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.recordReferralAcceptance, {
+        requestId: created._id,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.referRequest, {
+        requestId: created._id,
+        destinationUnit: "Unidad neutra",
+        reason: "razón neutra de auditoría",
+      }),
+    );
+
+    // Acompañamientos: el Estudiante no gestiona accesos ni estados; el Practicante no escribe necesidades.
+    const assignment = {
+      accompanimentId: accepted._id,
+      userId: users.internId,
+      assignedRole: "intern" as const,
+    };
+    await denied(
+      asStudent.action(api.presentation.accompaniments.assignAccompanimentAccess, assignment),
+    );
+    await denied(
+      asStudent.action(api.presentation.accompaniments.updateAccompanimentAccess, assignment),
+    );
+    await denied(
+      asStudent.action(api.presentation.accompaniments.revokeAccompanimentAccess, assignment),
+    );
+    await denied(
+      asStudent.action(api.presentation.accompaniments.pauseAccompaniment, {
+        accompanimentId: accepted._id,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.accompaniments.reactivateAccompaniment, {
+        accompanimentId: accepted._id,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.accompaniments.closeAccompaniment, {
+        accompanimentId: accepted._id,
+      }),
+    );
+    await denied(
+      asIntern.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
+        accompanimentId: accepted._id,
+        accessNeeds: "necesidad neutra de auditoría",
+      }),
+    );
+
+    // Disponibilidad: el Estudiante no publica ni cambia bloques o excepciones.
+    const window = {
+      weekday: 3,
+      startMinute: 600,
+      endMinute: 660,
+      slotMinutes: 30,
+      modality: "online" as const,
+      version: AVAILABILITY_CONTRACT_VERSION,
+    };
+    await denied(asStudent.action(api.presentation.availability.publishBlock, window));
+    await denied(
+      asStudent.action(api.presentation.availability.updateBlock, {
+        blockId: block.blockId,
+        ...window,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.availability.setBlockActive, {
+        blockId: block.blockId,
+        isActive: false,
+        version: AVAILABILITY_CONTRACT_VERSION,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.availability.publishException, {
+        date: "2026-12-22",
+        kind: "cancelled",
+        version: AVAILABILITY_CONTRACT_VERSION,
+      }),
+    );
+
+    // Atenciones: solo el dueño justifica, solo el Profesional asignado revisa o enlaza.
+    const target = { appointmentId, version: APPOINTMENT_CONTRACT_VERSION };
+    await denied(
+      asIntern.action(api.presentation.appointments.submitAppointmentJustification, {
+        ...target,
+        explanation: "explicación neutra de auditoría",
+        supportingDocumentReceived: false,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.appointments.reviewAppointmentJustification, {
+        ...target,
+        review: "accepted" as const,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.appointments.setOnlineAccessLink, {
+        ...target,
+        link: "https://meet.google.com/abc-defg-hij",
+      }),
+    );
+
+    // Avisos y calendario sin sesión.
+    await denied(
+      t.action(api.presentation.notifications.activatePushSubscription, {
+        endpoint: "https://fcm.googleapis.com/fcm/send/endpoint-neutro-176",
+        p256dh: "clave-neutra-176",
+        auth: "secreto-neutro-176",
+      }),
+    );
+    await denied(t.action(api.presentation.calendar.confirmCalendarLink, {}));
+
+    const rows = await readAllAuditRows(t);
+    const deniedActions = rows.filter((row) => row.result === "denied").map((row) => row.action);
+    for (const action of [
+      "request:released",
+      "request:closed",
+      "request:created",
+      "request:referred",
+      "assignment:granted",
+      "assignment:updated",
+      "assignment:revoked",
+      "accompaniment:needs_updated",
+      "availability:block_created",
+      "availability:block_updated",
+      "availability:block_status_changed",
+      "availability:exception_created",
+      "appointment:justification_submitted",
+      "appointment:justification_reviewed",
+      "appointment:online_access_updated",
+      "push_subscription:activated",
+      "calendar:linked",
+    ]) {
+      expect(deniedActions).toContain(action);
+    }
+    expect(deniedActions.filter((action) => action === "account:enabled")).toHaveLength(2);
+    expect(deniedActions.filter((action) => action === "request:referral_updated")).toHaveLength(2);
+    expect(
+      deniedActions.filter((action) => action === "accompaniment:status_changed"),
+    ).toHaveLength(3);
+
+    const serialized = JSON.stringify(rows);
+    for (const sentinel of SENSITIVE_SENTINELS) {
+      expect(serialized).not.toContain(sentinel);
+    }
   });
 
   test("conserva una sola tabla de auditoría y ninguna función modifica o borra registros", () => {

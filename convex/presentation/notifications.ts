@@ -1,24 +1,18 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
-import { recordOperationAudit } from "../application/audit/recorder";
 import {
   listOwnNotifications as listOwnNotificationsUseCase,
   markNotificationRead as markNotificationReadUseCase,
   openNotification as openNotificationUseCase,
 } from "../application/notifications/inbox";
-import {
-  activateOwnPushSubscription as activateOwnPushSubscriptionUseCase,
-  getOwnPushStatus as getOwnPushStatusUseCase,
-} from "../application/notifications/push";
+import { getOwnPushStatus as getOwnPushStatusUseCase } from "../application/notifications/push";
 import { action, env, mutation, query } from "../_generated/server";
 import { appointmentAgendaReader } from "../infrastructure/appointments/repository";
-import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   notificationInboxReader,
   notificationReadMarker,
   pushSubscriptionReader,
-  pushSubscriptionStore,
 } from "../infrastructure/notifications/repository";
 import { activeRequestViewerReader, requestReader } from "../infrastructure/requests/repository";
 import {
@@ -188,7 +182,7 @@ export const getOwnPushStatus = query({
 });
 
 /** Activa o actualiza la suscripción Web Push propia del navegador actual (TI2-160). */
-export const activatePushSubscription = mutation({
+export const activatePushSubscription = action({
   args: {
     endpoint: v.string(),
     p256dh: v.string(),
@@ -196,36 +190,23 @@ export const activatePushSubscription = mutation({
     expirationTime: v.optional(v.number()),
   },
   returns: v.object({ created: v.boolean() }),
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const activated = unwrapApiResult(
-      await activateOwnPushSubscriptionUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          subscriptions: pushSubscriptionStore(ctx),
-          now: Date.now,
-        },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          subscription: {
-            endpoint: args.endpoint,
-            p256dh: args.p256dh,
-            auth: args.auth,
-            ...(args.expirationTime === undefined ? {} : { expirationTime: args.expirationTime }),
-          },
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+  handler: async (ctx, args): Promise<{ created: boolean }> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.notifications.activatePushSubscription,
       {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "push_subscription:activated",
-        resourceType: "push_subscription",
-        result: "succeeded",
+        tokenIdentifier,
+        endpoint: args.endpoint,
+        p256dh: args.p256dh,
+        auth: args.auth,
+        ...(args.expirationTime === undefined ? {} : { expirationTime: args.expirationTime }),
       },
     );
-    return activated;
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "push_subscription:activated",
+      resourceType: "push_subscription",
+    });
   },
 });
 

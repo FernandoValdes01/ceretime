@@ -25,6 +25,7 @@ import {
 import type { PrivacyBlockGuardDeps } from "../application/privacy/blocking";
 import {
   checkCalendarLinkAccess as checkCalendarLinkAccessUseCase,
+  confirmCalendarLink as confirmCalendarLinkUseCase,
   markCalendarDisconnected as markCalendarDisconnectedUseCase,
 } from "../application/calendar/calendar_link";
 import { authorizationReader } from "../infrastructure/accompaniments/repository";
@@ -42,10 +43,13 @@ import { markCalendarSyncPending as markSyncPendingRow } from "../infrastructure
 import {
   calendarOAuthClientConfigFromEnv,
   deleteCalendarEvent,
+  googleCalendarConnectionReader,
   patchCalendarEvent,
   postCalendarEvent,
   resolveBackgroundCalendarAccess,
 } from "../infrastructure/calendar/google_calendar";
+import { calendarLinkSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
+import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
 import { AGENDA_TIME_ZONE } from "../domain/availability/availability";
 import { isCalendarActionableStatus } from "../domain/appointments/appointment";
 import { appointmentStatusUnion } from "../infrastructure/validators";
@@ -204,6 +208,58 @@ export const markCalendarDisconnected = internalMutation({
           resourceType: "calendar",
           result: "deleted",
           ...(result.data.revokedAt === undefined ? {} : { occurredAt: result.data.revokedAt }),
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/**
+ * Confirma el retorno OAuth y registra el vínculo propio, auditando el alta en
+ * la misma transacción (TI2-161, TI2-176). Devuelve `ApiResult` para que la
+ * acción pública persista los rechazos (`denied`) antes de lanzar
+ * `unauthorized`.
+ */
+export const confirmCalendarLink = internalMutation({
+  args: { tokenIdentifier: v.union(v.string(), v.null()) },
+  returns: v.union(
+    v.object({
+      status: v.literal("ok"),
+      data: v.union(
+        v.object({
+          connected: v.literal(true),
+          linkedAt: v.number(),
+          status: v.union(v.literal("linked"), v.literal("already_linked")),
+        }),
+        v.object({ connected: v.literal(false), status: v.literal("not_connected") }),
+      ),
+    }),
+    v.object({
+      status: v.literal("error"),
+      error: v.object({ code: v.string(), message: v.string() }),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const result = await confirmCalendarLinkUseCase(
+      {
+        auth: privacyAwareAuthorizationReader(ctx),
+        oauth: googleCalendarConnectionReader(ctx),
+        store: calendarLinkStore(ctx),
+        linkSync: calendarLinkSyncScheduler(ctx),
+        now: () => Date.now(),
+      },
+      { tokenIdentifier: args.tokenIdentifier },
+    );
+    if (result.status === "ok" && result.data.connected && result.data.status === "linked") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "calendar:linked",
+          resourceType: "calendar",
+          result: "succeeded",
+          occurredAt: result.data.linkedAt,
         },
       );
     }

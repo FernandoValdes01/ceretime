@@ -3074,7 +3074,7 @@ test("TI2-119 API: el Estudiante entrega y el Profesional acepta la justificaci�
   const asPro = t.withIdentity(agenda.proIdentity);
 
   expectOnlyAppointmentId(
-    await asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+    await asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
       appointmentId,
       explanation: "  Motivo ficticio entregado en el canal institucional  ",
       supportingDocumentReceived: true,
@@ -3096,7 +3096,7 @@ test("TI2-119 API: el Estudiante entrega y el Profesional acepta la justificaci�
   expect(submitted).not.toHaveProperty("storageId");
 
   expectOnlyAppointmentId(
-    await asPro.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+    await asPro.action(api.presentation.appointments.reviewAppointmentJustification, {
       appointmentId,
       review: "accepted",
       version: APPOINTMENT_CONTRACT_VERSION,
@@ -3127,14 +3127,14 @@ test("TI2-119 API: el rechazo deja la inasistencia sin justificar y sin sanción
   const asStudent = t.withIdentity(agenda.studentIdentity);
   const asPro = t.withIdentity(agenda.proIdentity);
 
-  await asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+  await asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
     appointmentId,
     explanation: "Explicación ficticia rechazada",
     supportingDocumentReceived: false,
     version: APPOINTMENT_CONTRACT_VERSION,
   });
   expectOnlyAppointmentId(
-    await asPro.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+    await asPro.action(api.presentation.appointments.reviewAppointmentJustification, {
       appointmentId,
       review: "rejected",
       explanation: "Explicación del rechazo",
@@ -3175,14 +3175,14 @@ test("TI2-155 API: el Estudiante lee la explicación del rechazo en su vista com
   const asStudent = t.withIdentity(agenda.studentIdentity);
   const asPro = t.withIdentity(agenda.proIdentity);
 
-  await asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+  await asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
     appointmentId,
     explanation: "Explicación entregada",
     supportingDocumentReceived: true,
     version: APPOINTMENT_CONTRACT_VERSION,
   });
   expectOnlyAppointmentId(
-    await asPro.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+    await asPro.action(api.presentation.appointments.reviewAppointmentJustification, {
       appointmentId,
       review: "rejected",
       explanation: "  Explicación del rechazo  ",
@@ -3241,7 +3241,7 @@ test("TI2-119 API: el plazo vencido rechaza la entrega y el Profesional cierra s
   const asPro = t.withIdentity(agenda.proIdentity);
 
   await expectPublicError(
-    asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+    asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
       appointmentId,
       explanation: "Entrega fuera de plazo",
       supportingDocumentReceived: true,
@@ -3256,7 +3256,7 @@ test("TI2-119 API: el plazo vencido rechaza la entrega y el Profesional cierra s
   expect(unchanged).not.toHaveProperty("justificationExplanation");
 
   await expectPublicError(
-    asPro.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+    asPro.action(api.presentation.appointments.reviewAppointmentJustification, {
       appointmentId,
       review: "accepted",
       version: APPOINTMENT_CONTRACT_VERSION,
@@ -3266,7 +3266,7 @@ test("TI2-119 API: el plazo vencido rechaza la entrega y el Profesional cierra s
   expect(await getAppointment(t, appointmentId)).toMatchObject({ status: "no_show" });
 
   expectOnlyAppointmentId(
-    await asPro.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+    await asPro.action(api.presentation.appointments.reviewAppointmentJustification, {
       appointmentId,
       review: "rejected",
       explanation: "Explicación del rechazo",
@@ -3294,14 +3294,14 @@ test("TI2-119 API: la entrega es única y solo sobre una inasistencia pendiente"
     status: "no_show",
   });
 
-  await asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+  await asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
     appointmentId,
     explanation: "Primera explicación ficticia",
     supportingDocumentReceived: true,
     version: APPOINTMENT_CONTRACT_VERSION,
   });
   await expectPublicError(
-    asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+    asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
       appointmentId,
       explanation: "Segunda explicación ficticia",
       supportingDocumentReceived: false,
@@ -3324,7 +3324,7 @@ test("TI2-119 API: la entrega es única y solo sobre una inasistencia pendiente"
     status: "completed",
   });
   await expectPublicError(
-    asStudent.mutation(api.presentation.appointments.submitAppointmentJustification, {
+    asStudent.action(api.presentation.appointments.submitAppointmentJustification, {
       appointmentId: completedId,
       explanation: "Explicación sobre una atención realizada",
       supportingDocumentReceived: true,
@@ -3351,7 +3351,7 @@ test("TI2-119 API: sin entrega no se acepta ni se rechaza dentro del plazo", asy
 
   for (const review of ["accepted", "rejected"] as const) {
     await expectPublicError(
-      asPro.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+      asPro.action(api.presentation.appointments.reviewAppointmentJustification, {
         appointmentId,
         review,
         version: APPOINTMENT_CONTRACT_VERSION,
@@ -3419,7 +3419,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
     await expectPublicError(
       t
         .withIdentity(identity)
-        .mutation(api.presentation.appointments.submitAppointmentJustification, {
+        .action(api.presentation.appointments.submitAppointmentJustification, {
           appointmentId,
           explanation: "Intento ajeno ficticio",
           supportingDocumentReceived: true,
@@ -3432,7 +3432,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
   await expectPublicError(
     t
       .withIdentity(foreignProIdentity)
-      .mutation(api.presentation.appointments.reviewAppointmentJustification, {
+      .action(api.presentation.appointments.reviewAppointmentJustification, {
         appointmentId,
         review: "accepted",
         version: APPOINTMENT_CONTRACT_VERSION,
@@ -3443,7 +3443,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
     await expectPublicError(
       t
         .withIdentity(identity)
-        .mutation(api.presentation.appointments.reviewAppointmentJustification, {
+        .action(api.presentation.appointments.reviewAppointmentJustification, {
           appointmentId,
           review: "accepted",
           version: APPOINTMENT_CONTRACT_VERSION,
@@ -3455,7 +3455,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
   await expectPublicError(
     t
       .withIdentity(inactiveStudentAgenda.studentIdentity)
-      .mutation(api.presentation.appointments.submitAppointmentJustification, {
+      .action(api.presentation.appointments.submitAppointmentJustification, {
         appointmentId: inactiveStudentAppointment,
         explanation: "Cuenta inactiva",
         supportingDocumentReceived: true,
@@ -3466,7 +3466,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
   await expectPublicError(
     t
       .withIdentity(inactiveProAgenda.proIdentity)
-      .mutation(api.presentation.appointments.reviewAppointmentJustification, {
+      .action(api.presentation.appointments.reviewAppointmentJustification, {
         appointmentId: inactiveProAppointment,
         review: "rejected",
         explanation: "Explicación del rechazo",
@@ -3476,7 +3476,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
   );
 
   await expectPublicError(
-    t.mutation(api.presentation.appointments.submitAppointmentJustification, {
+    t.action(api.presentation.appointments.submitAppointmentJustification, {
       appointmentId,
       explanation: "Sin sesión",
       supportingDocumentReceived: true,
@@ -3487,7 +3487,7 @@ test("TI2-119 API: recursos ajenos, roles y cuentas sin vigencia se deniegan sin
   await expectPublicError(
     t
       .withIdentity(agenda.studentIdentity)
-      .mutation(api.presentation.appointments.submitAppointmentJustification, {
+      .action(api.presentation.appointments.submitAppointmentJustification, {
         appointmentId: agenda.accompanimentId,
         explanation: "Identificador de otra tabla",
         supportingDocumentReceived: true,
@@ -3526,7 +3526,7 @@ test("TI2-119 API: una asignación revocada deja de autorizar la revisión", asy
   await expectPublicError(
     t
       .withIdentity(identityFor("ti119-revoked-pro", "ti119-revoked-pro@uct.cl"))
-      .mutation(api.presentation.appointments.reviewAppointmentJustification, {
+      .action(api.presentation.appointments.reviewAppointmentJustification, {
         appointmentId,
         review: "accepted",
         version: APPOINTMENT_CONTRACT_VERSION,
