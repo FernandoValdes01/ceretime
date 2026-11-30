@@ -2,7 +2,7 @@
 
 Registro de [TI2-180](https://linear.app/ceretime/issue/TI2-180): comprobar cifrado, sesiones, secretos y dependencias; restaurar un respaldo cifrado en un entorno aislado; y ejercitar un incidente con datos ficticios. Lo pendiente, fallido o bloqueado figura como parte faltante; no se declaran garantías de rendimiento ni de recuperación que no se hayan medido.
 
-Estado: en curso. Este documento se completa a medida que avanza la rama.
+Estado: pasos 1 a 8 ejecutados; falta enviar el aviso de ensayo al contacto designado y la comprobación de otra persona de TI2.
 
 ## Decisiones previas
 
@@ -114,6 +114,39 @@ Ensayo del 30/11/2026 sobre el deployment de desarrollo propio de Convex Cloud, 
 - Como trae sesiones vigentes, el zip es tan sensible como la base y debe guardarse siempre cifrado, con la clave en un lugar distinto.
 - La copia del repositorio no se pudo instalar tal cual: hubo que quitar `workspaces` y los parches de Mobile del `package.json` de la copia. No afecta a producción, que se construye con `docker/convex`.
 - No se midió una restauración con el volumen de producción ni sobre Kubero; los tiempos solo valen para este volumen.
+
+### 7. Ensayo de incidente
+
+Ensayo del 30/11/2026 sobre la misma copia restaurada y aislada, siguiendo [el procedimiento](../procedimiento-incidentes.md). Todas las cuentas son del dataset ficticio.
+
+**Escenario:** un Profesional ficticio avisa que el equipo de una Practicante ficticia se extravió con la sesión abierta. La Practicante tiene una asignación activa sobre un acompañamiento.
+
+| Hora (UTC) | Paso | Acción | Resultado |
+| --- | --- | --- | --- |
+| 16:48:45 | Detectar | Con la identidad de la Practicante se lee el acompañamiento asignado | Devuelve el detalle: la exposición es real mientras la asignación siga activa |
+| 16:48:45 | Recuperar (preparación) | `bunx convex export` del estado previo | Estado guardado antes de contener |
+| 16:48:46 | Contener | El Profesional autorizado llama a `revokeAccompanimentAccess` sobre la Practicante | Responde `1`: una asignación retirada |
+| 16:48:47 | Comprobar | La Practicante vuelve a leer el acompañamiento | `unauthorized` |
+| 16:48:47 | Comprobar | El Profesional lee el mismo acompañamiento | Devuelve el detalle: la contención no le quita acceso a quien sí debe tenerlo |
+| 16:48:48 | Contener | Se repite el retiro | No escribe nada: la operación es idempotente |
+| 16:48:49 | Recuperar | Se compara el estado previo con el posterior, documento por documento | El único cambio es la asignación: `status` de `active` a `revoked`, con `revokedBy` y `revokedAt`. Ningún otro dato se alteró, así que no hizo falta restaurar |
+| 16:49:19 | Contener (alternativa) | El Administrador ficticio intenta `revokeAccount` sobre la Practicante | `unauthorized`: la cuenta de un Practicante no se revoca por esa vía |
+
+La contención tomó un segundo desde la detección. El tiempo de un incidente real depende de cuánto tarde el aviso en llegar al Profesional o al contacto designado, y eso no se midió.
+
+**Registrar:** el sistema guardó quién retiró el acceso y cuándo en la propia asignación. El registro del incidente es esta tabla; no contiene datos personales, solo pasos y resultados.
+
+**Avisar al contacto designado:** pendiente de envío por el responsable de TI2-180 a la persona responsable del deployment de producción, con un mensaje marcado como ensayo. No se enviaron avisos a la Agencia ni a titulares: la issue lo excluye y el procedimiento deja esa decisión a la UCT.
+
+**Hallazgos del ensayo:**
+
+- No hay bitácora de lecturas de acompañamientos: el sistema no puede decir qué consultó la sesión comprometida antes de la contención.
+- No hay una vía para cerrar las sesiones de una cuenta concreta. Retirar la asignación corta el acceso al dato, pero la sesión sigue abierta.
+- La cuenta de un Practicante no se puede revocar con `revokeAccount`; la contención depende de que el Profesional retire cada asignación.
+
+### 8. Procedimiento
+
+[`docs/procedimiento-incidentes.md`](../procedimiento-incidentes.md) define roles, los pasos de detectar, contener, recuperar, registrar, evaluar el riesgo y avisar, las vías de contención que ya existen y las comunicaciones al responsable del tratamiento, a la Agencia y a los titulares, con lo que queda pendiente de la UCT.
 
 ## Aprobaciones pendientes
 
