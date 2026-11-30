@@ -565,7 +565,7 @@ export function createConvexAgendaAdapter(
     input: SubmitAppointmentJustificationInput,
   ): Promise<SubmitAppointmentJustificationResult> {
     try {
-      await client.mutation(api.presentation.appointments.submitAppointmentJustification, {
+      await client.action(api.presentation.appointments.submitAppointmentJustification, {
         appointmentId: input.appointmentId,
         explanation: input.explanation,
         supportingDocumentReceived: input.supportingDocumentReceived,
@@ -585,7 +585,7 @@ export function createConvexAgendaAdapter(
     input: ReviewAppointmentJustificationInput,
   ): Promise<ReviewAppointmentJustificationResult> {
     try {
-      await client.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+      await client.action(api.presentation.appointments.reviewAppointmentJustification, {
         appointmentId: input.appointmentId,
         review: input.review,
         ...(input.explanation === undefined ? {} : { explanation: input.explanation }),
@@ -605,7 +605,7 @@ export function createConvexAgendaAdapter(
     input: SetOnlineAccessLinkInput,
   ): Promise<SetOnlineAccessLinkResult> {
     try {
-      await client.mutation(api.presentation.appointments.setOnlineAccessLink, {
+      await client.action(api.presentation.appointments.setOnlineAccessLink, {
         appointmentId: input.appointmentId,
         link: input.link,
         version: APPOINTMENT_CONTRACT_VERSION,
@@ -664,7 +664,7 @@ export function createConvexAgendaAdapter(
 
   async function saveBlock(input: SaveBlockInput): Promise<SaveBlockResult> {
     try {
-      const { blockId } = await client.mutation(api.presentation.availability.publishBlock, {
+      const { blockId } = await client.action(api.presentation.availability.publishBlock, {
         weekday: input.weekday,
         startMinute: input.startMinute,
         endMinute: input.endMinute,
@@ -695,7 +695,7 @@ export function createConvexAgendaAdapter(
 
   async function updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult> {
     try {
-      await client.mutation(api.presentation.availability.updateBlock, {
+      await client.action(api.presentation.availability.updateBlock, {
         blockId: input.blockId,
         weekday: input.weekday,
         startMinute: input.startMinute,
@@ -713,7 +713,7 @@ export function createConvexAgendaAdapter(
 
   async function setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult> {
     try {
-      await client.mutation(api.presentation.availability.setBlockActive, {
+      await client.action(api.presentation.availability.setBlockActive, {
         blockId: input.blockId,
         isActive: input.isActive,
         version: AVAILABILITY_CONTRACT_VERSION,
@@ -738,16 +738,13 @@ export function createConvexAgendaAdapter(
 
   async function saveException(input: SaveExceptionInput): Promise<SaveExceptionResult> {
     try {
-      const { exceptionId } = await client.mutation(
-        api.presentation.availability.publishException,
-        {
-          date: input.date,
-          kind: input.kind,
-          ...(input.blockId === undefined ? {} : { blockId: input.blockId }),
-          ...(input.windows === undefined ? {} : { windows: [...input.windows] }),
-          version: AVAILABILITY_CONTRACT_VERSION,
-        },
-      );
+      const { exceptionId } = await client.action(api.presentation.availability.publishException, {
+        date: input.date,
+        kind: input.kind,
+        ...(input.blockId === undefined ? {} : { blockId: input.blockId }),
+        ...(input.windows === undefined ? {} : { windows: [...input.windows] }),
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
       // Confirmada por la mutación, igual que el bloque (TI4-70).
       return { status: "saved", exceptionId };
     } catch (error) {
