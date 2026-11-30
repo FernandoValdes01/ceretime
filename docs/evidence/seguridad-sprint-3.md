@@ -11,7 +11,7 @@ Estado: en curso. Este documento se completa a medida que avanza la rama.
 
 ## Plan
 
-<!-- cspell:ignore HSTS -->
+<!-- cspell:ignore HSTS Sectigo GOCSPX AKIA prcw seroval -->
 
 1. **Cifrado en tránsito:** comprobar HTTPS y HSTS de la Web y del backend de producción, y que la Web no llame a orígenes sin TLS.
 2. **Cifrado en almacenamiento y respaldos:** registrar qué cifra Convex y Kubero y qué no; el zip de `bunx convex export` no viene cifrado, así que se cifra antes de guardarlo.
@@ -24,7 +24,63 @@ Estado: en curso. Este documento se completa a medida que avanza la rama.
 
 ## Resultados
 
-Pendiente.
+Fecha: 30/11/2026. Código: `main` en `d96b61b4`. Producción: Web en `https://ceretime.inf.uct.cl` y Convex en `https://ceretime-convex.inf.uct.cl` (API) y `https://ceretime-convex-site.inf.uct.cl` (acciones HTTP y Better Auth).
+
+### 1. Cifrado en tránsito
+
+Comprobado con `curl -sI` y `openssl s_client` desde fuera del clúster.
+
+| Comprobación | Web | API de Convex | Sitio de Convex |
+| --- | --- | --- | --- |
+| HTTP redirige a HTTPS | Sí, `301` | Sí, `301` | No probado |
+| HSTS | `max-age=31536000; includeSubDomains` | Igual | Igual |
+| Versión de TLS aceptada | 1.2 (`ECDHE-RSA-AES128-GCM-SHA256`); 1.3 no se negocia | 1.2; 1.3 no se negocia | Mismo ingreso |
+| Certificado | `*.inf.uct.cl` de Sectigo, vigente hasta el 19/02/2027 | Mismo | Mismo |
+
+La Web envía además `Content-Security-Policy` con `connect-src` limitado a orígenes `https:` y `wss:` (ningún `http:` ni `ws:`), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin`.
+
+Observaciones: TLS 1.3 no está habilitado en el ingreso de la universidad; TLS 1.2 con ECDHE y AES-GCM sigue siendo aceptable. No se probó si el ingreso acepta TLS 1.0 o 1.1, porque el OpenSSL local no permite negociarlos. Ambos puntos dependen de quien administra el clúster, no de TI2.
+
+### 2. Cifrado en almacenamiento y respaldos
+
+| Dato | Dónde vive | Cifrado | Cómo se comprobó |
+| --- | --- | --- | --- |
+| Base de datos de Convex | SQLite en el volumen `convex-data` (`csi-cephfs-sc`) montado en `/convex/data` | Desconocido: depende de cómo la universidad configuró Ceph; TI2 no tiene acceso al clúster | `docs/operaciones/convex-kubero.md` |
+| Tokens OAuth (incluido el refresh token de Calendar) | Componente de Better Auth | Sí, `account.encryptOAuthTokens: true` | `convex/auth.ts` |
+| Respaldo de `bunx convex export` | Zip local de quien lo descarga | No viene cifrado | Se cifra antes de guardarlo (paso 6) |
+
+### 3. Sesiones
+
+- **Duración:** `convex/auth.ts` no fija `session`, así que rigen los valores de Better Auth 1.6.31: la sesión vence a los 7 días y se renueva una vez al día mientras se use. El JWT que consume Convex dura 15 minutos (`@convex-dev/better-auth`).
+- **Cookies:** el backend emite `__Secure-better-auth.convex_jwt` con `HttpOnly`, `Secure` y `SameSite=Lax`.
+- **Token en el navegador:** con el plugin `crossDomain`, la Web guarda la sesión en `localStorage` (en `sessionStorage` con el acceso de prueba). Ese almacenamiento es legible desde JavaScript; lo mitiga la CSP con `script-src 'self'`, que impide ejecutar scripts inyectados o de otros orígenes.
+- **CORS:** una petición a `/api/auth/get-session` con `Origin: https://evil.example` no recibe `Access-Control-Allow-Origin`; los orígenes aceptados salen de `resolveTrustedOrigins` (`SITE_URL`, el sitio de Convex y `ceretime://`).
+- **Cuentas:** solo `@alu.uct.cl` y `@uct.cl` crean usuario o sesión; el rechazo ocurre en el backend (`databaseHooks`).
+
+### 4. Secretos
+
+- `.gitignore` excluye `.env` y `.env.*`, salvo `.env.example`. Los archivos versionados de ese tipo son solo `.env.example`, `apps/web/.env.example` y `apps/mobile/.env.example`.
+- Ni el árbol actual ni el historial de todas las ramas contienen claves con formato de Google OAuth (`GOCSPX-`), GitHub (`ghp_`), AWS (`AKIA`), Google API (`AIza`), Slack, Resend u OpenAI, ni bloques `PRIVATE KEY` (`git grep` y `git log --all -G`).
+- La CI toma los secretos de GitHub Actions (`CONVEX_SELF_HOSTED_ADMIN_KEY`, `KUBERO_TOKEN`, `VERCEL_TOKEN`, `DISCORD_BOT_TOKEN`) sin imprimirlos. El único flujo con `pull_request_target` (avisos a Discord) solo hace checkout de `.github/discord` desde `main`, con `contents: read`, y no ejecuta código de la PR.
+
+Límite: no se leyó el contenido de los `.env.example` (la configuración local del agente lo impide); se asume que solo traen nombres de variables, y debe confirmarlo quien revise.
+
+### 5. Dependencias
+
+`bun audit` (Bun 1.4.0) sobre el `bun.lock` actual informa 65 avisos en 18 paquetes: 2 críticos, 27 altos, 26 moderados y 10 bajos. Clasificados según lo que llega a producción:
+
+| Paquete | Gravedad | Llega a producción | Evaluación |
+| --- | --- | --- | --- |
+| `better-auth` 1.6.31 | Crítico y alto | Sí, backend | Los tres avisos exigen plugins que CereTime no habilita: Magic Link (GHSA-965c-763c-88jm), OAuth Proxy (GHSA-r4xp-prcw-77qf) y `deviceAuthorization` (GHSA-q84f-53jg-9ppm). Ninguno aparece en `convex/`, `apps/web/src` ni `apps/mobile`. No explotable hoy; actualizar a 1.7.7 en una PR aparte |
+| `zod` 4.6.3 | Alto | Sí, dentro de Better Auth | Agotamiento de memoria con colecciones enormes; se corrige dentro del rango con `bun audit fix` |
+| `seroval` 1.6.7 | Alto | Sí, en la Web (TanStack Router) | Los avisos afectan la lectura de los datos que el servidor envía ya convertidos a texto, que se usa en SSR; la Web es una SPA sin SSR. No verificado a fondo; actualizar dentro del rango |
+| `vite` 8.3.0 | Alto | No, solo servidor de desarrollo y build | Actualizar a 8.3.3 o superior |
+| `undici`, `@vitest/mocker` | Alto y moderado | No, solo pruebas (`jsdom`, Vitest) | Actualizar dentro del rango |
+| `shell-quote` | Crítico | No, `concurrently` y herramientas de React Native | Actualizar dentro del rango |
+| `node-forge`, `image-size`, `uuid`, `decode-uri-component` | Alto y moderado | No, CLI de Expo | Dependen de Expo; actualizar con Expo |
+| `source-map-js`, `brace-expansion`, `glob`, `minimatch`, `postcss-selector-parser`, adaptadores de Better Auth | Alto a bajo | No, herramientas de build | Actualizar dentro del rango |
+
+Ninguno de los avisos que llegan a producción es explotable con la configuración actual según sus propias condiciones, pero conviene actualizar `better-auth`, `zod` y `seroval`. Decisión del 30/11/2026: `better-auth` se mantiene en 1.6.31 hasta después de la presentación, para no arriesgar el inicio de sesión. La actualización queda pendiente para una PR aparte, porque cambia dependencias compartidas por Web y Mobile y debe pasar la CI por separado.
 
 ## Aprobaciones pendientes
 
