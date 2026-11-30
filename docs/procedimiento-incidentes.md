@@ -74,7 +74,7 @@ Los avisos externos siguen la regla del proyecto: no revelan datos de la cita ni
 
 ## Lo ensayado y lo que falta
 
-Ensayado en TI2-180, con datos ficticios y en un entorno aislado: restaurar un respaldo cifrado, y detectar, contener, recuperar y registrar el retiro de acceso de un Practicante. No se enviaron avisos a la Agencia ni a titulares.
+Ensayado en TI2-180, con datos ficticios y en un entorno aislado: restaurar un respaldo cifrado, y detectar, contener, recuperar y registrar el retiro de acceso de un Practicante, y avisar al contacto designado, que confirmó la recepción. No se enviaron avisos a la Agencia ni a titulares.
 
 Falta, y no lo decide el equipo:
 

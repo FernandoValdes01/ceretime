@@ -2,12 +2,12 @@
 
 Registro de [TI2-180](https://linear.app/ceretime/issue/TI2-180): comprobar cifrado, sesiones, secretos y dependencias; restaurar un respaldo cifrado en un entorno aislado; y ejercitar un incidente con datos ficticios. Lo pendiente, fallido o bloqueado figura como parte faltante; no se declaran garantías de rendimiento ni de recuperación que no se hayan medido.
 
-Estado: pasos 1 a 8 ejecutados; falta enviar el aviso de ensayo al contacto designado y la comprobación de otra persona de TI2.
+Estado: pasos 1 a 8 ejecutados y aviso al contacto designado confirmado; falta la comprobación de otra persona de TI2.
 
 ## Decisiones previas
 
 - **Volumen de prueba:** el dataset ficticio del deployment de desarrollo propio (`operations/fictitiousData:load`, ver `docs/dataset-ficticio.md`), tal como queda tras la carga. No se usa producción ni datos reales.
-- **Contacto designado del ensayo:** la persona responsable del deployment de producción en TI2. Su correo no se escribe en el repositorio.
+- **Contacto designado del ensayo:** la persona responsable del deployment de producción en TI2, que aceptó el rol el 30/11/2026. Su correo no se escribe en el repositorio.
 
 ## Plan
 
@@ -136,7 +136,7 @@ La contención tomó un segundo desde la detección. El tiempo de un incidente r
 
 **Registrar:** el sistema guardó quién retiró el acceso y cuándo en la propia asignación. El registro del incidente es esta tabla; no contiene datos personales, solo pasos y resultados.
 
-**Avisar al contacto designado:** pendiente de envío por el responsable de TI2-180 a la persona responsable del deployment de producción, con un mensaje marcado como ensayo. No se enviaron avisos a la Agencia ni a titulares: la issue lo excluye y el procedimiento deja esa decisión a la UCT.
+**Avisar al contacto designado:** el 30/11/2026 el responsable de TI2-180 envió a la persona responsable del deployment de producción un mensaje marcado como ensayo, con el escenario, lo hecho y el enlace al procedimiento. La persona confirmó la recepción y aceptó el rol de contacto designado. No se enviaron avisos a la Agencia ni a titulares: la issue lo excluye y el procedimiento deja esa decisión a la UCT.
 
 **Hallazgos del ensayo:**
 
