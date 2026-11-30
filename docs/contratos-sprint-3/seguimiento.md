@@ -160,11 +160,11 @@ Superficie pública para que el Profesional pause, reactive y cierre un acompañ
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
-| `presentation.accompaniments.pauseAccompaniment` (mutation) | `accompanimentId` | `{accompanimentId, status: "paused"}` | Profesional con asignación activa y cuenta vigente | `unauthorized` sin permiso o con un acompañamiento ajeno o inexistente; `conflict` si no está `active` |
-| `presentation.accompaniments.reactivateAccompaniment` (mutation) | `accompanimentId` | `{accompanimentId, status: "active"}` | El mismo | `unauthorized` igual; `conflict` si no está `paused` |
+| `presentation.accompaniments.pauseAccompaniment` (action) | `accompanimentId` | `{accompanimentId, status: "paused"}` | Profesional con asignación activa y cuenta vigente | `unauthorized` sin permiso o con un acompañamiento ajeno o inexistente; `conflict` si no está `active` |
+| `presentation.accompaniments.reactivateAccompaniment` (action) | `accompanimentId` | `{accompanimentId, status: "active"}` | El mismo | `unauthorized` igual; `conflict` si no está `paused` |
 | `presentation.accompaniments.getAccompanimentClosurePreview` (query) | `accompanimentId` | `{appointmentsToCancel, unrecordedAppointments}` | El mismo | `unauthorized` igual; `conflict` si ya está `closed` |
-| `presentation.accompaniments.closeAccompaniment` (mutation) | `accompanimentId`, `reason?` | `{accompanimentId, status: "closed", cancelledAppointments}` | El mismo | `unauthorized` igual; `conflict` si ya está `closed`, si `unrecordedAppointments` no es cero o si el motivo supera 500 caracteres |
-| `presentation.accompaniments.updateAccompanimentNeeds` (mutation, TI2-156) | `accompanimentId`, `accessNeeds` (texto no vacío, máx 2000) | `null` | Solo Estudiante dueño con cuenta vigente, acompañamiento `active` o `paused` | `unauthorized` sin permiso o con acompañamiento ajeno/inexistente; `conflict` si está `closed`, si el texto está vacío o supera el tope, o si la lectura de futuras se trunca (sin escribir) |
+| `presentation.accompaniments.closeAccompaniment` (action) | `accompanimentId`, `reason?` | `{accompanimentId, status: "closed", cancelledAppointments}` | El mismo | `unauthorized` igual; `conflict` si ya está `closed`, si `unrecordedAppointments` no es cero o si el motivo supera 500 caracteres |
+| `presentation.accompaniments.updateAccompanimentNeeds` (action, TI2-156) | `accompanimentId`, `accessNeeds` (texto no vacío, máx 2000) | `null` | Solo Estudiante dueño con cuenta vigente, acompañamiento `active` o `paused` | `unauthorized` sin permiso o con acompañamiento ajeno/inexistente; `conflict` si está `closed`, si el texto está vacío o supera el tope, o si la lectura de futuras se trunca (sin escribir) |
 
 Estudiante, Practicante y Administrador reciben `unauthorized` en las cuatro. Solo el cierre recibe motivo, y es opcional: se recorta, y uno en blanco equivale a no enviarlo. Pausar y reactivar no lo reciben, porque el MER no lo guarda. Los `conflict` de estas operaciones traen el mensaje genérico.
 
@@ -237,7 +237,7 @@ El cambio se hace con `assignAccompanimentAccess`, `updateAccompanimentAccess` y
 const preview = useQuery(api.presentation.accompaniments.getAccompanimentClosurePreview, {
   accompanimentId,
 });
-const closeAccompaniment = useMutation(api.presentation.accompaniments.closeAccompaniment);
+const closeAccompaniment = useAction(api.presentation.accompaniments.closeAccompaniment);
 
 // `preview.unrecordedAppointments > 0`: pedir que se registre el resultado antes de cerrar.
 // `preview.appointmentsToCancel`: mostrarlo en la confirmación.
