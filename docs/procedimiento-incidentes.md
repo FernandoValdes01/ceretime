@@ -5,7 +5,7 @@ updated: 2026-11-30T00:00
 
 # Procedimiento de prueba ante incidentes de seguridad
 
-Este documento fija qué hace el equipo cuando sospecha que datos de CereTime se vieron expuestos, alterados o perdidos. Es un procedimiento de prueba para el prototipo con datos ficticios: no es una política aprobada por la UCT, no reemplaza la revisión jurídica y no habilita el uso con datos reales. Se ensayó en TI2-180; la evidencia está en [Evidencia de seguridad del Sprint 3](evidence/seguridad-sprint-3.md) y el análisis legal en [Aplicación de la Ley 21.719](producto/ley-21719.md).
+Este documento fija qué hace el equipo cuando sospecha que datos de CereTime se vieron expuestos, alterados o perdidos. Es un procedimiento de prueba para el prototipo con datos ficticios: no es una política aprobada por la UCT, no reemplaza la revisión jurídica y no habilita el uso con datos reales. Se ensayó en TI2-180; la evidencia está en [Evidencia de seguridad del Sprint 3](evidence/seguridad-sprint-3.md) y el análisis legal en [Aplicación de la Ley 21.719](producto/ley-21719.md). La conservación de datos y su eliminación o anonimización manual están en [Conservación de datos](privacidad-conservacion.md).
 
 ## Roles
 
@@ -21,7 +21,8 @@ Fuentes con las que cuenta hoy el prototipo:
 
 - Un aviso de una persona (estudiante, profesional o integrante del equipo).
 - Los registros de Convex (`bunx convex logs`) y del panel de Kubero.
-- Las bitácoras que el sistema ya guarda: `appointmentAuditEvents` para la agenda, `accountEnablements` para habilitaciones y revocaciones de cuentas, y las filas de `accompanimentAssignments` y `requestAssignments` con quién concedió o retiró cada acceso y cuándo.
+- La bitácora de auditoría (`appointmentAuditEvents`), que desde TI2-176 registra cambios de agenda, accesos a acompañamientos, solicitudes, seguimiento y notas internas, exportaciones y rechazos. El Administrador la consulta con `presentation/audit:listAuditEvents` (vista de auditoría de la Web).
+- Otros registros: `accountEnablements` para habilitaciones y revocaciones de cuentas, y las filas de `accompanimentAssignments` y `requestAssignments` con quién concedió o retiró cada acceso y cuándo.
 
 Al detectar, anotar la hora, quién avisó, qué se observó y qué cuentas o acompañamientos parecen afectados, sin copiar datos personales al registro.
 
@@ -86,7 +87,7 @@ Falta, y no lo decide el equipo:
 
 Falta en el sistema, como hallazgos del ensayo:
 
-- No hay bitácora de lecturas de acompañamientos ni de solicitudes: ante una sesión comprometida no se puede saber qué consultó.
+- La bitácora registra los accesos que abre la Web (`recordSensitiveAccess`) y, en el servidor, las lecturas de notas internas. Una sesión comprometida que llame directo a `getAccompaniment` o `getRequest` por la API no deja registro, así que no se puede saber todo lo que consultó.
 - No hay una vía para cerrar las sesiones de una cuenta concreta; la única forma de cortar todas es rotar `BETTER_AUTH_SECRET`.
 - La cuenta de un Practicante no se puede revocar con `revokeAccount`: la contención se hace retirando cada asignación.
 - Los respaldos no son automáticos.

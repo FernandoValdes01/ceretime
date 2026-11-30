@@ -140,7 +140,7 @@ La contención tomó un segundo desde la detección. El tiempo de un incidente r
 
 **Hallazgos del ensayo:**
 
-- No hay bitácora de lecturas de acompañamientos: el sistema no puede decir qué consultó la sesión comprometida antes de la contención.
+- La copia restaurada es anterior a TI2-176, que se integró a `main` después del ensayo. Desde TI2-176 la bitácora registra los accesos que abre la Web y las lecturas de notas internas, pero una llamada directa a `getAccompaniment` por la API sigue sin dejar registro: no se puede saber todo lo que consultó una sesión comprometida que se use fuera de la Web.
 - No hay una vía para cerrar las sesiones de una cuenta concreta. Retirar la asignación corta el acceso al dato, pero la sesión sigue abierta.
 - La cuenta de un Practicante no se puede revocar con `revokeAccount`; la contención depende de que el Profesional retire cada asignación.
 
