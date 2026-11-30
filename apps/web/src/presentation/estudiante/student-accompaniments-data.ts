@@ -1,4 +1,4 @@
-import { useAction, useConvex, useMutation, useQuery } from "convex/react";
+import { useAction, useConvex, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -30,7 +30,7 @@ export function useOwnAccompanimentDetail(accompanimentId: string) {
  * `toStoredAccessNeeds`; el Backend decide permiso y estado.
  */
 export function useUpdateAccompanimentNeeds() {
-  const update = useMutation(api.presentation.accompaniments.updateAccompanimentNeeds);
+  const update = useAction(api.presentation.accompaniments.updateAccompanimentNeeds);
   return async (input: { accompanimentId: string; accessNeeds: string }) =>
     await update({
       accompanimentId: input.accompanimentId as Id<"accompaniments">,

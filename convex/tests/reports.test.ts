@@ -93,7 +93,7 @@ describe("reportes agregados (TI2-175)", () => {
 
     // Estudiante denegado en exportación y configuración
     await expect(
-      t.withIdentity(STUDENT_IDENTITY).mutation(api.presentation.reports.exportAggregateReport, {
+      t.withIdentity(STUDENT_IDENTITY).action(api.presentation.reports.exportAggregateReport, {
         from: "2026-10-01",
         to: "2026-10-31",
         format: "csv",
@@ -101,7 +101,7 @@ describe("reportes agregados (TI2-175)", () => {
     ).rejects.toThrow("No autorizado");
 
     await expect(
-      t.withIdentity(STUDENT_IDENTITY).mutation(api.presentation.reports.updateMinimumGroupSize, {
+      t.withIdentity(STUDENT_IDENTITY).action(api.presentation.reports.updateMinimumGroupSize, {
         minimumGroupSize: 7,
       }),
     ).rejects.toThrow("No autorizado");
@@ -171,7 +171,7 @@ describe("reportes agregados (TI2-175)", () => {
     expect(completedOnline?.online).toEqual({ suppressed: true, reason: "complementary" });
 
     // Exportación JSON coincide exactamente con la pantalla y queda registrada.
-    const jsonExport = await asAdmin.mutation(api.presentation.reports.exportAggregateReport, {
+    const jsonExport = await asAdmin.action(api.presentation.reports.exportAggregateReport, {
       from: "2026-10-01",
       to: "2026-10-31",
       modality: "all",
@@ -181,7 +181,7 @@ describe("reportes agregados (TI2-175)", () => {
     expect(JSON.parse(jsonExport.content)).toEqual(screenReport);
 
     // Exportación CSV coincide con la pantalla y no contiene correos ni nombres.
-    const csvExport = await asAdmin.mutation(api.presentation.reports.exportAggregateReport, {
+    const csvExport = await asAdmin.action(api.presentation.reports.exportAggregateReport, {
       from: "2026-10-01",
       to: "2026-10-31",
       modality: "all",
@@ -209,13 +209,13 @@ describe("reportes agregados (TI2-175)", () => {
 
     // Nunca por debajo de 5
     await expect(
-      asAdmin.mutation(api.presentation.reports.updateMinimumGroupSize, {
+      asAdmin.action(api.presentation.reports.updateMinimumGroupSize, {
         minimumGroupSize: 4,
       }),
     ).rejects.toThrow("mayor o igual a 5");
 
     // Subir a 7 registra evento en auditoría y suprime el grupo de 6.
-    const updated = await asAdmin.mutation(api.presentation.reports.updateMinimumGroupSize, {
+    const updated = await asAdmin.action(api.presentation.reports.updateMinimumGroupSize, {
       minimumGroupSize: 7,
     });
     expect(updated.previousThreshold).toBe(5);

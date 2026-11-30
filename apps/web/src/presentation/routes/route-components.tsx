@@ -1,6 +1,7 @@
 import { getRouteApi, Link, Outlet } from "@tanstack/react-router";
 import { AccessibilityProvider } from "../accessibility/AccessibilityProvider.tsx";
 import { AdminAccountsPage } from "../gestion/admin-accounts.tsx";
+import { AdminAuditPage } from "../gestion/admin-audit.tsx";
 import { AdminReportsPage } from "../gestion/admin-reports.tsx";
 import { AdminSpaceEditorPage } from "../gestion/admin-space-editor.tsx";
 import { OfficialRequestFormPage } from "../gestion/official-request-form.tsx";
@@ -382,4 +383,9 @@ export function AdminPrivacyDetailRouteComponent() {
 export function AdminReportsRouteComponent() {
   useDocumentTitle("Reportes agregados");
   return <AdminReportsPage />;
+}
+
+export function AdminAuditRouteComponent() {
+  useDocumentTitle("Bitácora de auditoría");
+  return <AdminAuditPage />;
 }

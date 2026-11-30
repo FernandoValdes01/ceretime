@@ -9,6 +9,7 @@ import {
   AssignedAccompanimentsList,
 } from "./assigned-accompaniments-list.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import {
   toMinimizedAccompaniment,
   useAssignedAccompanimentDetail,
@@ -107,7 +108,14 @@ export function PractitionerAccompanimentDetailPage({
         </Link>
       </p>
       <PanelErrorBoundary key={accompanimentId} subject="el detalle del acompañamiento">
-        <AssignedAccompanimentDetailBody accompanimentId={accompanimentId} />
+        <AuditedAccessGate
+          target={{ kind: "accompaniment", accompanimentId }}
+          loadingLabel="Cargando el detalle…"
+          deniedTitle="No tienes acceso a este acompañamiento."
+          deniedDescription={PRACTITIONER_DENIED_HINT}
+        >
+          <AssignedAccompanimentDetailBody accompanimentId={accompanimentId} />
+        </AuditedAccessGate>
       </PanelErrorBoundary>
     </section>
   );

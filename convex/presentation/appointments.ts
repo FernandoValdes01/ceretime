@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import {
   addAppointmentToGoogleCalendar as addAppointmentToGoogleCalendarUseCase,
@@ -10,15 +10,9 @@ import {
 } from "../application/calendar/calendar";
 import { bookAppointment as bookAppointmentUseCase } from "../application/appointments/booking";
 import {
-  getOnlineAccess as getOnlineAccessUseCase,
-  setOnlineAccessLink as setOnlineAccessLinkUseCase,
-} from "../application/appointments/online_access";
-import {
   cancelAppointment as cancelAppointmentUseCase,
   recordAppointmentAttendance as recordAppointmentAttendanceUseCase,
   rescheduleAppointment as rescheduleAppointmentUseCase,
-  submitAppointmentJustification as submitAppointmentJustificationUseCase,
-  reviewAppointmentJustification as reviewAppointmentJustificationUseCase,
 } from "../application/appointments/changes";
 import {
   getAppointment as getAppointmentUseCase,
@@ -41,8 +35,6 @@ import {
   appointmentOccupier,
   appointmentParticipantsReader,
   appointmentTransitionRepository,
-  onlineAccessReader,
-  onlineAccessStore,
 } from "../infrastructure/appointments/repository";
 import { availabilityReader } from "../infrastructure/availability/repository";
 import {
@@ -62,6 +54,7 @@ import {
   justificationReviewUnion,
   modalityUnion,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -261,7 +254,7 @@ export const recordAppointmentAttendance = mutation({
  * dentro del plazo de cinco días hábiles (TI2-119). El respaldo se registra
  * como recepción por canal institucional: no se sube ni se guarda archivo.
  */
-export const submitAppointmentJustification = mutation({
+export const submitAppointmentJustification = action({
   args: {
     appointmentId: v.string(),
     explanation: v.string(),
@@ -272,24 +265,23 @@ export const submitAppointmentJustification = mutation({
   handler: async (
     ctx,
     { version: _version, appointmentId, explanation, supportingDocumentReceived },
-  ) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
-      await submitAppointmentJustificationUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: appointmentChangeReader(ctx),
-          persister: appointmentTransitionRepository(ctx).persister,
-          notifications: notificationEventRecorder(ctx),
-        },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          appointmentId,
-          explanation,
-          supportingDocumentReceived,
-        },
-      ),
+  ): Promise<Infer<typeof appointmentResultValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.appointments.submitAppointmentJustification,
+      {
+        tokenIdentifier,
+        appointmentId,
+        explanation,
+        supportingDocumentReceived,
+        version: APPOINTMENT_CONTRACT_VERSION,
+      },
     );
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "appointment:justification_submitted",
+      resourceType: "appointment",
+    });
   },
 });
 
@@ -298,7 +290,7 @@ export const submitAppointmentJustification = mutation({
  * rechaza (TI2-119). Sin cron, la misma operación con `rejected` cierra una
  * inasistencia cuyo plazo venció sin entrega; el dominio decide el plazo.
  */
-export const reviewAppointmentJustification = mutation({
+export const reviewAppointmentJustification = action({
   args: {
     appointmentId: v.string(),
     review: justificationDecisionUnion,
@@ -306,24 +298,26 @@ export const reviewAppointmentJustification = mutation({
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: appointmentResultValidator,
-  handler: async (ctx, { version: _version, appointmentId, review, explanation }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
-      await reviewAppointmentJustificationUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: appointmentChangeReader(ctx),
-          persister: appointmentTransitionRepository(ctx).persister,
-          notifications: notificationEventRecorder(ctx),
-        },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          appointmentId,
-          review,
-          ...(explanation === undefined ? {} : { explanation }),
-        },
-      ),
+  handler: async (
+    ctx,
+    { version: _version, appointmentId, review, explanation },
+  ): Promise<Infer<typeof appointmentResultValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.appointments.reviewAppointmentJustification,
+      {
+        tokenIdentifier,
+        appointmentId,
+        review,
+        ...(explanation === undefined ? {} : { explanation }),
+        version: APPOINTMENT_CONTRACT_VERSION,
+      },
     );
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "appointment:justification_reviewed",
+      resourceType: "appointment",
+    });
   },
 });
 
@@ -600,23 +594,51 @@ export const addAppointmentToGoogleCalendar = action({
       internal.operations.calendar.loadAppointmentCalendarContext,
       { tokenIdentifier, appointmentId: args.appointmentId },
     );
-    return unwrapApiResult(
-      await addAppointmentToGoogleCalendarUseCase(
-        {
-          loadAppointment: async () => appointment,
-          recordEvent: async (input) => {
-            await ctx.runMutation(internal.operations.calendar.recordCalendarEventReference, input);
-          },
-          google: googleCalendarGateway(ctx),
-          now: () => Date.now(),
+    const outcome = await addAppointmentToGoogleCalendarUseCase(
+      {
+        loadAppointment: async () => appointment,
+        recordEvent: async (input) => {
+          await ctx.runMutation(internal.operations.calendar.recordCalendarEventReference, input);
         },
-        {
-          tokenIdentifier,
-          appointmentId: args.appointmentId,
-          timeZone: AGENDA_TIME_ZONE,
-        },
-      ),
+        google: googleCalendarGateway(ctx),
+        now: () => Date.now(),
+      },
+      {
+        tokenIdentifier,
+        appointmentId: args.appointmentId,
+        timeZone: AGENDA_TIME_ZONE,
+      },
     );
+    if (outcome.status === "error" && outcome.error.code === "unauthorized") {
+      const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+        tokenIdentifier,
+      });
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:exported",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "calendar",
+        result: "denied",
+        occurredAt: Date.now(),
+      });
+    } else if (
+      outcome.status === "ok" &&
+      (outcome.data.status === "created" || outcome.data.status === "updated")
+    ) {
+      const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+        tokenIdentifier,
+      });
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:exported",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "calendar",
+        ...(appointment === null ? {} : { resourceId: appointment.appointmentId }),
+        result: "succeeded",
+        occurredAt: Date.now(),
+      });
+    }
+    return unwrapApiResult(outcome);
   },
 });
 
@@ -629,25 +651,29 @@ export const addAppointmentToGoogleCalendar = action({
  * inexistente; `conflict` ante un enlace inválido o reutilizado, una atención
  * presencial o una que ya no está vigente.
  */
-export const setOnlineAccessLink = mutation({
+export const setOnlineAccessLink = action({
   args: {
     appointmentId: v.string(),
     link: v.string(),
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: appointmentResultValidator,
-  handler: async (ctx, { version: _version, appointmentId, link }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
-      await setOnlineAccessLinkUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: onlineAccessStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, appointmentId, link },
-      ),
-    );
+  handler: async (
+    ctx,
+    { version: _version, appointmentId, link },
+  ): Promise<Infer<typeof appointmentResultValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.appointments.setOnlineAccessLink, {
+      tokenIdentifier,
+      appointmentId,
+      link,
+      version: APPOINTMENT_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "appointment:online_access_updated",
+      resourceType: "appointment",
+    });
   },
 });
 
@@ -665,26 +691,52 @@ const onlineAccessViewValidator = v.union(
   }),
 );
 
+type PublicOnlineAccessView = Infer<typeof onlineAccessViewValidator>;
+
 /**
- * Acceso en línea de una atención para sus participantes (TI2-142): el
- * Estudiante dueño y cada profesional, responsable o adicional. Los listados
- * de agenda nunca traen el enlace; quien no participa recibe `unauthorized`
- * sin saber si la atención existe ni si tiene enlace.
+ * Acceso en línea de una atención para sus participantes (TI2-142, TI2-176):
+ * el Estudiante dueño y cada profesional, responsable o adicional. Audita en
+ * el servidor tanto la lectura permitida (`allowed`) como los rechazos
+ * (`denied`). Los listados de agenda nunca traen el enlace; quien no participa
+ * recibe `unauthorized` sin saber si la atención existe ni si tiene enlace.
  */
-export const getOnlineAccess = query({
+export const getOnlineAccess = action({
   args: {
     appointmentId: v.string(),
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: onlineAccessViewValidator,
-  handler: async (ctx, { version: _version, appointmentId }) => {
+  handler: async (ctx, { version: _version, appointmentId }): Promise<PublicOnlineAccessView> => {
     const identity = await ctx.auth.getUserIdentity();
-    const view = unwrapApiResult(
-      await getOnlineAccessUseCase(
-        { auth: privacyAwareAuthorizationReader(ctx), appointments: onlineAccessReader(ctx) },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, appointmentId },
-      ),
-    );
-    return { ...view, version: APPOINTMENT_CONTRACT_VERSION };
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const outcome = await ctx.runQuery(internal.operations.appointments.readOnlineAccess, {
+      tokenIdentifier,
+      appointmentId,
+    });
+    if (outcome.status === "error") {
+      return await unwrapAuditedActionResult(ctx, outcome, {
+        tokenIdentifier,
+        action: "appointment:online_access_read",
+        resourceType: "appointment",
+      });
+    }
+    const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+      tokenIdentifier,
+    });
+    await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+      action: "appointment:online_access_read",
+      ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+      actorRole: actor.actorRole,
+      resourceType: "appointment",
+      ...(outcome.normalizedAppointmentId === null
+        ? {}
+        : {
+            resourceId: outcome.normalizedAppointmentId,
+            appointmentId: outcome.normalizedAppointmentId,
+          }),
+      result: "allowed",
+      occurredAt: Date.now(),
+    });
+    return outcome.data;
   },
 });

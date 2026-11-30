@@ -140,7 +140,7 @@ test("profesional habilita practicante pendiente y registra actor y fecha", asyn
   });
 
   const asPro = t.withIdentity(identityFor("ti140-pro-1", "ti140-pro-1@uct.cl"));
-  const enabled = await asPro.mutation(api.presentation.accounts.enableIntern, {
+  const enabled = await asPro.action(api.presentation.accounts.enableIntern, {
     userId: intern.id,
   });
   expect(enabled).toEqual({ userId: intern.id });
@@ -178,26 +178,26 @@ test("habilitación exige profesional de personal o administrador vigente", asyn
 
   const asStudent = t.withIdentity(identityFor("ti140-est-2", "ti140-est-2@alu.uct.cl"));
   await expectPublicError(
-    asStudent.mutation(api.presentation.accounts.enableIntern, { userId: target.id }),
+    asStudent.action(api.presentation.accounts.enableIntern, { userId: target.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
   expect(student.id).toBeDefined();
 
   await expectPublicError(
-    t.mutation(api.presentation.accounts.enableIntern, { userId: target.id }),
+    t.action(api.presentation.accounts.enableIntern, { userId: target.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
 
   const asTest = t.withIdentity(identityFor("ti140-prueba-2", "ti140-prueba-2@alu.uct.cl"));
   await expectPublicError(
-    asTest.mutation(api.presentation.accounts.enableIntern, { userId: target.id }),
+    asTest.action(api.presentation.accounts.enableIntern, { userId: target.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asTest.mutation(api.presentation.accounts.enableTestProfessional, { userId: target.id }),
+    asTest.action(api.presentation.accounts.enableTestProfessional, { userId: target.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
@@ -235,7 +235,7 @@ test("profesional habilita cuenta de prueba y solo opera en lo asignado con audi
   );
 
   const asPro = t.withIdentity(identityFor("ti140-pro-3", "ti140-pro-3@uct.cl"));
-  const enabled = await asPro.mutation(api.presentation.accounts.enableTestProfessional, {
+  const enabled = await asPro.action(api.presentation.accounts.enableTestProfessional, {
     userId: testPro.id,
   });
   expect(enabled).toEqual({ userId: testPro.id });
@@ -243,7 +243,7 @@ test("profesional habilita cuenta de prueba y solo opera en lo asignado con audi
   expect(stored?.institutionalStatus).toBe("enabled");
   expect(stored?.enabledBy).toEqual(pro.id);
 
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: testPro.id,
     assignedRole: "professional",
@@ -313,11 +313,11 @@ test("cuenta de prueba fuera del alcance no recibe ni concede", async () => {
   );
 
   const asPro = t.withIdentity(identityFor("ti140-pro-4", "ti140-pro-4@uct.cl"));
-  await asPro.mutation(api.presentation.accounts.enableTestProfessional, { userId: testPro.id });
+  await asPro.action(api.presentation.accounts.enableTestProfessional, { userId: testPro.id });
 
   const outsider = t.withIdentity(identityFor("ti140-prueba-4", "ti140-prueba-4@alu.uct.cl"));
   await expectPublicError(
-    outsider.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    outsider.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -383,13 +383,13 @@ test("la cuenta de prueba jamás habilita, concede, modifica ni retira", async (
   );
 
   const asPro = t.withIdentity(identityFor("ti140-pro-8", "ti140-pro-8@uct.cl"));
-  await asPro.mutation(api.presentation.accounts.enableTestProfessional, { userId: testPro.id });
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accounts.enableTestProfessional, { userId: testPro.id });
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: testPro.id,
     assignedRole: "professional",
   });
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -397,19 +397,19 @@ test("la cuenta de prueba jamás habilita, concede, modifica ni retira", async (
 
   const asTest = t.withIdentity(identityFor("ti140-prueba-8", "ti140-prueba-8@alu.uct.cl"));
   await expectPublicError(
-    asTest.mutation(api.presentation.accounts.enableIntern, { userId: pendingIntern.id }),
+    asTest.action(api.presentation.accounts.enableIntern, { userId: pendingIntern.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asTest.mutation(api.presentation.accounts.enableTestProfessional, {
+    asTest.action(api.presentation.accounts.enableTestProfessional, {
       userId: pendingIntern.id,
     }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asTest.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asTest.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: pendingIntern.id,
       assignedRole: "intern",
@@ -418,7 +418,7 @@ test("la cuenta de prueba jamás habilita, concede, modifica ni retira", async (
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asTest.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+    asTest.action(api.presentation.accompaniments.updateAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -428,7 +428,7 @@ test("la cuenta de prueba jamás habilita, concede, modifica ni retira", async (
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asTest.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+    asTest.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -484,7 +484,7 @@ test("rechazo sin habilitación, fuera de alcance y después de revocar por la v
 
   const asPro = t.withIdentity(identityFor("ti140-pro-5", "ti140-pro-5@uct.cl"));
   await expectPublicError(
-    asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: pendingIntern.id,
       assignedRole: "intern",
@@ -495,7 +495,7 @@ test("rechazo sin habilitación, fuera de alcance y después de revocar por la v
 
   const asOutsider = t.withIdentity(identityFor("ti140-pro-5c", "ti140-pro-5c@uct.cl"));
   await expectPublicError(
-    asOutsider.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asOutsider.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: enabledIntern.id,
       assignedRole: "intern",
@@ -504,7 +504,7 @@ test("rechazo sin habilitación, fuera de alcance y después de revocar por la v
     UNAUTHORIZED.message,
   );
 
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: enabledIntern.id,
     assignedRole: "intern",
@@ -515,7 +515,7 @@ test("rechazo sin habilitación, fuera de alcance y después de revocar por la v
   });
   expect(before.view).toBe("minimized");
 
-  await asPro.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
     accompanimentId,
     userId: enabledIntern.id,
     assignedRole: "intern",
@@ -567,13 +567,13 @@ test("duplicada y rol distinto responden conflict con el motivo", async () => {
   );
 
   const asPro = t.withIdentity(identityFor("ti140-pro-9", "ti140-pro-9@uct.cl"));
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
   });
   await expectPublicError(
-    asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -582,7 +582,7 @@ test("duplicada y rol distinto responden conflict con el motivo", async () => {
     "Ya existe una asignación activa para este acompañamiento y rol",
   );
   await expectPublicError(
-    asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: otherPro.id,
       assignedRole: "intern",
@@ -591,7 +591,7 @@ test("duplicada y rol distinto responden conflict con el motivo", async () => {
     "El rol del usuario no coincide con el rol asignado",
   );
   await expectPublicError(
-    asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -652,7 +652,7 @@ test("modificación comprueba la vigencia y solo la hace el autorizado", async (
   );
 
   const asPro = t.withIdentity(identityFor("ti140-pro-6", "ti140-pro-6@uct.cl"));
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -662,7 +662,7 @@ test("modificación comprueba la vigencia y solo la hace el autorizado", async (
 
   const asOutsider = t.withIdentity(identityFor("ti140-pro-6c", "ti140-pro-6c@uct.cl"));
   await expectPublicError(
-    asOutsider.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+    asOutsider.action(api.presentation.accompaniments.updateAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -674,7 +674,7 @@ test("modificación comprueba la vigencia y solo la hace el autorizado", async (
   );
 
   await expectPublicError(
-    asPro.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+    asPro.action(api.presentation.accompaniments.updateAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -685,7 +685,7 @@ test("modificación comprueba la vigencia y solo la hace el autorizado", async (
     "La vigencia acordada es inválida: el inicio no puede ser posterior al fin.",
   );
 
-  const updated = await asPro.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+  const updated = await asPro.action(api.presentation.accompaniments.updateAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -708,7 +708,7 @@ test("modificación comprueba la vigencia y solo la hace el autorizado", async (
   expect(stored?.validFrom).toBe(1000);
   expect(stored?.validUntil).toBe(3000);
 
-  const cleared = await asPro.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+  const cleared = await asPro.action(api.presentation.accompaniments.updateAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -773,21 +773,21 @@ test("la ventana vencida o futura corta la lectura y el alcance", async () => {
 
   const asPro = t.withIdentity(identityFor("ti140-pro-10", "ti140-pro-10@uct.cl"));
   const now = Date.now();
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: expiredIntern.id,
     assignedRole: "intern",
     validFrom: now - 3_600_000,
     validUntil: now - 1_000,
   });
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: futureIntern.id,
     assignedRole: "intern",
     validFrom: now + 1_000,
     validUntil: now + 3_600_000,
   });
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: currentIntern.id,
     assignedRole: "intern",
@@ -866,7 +866,7 @@ test("el alcance vencido del profesional no autoriza a conceder", async () => {
 
   const asPro = t.withIdentity(identityFor("ti140-pro-11", "ti140-pro-11@uct.cl"));
   await expectPublicError(
-    asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -922,13 +922,13 @@ test("la modificación también programa el vencimiento", async () => {
     );
 
     const asPro = t.withIdentity(identityFor("ti140-pro-16", "ti140-pro-16@uct.cl"));
-    const assignmentId = await asPro.mutation(
+    const assignmentId = await asPro.action(
       api.presentation.accompaniments.assignAccompanimentAccess,
       { accompanimentId, userId: intern.id, assignedRole: "intern" },
     );
 
     const base = Date.now();
-    await asPro.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+    await asPro.action(api.presentation.accompaniments.updateAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -1014,7 +1014,7 @@ test("la vía pública exige alcance también entre profesionales de personal", 
 
   const asOutsider = t.withIdentity(identityFor("ti140-pro-12b", "ti140-pro-12b@uct.cl"));
   await expectPublicError(
-    asOutsider.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asOutsider.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: other.id,
       assignedRole: "professional",
@@ -1030,7 +1030,7 @@ test("la vía pública exige alcance también entre profesionales de personal", 
     assignedRole: "professional",
   });
   await expectPublicError(
-    asOutsider.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+    asOutsider.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
       accompanimentId,
       userId: other.id,
       assignedRole: "professional",
@@ -1087,7 +1087,7 @@ test("el vencimiento se programa y deja la fila `expired` aunque nadie consulte"
 
     const asPro = t.withIdentity(identityFor("ti140-pro-13", "ti140-pro-13@uct.cl"));
     const base = Date.now();
-    const assignmentId = await asPro.mutation(
+    const assignmentId = await asPro.action(
       api.presentation.accompaniments.assignAccompanimentAccess,
       {
         accompanimentId,
@@ -1129,11 +1129,11 @@ test("el vencimiento se programa y deja la fila `expired` aunque nadie consulte"
       email: "ti140-int-13c@alu.uct.cl",
       role: "intern",
     });
-    const revokedId = await asPro.mutation(
+    const revokedId = await asPro.action(
       api.presentation.accompaniments.assignAccompanimentAccess,
       { accompanimentId, userId: other.id, assignedRole: "intern" },
     );
-    await asPro.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+    await asPro.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
       accompanimentId,
       userId: other.id,
       assignedRole: "intern",
@@ -1262,7 +1262,7 @@ test("el comienzo no se programa: validFrom sigue en la fila y la lectura decide
 
     const asPro = t.withIdentity(identityFor("ti140-pro-14", "ti140-pro-14@uct.cl"));
     const base = Date.now();
-    const assignmentId = await asPro.mutation(
+    const assignmentId = await asPro.action(
       api.presentation.accompaniments.assignAccompanimentAccess,
       {
         accompanimentId,
@@ -1340,7 +1340,7 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
   );
 
   const asPro = t.withIdentity(identityFor("ti140-pro-7", "ti140-pro-7@uct.cl"));
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId,
     userId: intern.id,
     assignedRole: "intern",
@@ -1348,7 +1348,7 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
 
   const asIntern = t.withIdentity(identityFor("ti140-int-7", "ti140-int-7@alu.uct.cl"));
   await expectPublicError(
-    asIntern.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+    asIntern.action(api.presentation.accompaniments.assignAccompanimentAccess, {
       accompanimentId,
       userId: otherIntern.id,
       assignedRole: "intern",
@@ -1357,7 +1357,7 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asIntern.mutation(api.presentation.accompaniments.updateAccompanimentAccess, {
+    asIntern.action(api.presentation.accompaniments.updateAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -1367,7 +1367,7 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asIntern.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+    asIntern.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
       accompanimentId,
       userId: intern.id,
       assignedRole: "intern",
@@ -1376,7 +1376,7 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
     UNAUTHORIZED.message,
   );
   await expect(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: { numItems: 10, cursor: null },
     }),

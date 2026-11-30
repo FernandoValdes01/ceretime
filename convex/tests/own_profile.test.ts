@@ -201,7 +201,7 @@ test("el operador corrige a Practicante al Estudiante del primer ingreso y el pr
   ).resolves.toMatchObject({ role: "intern", institutionalStatus: "pending" });
 
   const asPro = t.withIdentity(identityFor("ti182-pro", "ti182-pro@uct.cl"));
-  await asPro.mutation(api.presentation.accounts.enableIntern, { userId });
+  await asPro.action(api.presentation.accounts.enableIntern, { userId });
   const enabled = await t.run(async (ctx) => ctx.db.get(userId));
   expect(enabled).toMatchObject({
     role: "intern",
@@ -292,7 +292,7 @@ test("el operador corrige a cuenta de prueba al Estudiante del primer ingreso y 
     role: "professional",
   });
   const asPro = t.withIdentity(identityFor("ti182-pro3", "ti182-pro3@uct.cl"));
-  await asPro.mutation(api.presentation.accounts.enableTestProfessional, { userId });
+  await asPro.action(api.presentation.accounts.enableTestProfessional, { userId });
   const enabled = await t.run(async (ctx) => ctx.db.get(userId));
   expect(enabled).toMatchObject({
     role: "professional",

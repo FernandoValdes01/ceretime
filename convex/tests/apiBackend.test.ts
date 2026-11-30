@@ -506,7 +506,7 @@ test("TI2-111: el profesional publica, edita, retira y reactiva su bloque", asyn
   const spaceId = await ti111SeedSpace(t, true);
   const asPro = t.withIdentity(identityFor("ti111-pro-1", "ti111-pro-1@uct.cl"));
 
-  const created = await asPro.mutation(api.presentation.availability.publishBlock, {
+  const created = await asPro.action(api.presentation.availability.publishBlock, {
     ...ti111Block,
     modality: "inPerson",
     spaceId,
@@ -525,7 +525,7 @@ test("TI2-111: el profesional publica, edita, retira y reactiva su bloque", asyn
   });
 
   expect(
-    await asPro.mutation(api.presentation.availability.updateBlock, {
+    await asPro.action(api.presentation.availability.updateBlock, {
       blockId,
       ...ti111Block,
       startMinute: 480,
@@ -537,7 +537,7 @@ test("TI2-111: el profesional publica, edita, retira y reactiva su bloque", asyn
 
   for (const isActive of [false, true]) {
     expect(
-      await asPro.mutation(api.presentation.availability.setBlockActive, {
+      await asPro.action(api.presentation.availability.setBlockActive, {
         blockId,
         isActive,
         version: "v1",
@@ -555,9 +555,9 @@ test("TI2-111: el profesional publica y retira sus excepciones", async () => {
     role: "professional",
   });
   const asPro = t.withIdentity(identityFor("ti111-pro-2", "ti111-pro-2@uct.cl"));
-  const { blockId } = await asPro.mutation(api.presentation.availability.publishBlock, ti111Block);
+  const { blockId } = await asPro.action(api.presentation.availability.publishBlock, ti111Block);
 
-  const dayOff = await asPro.mutation(api.presentation.availability.publishException, {
+  const dayOff = await asPro.action(api.presentation.availability.publishException, {
     date: "2026-11-02",
     kind: "cancelled",
     version: "v1",
@@ -571,15 +571,15 @@ test("TI2-111: el profesional publica y retira sus excepciones", async () => {
     version: "v1" as const,
   };
   await expect(
-    asPro.mutation(api.presentation.availability.publishException, withReason),
+    asPro.action(api.presentation.availability.publishException, withReason),
   ).rejects.toThrow(/reason/);
-  const blockOff = await asPro.mutation(api.presentation.availability.publishException, {
+  const blockOff = await asPro.action(api.presentation.availability.publishException, {
     date: "2026-11-09",
     kind: "cancelled",
     blockId,
     version: "v1",
   });
-  const extra = await asPro.mutation(api.presentation.availability.publishException, {
+  const extra = await asPro.action(api.presentation.availability.publishException, {
     date: "2026-11-10",
     kind: "added",
     windows: [{ startMinute: 600, endMinute: 660, slotMinutes: 30, modality: "online" }],
@@ -602,7 +602,7 @@ test("TI2-111: el profesional publica y retira sus excepciones", async () => {
   expect(exceptions[2]).toMatchObject({ kind: "added", startMinute: 600, endMinute: 660 });
 
   expect(
-    await asPro.mutation(api.presentation.availability.removeException, {
+    await asPro.action(api.presentation.availability.removeException, {
       exceptionId: dayOff.exceptionId,
       version: "v1",
     }),
@@ -635,8 +635,8 @@ test("TI2-111: solo un Profesional vigente escribe; el resto recibe la misma den
   ];
   for (const caller of callers) {
     const calls = [
-      caller.mutation(api.presentation.availability.publishBlock, ti111Block),
-      caller.mutation(api.presentation.availability.publishException, {
+      caller.action(api.presentation.availability.publishBlock, ti111Block),
+      caller.action(api.presentation.availability.publishException, {
         date: "2026-11-02",
         kind: "cancelled",
         version: "v1",
@@ -663,16 +663,13 @@ test("TI2-111: un bloque o una excepción ajena responde igual que una inexisten
   const asOwner = t.withIdentity(identityFor("ti111-pro-4", "ti111-pro-4@uct.cl"));
   const asStranger = t.withIdentity(identityFor("ti111-pro-5", "ti111-pro-5@uct.cl"));
 
-  const { blockId } = await asOwner.mutation(
-    api.presentation.availability.publishBlock,
-    ti111Block,
-  );
-  const { exceptionId } = await asOwner.mutation(api.presentation.availability.publishException, {
+  const { blockId } = await asOwner.action(api.presentation.availability.publishBlock, ti111Block);
+  const { exceptionId } = await asOwner.action(api.presentation.availability.publishException, {
     date: "2026-11-02",
     kind: "cancelled",
     version: "v1",
   });
-  const deleted = await asOwner.mutation(api.presentation.availability.publishBlock, {
+  const deleted = await asOwner.action(api.presentation.availability.publishBlock, {
     ...ti111Block,
     weekday: 2,
   });
@@ -686,7 +683,7 @@ test("TI2-111: un bloque o una excepción ajena responde igual que una inexisten
   for (const target of [blockId, deleted.blockId, "no-existe", ownerId]) {
     expect(
       await ti111PublicError(
-        asStranger.mutation(api.presentation.availability.updateBlock, {
+        asStranger.action(api.presentation.availability.updateBlock, {
           blockId: target,
           ...ti111Block,
           startMinute: 480,
@@ -695,7 +692,7 @@ test("TI2-111: un bloque o una excepción ajena responde igual que una inexisten
     ).toStrictEqual(denied);
     expect(
       await ti111PublicError(
-        asStranger.mutation(api.presentation.availability.setBlockActive, {
+        asStranger.action(api.presentation.availability.setBlockActive, {
           blockId: target,
           isActive: false,
           version: "v1",
@@ -706,7 +703,7 @@ test("TI2-111: un bloque o una excepción ajena responde igual que una inexisten
   for (const target of [exceptionId, "no-existe", ownerId]) {
     expect(
       await ti111PublicError(
-        asStranger.mutation(api.presentation.availability.removeException, {
+        asStranger.action(api.presentation.availability.removeException, {
           exceptionId: target,
           version: "v1",
         }),
@@ -724,7 +721,7 @@ test("TI2-111: una escritura que el repositorio rechaza responde conflict sin es
   const retiredSpaceId = await ti111SeedSpace(t, false);
   const asPro = t.withIdentity(identityFor("ti111-pro-6", "ti111-pro-6@uct.cl"));
   const asOther = t.withIdentity(identityFor("ti111-pro-7", "ti111-pro-7@uct.cl"));
-  const { blockId: foreignBlockId } = await asOther.mutation(
+  const { blockId: foreignBlockId } = await asOther.action(
     api.presentation.availability.publishBlock,
     ti111Block,
   );
@@ -732,27 +729,27 @@ test("TI2-111: una escritura que el repositorio rechaza responde conflict sin es
 
   const window = { startMinute: 600, endMinute: 660, slotMinutes: 30, modality: "online" as const };
   const calls = [
-    asPro.mutation(api.presentation.availability.publishBlock, { ...ti111Block, endMinute: 500 }),
-    asPro.mutation(api.presentation.availability.publishBlock, {
+    asPro.action(api.presentation.availability.publishBlock, { ...ti111Block, endMinute: 500 }),
+    asPro.action(api.presentation.availability.publishBlock, {
       ...ti111Block,
       modality: "inPerson",
     }),
-    asPro.mutation(api.presentation.availability.publishBlock, {
+    asPro.action(api.presentation.availability.publishBlock, {
       ...ti111Block,
       spaceId: activeSpaceId,
     }),
-    asPro.mutation(api.presentation.availability.publishBlock, {
+    asPro.action(api.presentation.availability.publishBlock, {
       ...ti111Block,
       modality: "inPerson",
       spaceId: retiredSpaceId,
     }),
-    asPro.mutation(api.presentation.availability.publishException, {
+    asPro.action(api.presentation.availability.publishException, {
       date: "2026-11-02",
       kind: "cancelled",
       blockId: foreignBlockId,
       version: "v1",
     }),
-    asPro.mutation(api.presentation.availability.publishException, {
+    asPro.action(api.presentation.availability.publishException, {
       date: "2026-11-02",
       kind: "added",
       windows: [window, { ...window, startMinute: 700, endMinute: 760 }],
@@ -781,12 +778,12 @@ test("TI2-111: el cliente no fija el dueño ni otra versión del contrato", asyn
   // Argumentos fuera del contrato: el validador del borde los rechaza antes
   // de llegar al caso de uso.
   const withOwner = { ...ti111Block, professionalId: otherId };
-  await expect(
-    asPro.mutation(api.presentation.availability.publishBlock, withOwner),
-  ).rejects.toThrow("Unexpected field `professionalId`");
+  await expect(asPro.action(api.presentation.availability.publishBlock, withOwner)).rejects.toThrow(
+    "Unexpected field `professionalId`",
+  );
   const otherVersion = { ...ti111Block, version: "v2" } as unknown as typeof ti111Block;
   await expect(
-    asPro.mutation(api.presentation.availability.publishBlock, otherVersion),
+    asPro.action(api.presentation.availability.publishBlock, otherVersion),
   ).rejects.toThrow("Expected `v1`, got `v2`");
   expect(await ti111Rows(t)).toEqual({ blocks: [], exceptions: [] });
 });
@@ -799,8 +796,8 @@ test("TI2-111: cada mutation de disponibilidad exige la versión v1 del contrato
     role: "professional",
   });
   const asPro = t.withIdentity(identityFor("ti111-pro-10", "ti111-pro-10@uct.cl"));
-  const { blockId } = await asPro.mutation(api.presentation.availability.publishBlock, ti111Block);
-  const { exceptionId } = await asPro.mutation(api.presentation.availability.publishException, {
+  const { blockId } = await asPro.action(api.presentation.availability.publishBlock, ti111Block);
+  const { exceptionId } = await asPro.action(api.presentation.availability.publishException, {
     date: "2026-11-02",
     kind: "cancelled",
     version: "v1",
@@ -810,31 +807,31 @@ test("TI2-111: cada mutation de disponibilidad exige la versión v1 del contrato
   // Cada llamada sería válida con `version: "v1"`; solo cambia la versión.
   const calls = {
     publishBlock: (version?: string) =>
-      asPro.mutation(api.presentation.availability.publishBlock, {
+      asPro.action(api.presentation.availability.publishBlock, {
         ...ti111Block,
         version,
       } as never),
     updateBlock: (version?: string) =>
-      asPro.mutation(api.presentation.availability.updateBlock, {
+      asPro.action(api.presentation.availability.updateBlock, {
         ...ti111Block,
         blockId,
         startMinute: 480,
         version,
       } as never),
     setBlockActive: (version?: string) =>
-      asPro.mutation(api.presentation.availability.setBlockActive, {
+      asPro.action(api.presentation.availability.setBlockActive, {
         blockId,
         isActive: false,
         version,
       } as never),
     publishException: (version?: string) =>
-      asPro.mutation(api.presentation.availability.publishException, {
+      asPro.action(api.presentation.availability.publishException, {
         date: "2026-11-09",
         kind: "cancelled",
         version,
       } as never),
     removeException: (version?: string) =>
-      asPro.mutation(api.presentation.availability.removeException, {
+      asPro.action(api.presentation.availability.removeException, {
         exceptionId,
         version,
       } as never),
@@ -879,48 +876,42 @@ test("TI2-111: el profesional lee solo sus bloques vigentes y sus excepciones de
   const asB = t.withIdentity(identityFor("ti111-own-b", "ti111-own-b@uct.cl"));
 
   // A: un bloque vigente, uno retirado y tres excepciones, una fuera del rango.
-  const { blockId: activeBlock } = await asA.mutation(
+  const { blockId: activeBlock } = await asA.action(
     api.presentation.availability.publishBlock,
     ti111Block,
   );
-  const { blockId: retiredBlock } = await asA.mutation(api.presentation.availability.publishBlock, {
+  const { blockId: retiredBlock } = await asA.action(api.presentation.availability.publishBlock, {
     ...ti111Block,
     weekday: 3,
   });
-  await asA.mutation(api.presentation.availability.setBlockActive, {
+  await asA.action(api.presentation.availability.setBlockActive, {
     blockId: retiredBlock,
     isActive: false,
     version: "v1",
   });
-  const { exceptionId: dayOff } = await asA.mutation(
-    api.presentation.availability.publishException,
-    {
-      date: "2026-11-02",
-      kind: "cancelled",
-      version: "v1",
-    },
-  );
+  const { exceptionId: dayOff } = await asA.action(api.presentation.availability.publishException, {
+    date: "2026-11-02",
+    kind: "cancelled",
+    version: "v1",
+  });
   const window = { startMinute: 600, endMinute: 660, slotMinutes: 30, modality: "online" as const };
-  const { exceptionId: extra } = await asA.mutation(
-    api.presentation.availability.publishException,
-    {
-      date: "2026-11-04",
-      kind: "added",
-      windows: [window],
-      version: "v1",
-    },
-  );
-  await asA.mutation(api.presentation.availability.publishException, {
+  const { exceptionId: extra } = await asA.action(api.presentation.availability.publishException, {
+    date: "2026-11-04",
+    kind: "added",
+    windows: [window],
+    version: "v1",
+  });
+  await asA.action(api.presentation.availability.publishException, {
     date: "2027-03-01",
     kind: "cancelled",
     version: "v1",
   });
   // B: lo suyo, que A nunca debe ver.
-  const { blockId: blockOfB } = await asB.mutation(api.presentation.availability.publishBlock, {
+  const { blockId: blockOfB } = await asB.action(api.presentation.availability.publishBlock, {
     ...ti111Block,
     weekday: 2,
   });
-  const { exceptionId: dayOffOfB } = await asB.mutation(
+  const { exceptionId: dayOffOfB } = await asB.action(
     api.presentation.availability.publishException,
     { date: "2026-11-03", kind: "cancelled", version: "v1" },
   );

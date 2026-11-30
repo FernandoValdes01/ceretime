@@ -33,6 +33,9 @@ const store = vi.hoisted(() => ({
   record: vi.fn(),
 }));
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("./privacy-data.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("./privacy-data.ts")>();
   return {

@@ -155,7 +155,7 @@ Los dos pasos exigen la toma activa y no cambian `status`. Se pueden registrar m
 No pide destinatarios ni antecedentes, y el validador rechaza cualquier otro campo. El cambio de estado queda en el historial de la solicitud, con actor y fecha, y el Estudiante recibe el aviso `request_referred` (ver «Avisos»); lee la unidad y la razón en `outgoingReferral` del detalle. El envío del aviso por correo o notificación no es parte de esta operación.
 
 ```ts
-const refer = useMutation(api.presentation.requests.referRequest);
+const refer = useAction(api.presentation.requests.referRequest);
 await refer({
   requestId,
   destinationUnit: "Unidad ficticia de destino",

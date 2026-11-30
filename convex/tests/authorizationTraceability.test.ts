@@ -303,7 +303,7 @@ test("denegación normalizada no filtra existencia del recurso", async () => {
   expect(detailDenied).not.toContain("Necesidad de acceso ficticia");
 
   const notesMissing = await denyMessage(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId: missingAccompaniment,
       paginationOpts: pageOpts(10),
     }),
@@ -384,7 +384,7 @@ test("administrador no obtiene acceso irrestricto a acompañamientos", async () 
   ).toBe(DENIED);
   expect(
     await denyMessage(
-      asAdmin.query(api.presentation.accompaniments.getInternalNotes, {
+      asAdmin.action(api.presentation.accompaniments.getInternalNotes, {
         accompanimentId,
         paginationOpts: pageOpts(10),
       }),
@@ -547,7 +547,7 @@ test("acceso posterior a revocación queda rechazado", async () => {
   expect(listedAfter.hasMore).toBe(false);
   expect(
     await denyMessage(
-      asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+      asIntern.action(api.presentation.accompaniments.getInternalNotes, {
         accompanimentId,
         paginationOpts: pageOpts(10),
       }),
@@ -643,7 +643,7 @@ test("trazabilidad mínima no expone datos innecesarios", async () => {
     "view",
   ]);
 
-  const notes = await asGranter.query(api.presentation.accompaniments.getInternalNotes, {
+  const notes = await asGranter.action(api.presentation.accompaniments.getInternalNotes, {
     accompanimentId,
     paginationOpts: pageOpts(10),
   });

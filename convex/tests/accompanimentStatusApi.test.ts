@@ -164,14 +164,14 @@ test("TI2-152 API: pausar y reactivar solo cambian el estado y no reciben motivo
   const { pauseAccompaniment, reactivateAccompaniment } = api.presentation.accompaniments;
   const args = { accompanimentId: seed.accompanimentId };
 
-  expect(await pro.mutation(pauseAccompaniment, args)).toEqual({ ...args, status: "paused" });
+  expect(await pro.action(pauseAccompaniment, args)).toEqual({ ...args, status: "paused" });
   expect(await readState(t, seed.accompanimentId)).toEqual({ status: "paused" });
-  expect(await pro.mutation(reactivateAccompaniment, args)).toEqual({ ...args, status: "active" });
+  expect(await pro.action(reactivateAccompaniment, args)).toEqual({ ...args, status: "active" });
   expect(await readState(t, seed.accompanimentId)).toEqual({ status: "active" });
 
   // El motivo no es un argumento de estas operaciones: Convex lo rechaza.
   const withReason = { ...args, reason: "Receso ficticio" };
-  await expect(pro.mutation(pauseAccompaniment, withReason)).rejects.toThrow(/reason/);
+  await expect(pro.action(pauseAccompaniment, withReason)).rejects.toThrow(/reason/);
   expect(await readState(t, seed.accompanimentId)).toEqual({ status: "active" });
 });
 
@@ -184,19 +184,19 @@ test("TI2-152 API: las transiciones inválidas y el motivo sobre el tope respond
 
   const onActive = t.withIdentity(active.proIdentity);
   await expectPublicError(
-    onActive.mutation(reactivateAccompaniment, { accompanimentId: active.accompanimentId }),
+    onActive.action(reactivateAccompaniment, { accompanimentId: active.accompanimentId }),
     "conflict",
   );
   await expectPublicError(
-    onActive.mutation(closeAccompaniment, {
+    onActive.action(closeAccompaniment, {
       accompanimentId: active.accompanimentId,
       reason: "a".repeat(ACCOMPANIMENT_CLOSURE_REASON_MAX_LENGTH + 1),
     }),
     "conflict",
   );
-  await onActive.mutation(pauseAccompaniment, { accompanimentId: active.accompanimentId });
+  await onActive.action(pauseAccompaniment, { accompanimentId: active.accompanimentId });
   await expectPublicError(
-    onActive.mutation(pauseAccompaniment, { accompanimentId: active.accompanimentId }),
+    onActive.action(pauseAccompaniment, { accompanimentId: active.accompanimentId }),
     "conflict",
   );
   expect(await readState(t, active.accompanimentId)).toEqual({ status: "paused" });
@@ -205,7 +205,7 @@ test("TI2-152 API: las transiciones inválidas y el motivo sobre el tope respond
   const onClosed = t.withIdentity(closed.proIdentity);
   for (const change of [pauseAccompaniment, reactivateAccompaniment, closeAccompaniment]) {
     await expectPublicError(
-      onClosed.mutation(change, { accompanimentId: closed.accompanimentId }),
+      onClosed.action(change, { accompanimentId: closed.accompanimentId }),
       "conflict",
     );
   }
@@ -239,8 +239,8 @@ test("TI2-152 API: solo el Profesional vigente y asignado cambia el estado", asy
     t.withIdentity(identityFor("ti152-sin-perfil")),
   ];
   for (const caller of callers) {
-    await expectPublicError(caller.mutation(pauseAccompaniment, args), "unauthorized");
-    await expectPublicError(caller.mutation(closeAccompaniment, args), "unauthorized");
+    await expectPublicError(caller.action(pauseAccompaniment, args), "unauthorized");
+    await expectPublicError(caller.action(closeAccompaniment, args), "unauthorized");
     await expectPublicError(caller.query(getAccompanimentClosurePreview, args), "unauthorized");
   }
 
@@ -256,7 +256,7 @@ test("TI2-152 API: solo el Profesional vigente y asignado cambia el estado", asy
     return id;
   });
   await expectPublicError(
-    t.withIdentity(seed.proIdentity).mutation(pauseAccompaniment, { accompanimentId: removed }),
+    t.withIdentity(seed.proIdentity).action(pauseAccompaniment, { accompanimentId: removed }),
     "unauthorized",
   );
   expect(await readState(t, seed.accompanimentId)).toEqual({ status: "active" });
@@ -287,7 +287,7 @@ test("TI2-152 API: en pausa las atenciones se mantienen, pero no se cancelan ni 
   };
   const args = { accompanimentId: seed.accompanimentId };
 
-  await pro.mutation(api.presentation.accompaniments.pauseAccompaniment, args);
+  await pro.action(api.presentation.accompaniments.pauseAccompaniment, args);
   for (const caller of [student, pro]) {
     await expectPublicError(caller.mutation(cancelAppointment, cancelArgs), "unauthorized");
   }
@@ -296,7 +296,7 @@ test("TI2-152 API: en pausa las atenciones se mantienen, pero no se cancelan ni 
   expect(paused.map((row) => row?.status)).toEqual(["scheduled", "scheduled"]);
 
   // Al reactivar, las mismas operaciones vuelven a proceder.
-  await pro.mutation(api.presentation.accompaniments.reactivateAccompaniment, args);
+  await pro.action(api.presentation.accompaniments.reactivateAccompaniment, args);
   expect(await pro.mutation(recordAppointmentAttendance, recordArgs)).toEqual({
     appointmentId: past,
   });
@@ -322,18 +322,18 @@ test("TI2-152 API: en pausa el enlace en línea no se lee ni se cambia, y vuelve
   const pro = t.withIdentity(seed.proIdentity);
   const args = { accompanimentId: seed.accompanimentId };
 
-  await pro.mutation(setOnlineAccessLink, { ...read, link: MEET_LINK });
-  await pro.mutation(api.presentation.accompaniments.pauseAccompaniment, args);
+  await pro.action(setOnlineAccessLink, { ...read, link: MEET_LINK });
+  await pro.action(api.presentation.accompaniments.pauseAccompaniment, args);
   for (const caller of [student, pro]) {
-    await expectPublicError(caller.query(getOnlineAccess, read), "unauthorized");
+    await expectPublicError(caller.action(getOnlineAccess, read), "unauthorized");
   }
   await expectPublicError(
-    pro.mutation(setOnlineAccessLink, { ...read, link: OTHER_MEET_LINK }),
+    pro.action(setOnlineAccessLink, { ...read, link: OTHER_MEET_LINK }),
     "unauthorized",
   );
 
-  await pro.mutation(api.presentation.accompaniments.reactivateAccompaniment, args);
-  expect(await student.query(getOnlineAccess, read)).toEqual({
+  await pro.action(api.presentation.accompaniments.reactivateAccompaniment, args);
+  expect(await student.action(getOnlineAccess, read)).toEqual({
     status: "available",
     link: MEET_LINK,
     version: APPOINTMENT_CONTRACT_VERSION,
@@ -416,7 +416,7 @@ test("TI2-152 API: cerrar cancela las atenciones futuras de todos los profesiona
   ).toEqual({ appointmentsToCancel: 2, unrecordedAppointments: 0 });
 
   expect(
-    await pro.mutation(api.presentation.accompaniments.closeAccompaniment, {
+    await pro.action(api.presentation.accompaniments.closeAccompaniment, {
       accompanimentId: seed.accompanimentId,
       reason: "Motivo ficticio del cierre",
     }),
@@ -439,14 +439,27 @@ test("TI2-152 API: cerrar cancela las atenciones futuras de todos los profesiona
   expect(rows.completed?.status).toBe("completed");
   expect(rows.alreadyCancelled?.status).toBe("cancelled_by_student");
   expect(rows.alreadyCancelled).not.toHaveProperty("cancelReason");
-  expect(rows.audit.map((event) => event.appointmentId).sort()).toEqual([own, others].sort());
-  for (const event of rows.audit) {
+  const cancelledAudit = rows.audit.filter((event) => event.appointmentId !== undefined);
+  expect(cancelledAudit.map((event) => event.appointmentId).sort()).toEqual([own, others].sort());
+  for (const event of cancelledAudit) {
     expect(event).toMatchObject({
       action: "cancelled",
       actorId: seed.pro,
       result: "cancelled_by_cereti",
     });
   }
+  const accompanimentAudit = rows.audit.filter(
+    (event) => event.action === "accompaniment:status_changed",
+  );
+  expect(accompanimentAudit).toHaveLength(1);
+  expect(accompanimentAudit[0]).toMatchObject({
+    action: "accompaniment:status_changed",
+    actorId: seed.pro,
+    actorRole: "professional",
+    resourceType: "accompaniment",
+    resourceId: seed.accompanimentId,
+    result: "succeeded",
+  });
 
   const state = await readState(t, seed.accompanimentId);
   expect(state).toMatchObject({
@@ -491,7 +504,7 @@ test("TI2-152 API: una atención vigente cuya hora ya pasó impide el cierre, y 
     await pro.query(api.presentation.accompaniments.getAccompanimentClosurePreview, args),
   ).toEqual({ appointmentsToCancel: 1, unrecordedAppointments: 1 });
   await expectPublicError(
-    pro.mutation(api.presentation.accompaniments.closeAccompaniment, args),
+    pro.action(api.presentation.accompaniments.closeAccompaniment, args),
     "conflict",
   );
   expect((await t.run((ctx) => ctx.db.get(future)))?.status).toBe("scheduled");
@@ -507,13 +520,14 @@ test("TI2-152 API: una atención vigente cuya hora ya pasó impide el cierre, y 
     pro.mutation(api.presentation.appointments.recordAppointmentAttendance, record),
     "unauthorized",
   );
-  await pro.mutation(api.presentation.accompaniments.reactivateAccompaniment, args);
+  await pro.action(api.presentation.accompaniments.reactivateAccompaniment, args);
   expect(
     await pro.mutation(api.presentation.appointments.recordAppointmentAttendance, record),
   ).toEqual({ appointmentId: unrecorded });
-  expect(
-    await pro.mutation(api.presentation.accompaniments.closeAccompaniment, args),
-  ).toMatchObject({ status: "closed", cancelledAppointments: 1 });
+  expect(await pro.action(api.presentation.accompaniments.closeAccompaniment, args)).toMatchObject({
+    status: "closed",
+    cancelledAppointments: 1,
+  });
   expect(await readState(t, seed.accompanimentId)).toMatchObject({
     status: "closed",
     closedById: seed.pro,
@@ -530,7 +544,7 @@ test("TI2-152 API: quien se retira pierde acceso en la siguiente consulta y el �
 
   expect(await retiring.query(getAccompaniment, args)).toMatchObject({ view: "full" });
   expect(
-    await t.withIdentity(seed.proIdentity).mutation(revokeAccompanimentAccess, {
+    await t.withIdentity(seed.proIdentity).action(revokeAccompanimentAccess, {
       ...args,
       userId: seed.otherPro,
       assignedRole: "professional",
@@ -539,7 +553,7 @@ test("TI2-152 API: quien se retira pierde acceso en la siguiente consulta y el �
 
   // La lectura responde la denegación del contrato común (TI4-84).
   await expectPublicError(retiring.query(getAccompaniment, args), "unauthorized");
-  await expectPublicError(retiring.mutation(pauseAccompaniment, args), "unauthorized");
+  await expectPublicError(retiring.action(pauseAccompaniment, args), "unauthorized");
   const revoked = await t.run(async (ctx) => {
     return await ctx.db
       .query("accompanimentAssignments")
@@ -556,13 +570,13 @@ test("TI2-152 API: quien se retira pierde acceso en la siguiente consulta y el �
   // pausa, el último no se retira (TI2-165).
   const last = t.withIdentity(seed.proIdentity);
   const retireLast = () =>
-    last.mutation(revokeAccompanimentAccess, {
+    last.action(revokeAccompanimentAccess, {
       ...args,
       userId: seed.pro,
       assignedRole: "professional",
     });
   await expectPublicError(retireLast(), "conflict");
-  expect(await last.mutation(pauseAccompaniment, args)).toMatchObject({ status: "paused" });
+  expect(await last.action(pauseAccompaniment, args)).toMatchObject({ status: "paused" });
   await expectPublicError(retireLast(), "conflict");
   expect(await last.query(getAccompaniment, args)).toMatchObject({ view: "full" });
 });
@@ -576,7 +590,7 @@ test("TI2-152 API: un acompañamiento cerrado no admite conceder ni modificar ac
   const pro = t.withIdentity(seed.proIdentity);
 
   await expectPublicError(
-    pro.mutation(assignAccompanimentAccess, {
+    pro.action(assignAccompanimentAccess, {
       accompanimentId: seed.accompanimentId,
       userId: newcomer,
       assignedRole: "professional",
@@ -584,7 +598,7 @@ test("TI2-152 API: un acompañamiento cerrado no admite conceder ni modificar ac
     "conflict",
   );
   await expectPublicError(
-    pro.mutation(updateAccompanimentAccess, {
+    pro.action(updateAccompanimentAccess, {
       accompanimentId: seed.accompanimentId,
       userId: seed.otherPro,
       assignedRole: "professional",
@@ -593,7 +607,7 @@ test("TI2-152 API: un acompañamiento cerrado no admite conceder ni modificar ac
     "conflict",
   );
   expect(
-    await pro.mutation(revokeAccompanimentAccess, {
+    await pro.action(revokeAccompanimentAccess, {
       accompanimentId: seed.accompanimentId,
       userId: seed.otherPro,
       assignedRole: "professional",
@@ -601,7 +615,7 @@ test("TI2-152 API: un acompañamiento cerrado no admite conceder ni modificar ac
   ).toBe(1);
   // Cerrado puede quedar sin asignaciones: el 0..* de ASIGNA en el MER.
   expect(
-    await pro.mutation(revokeAccompanimentAccess, {
+    await pro.action(revokeAccompanimentAccess, {
       accompanimentId: seed.accompanimentId,
       userId: seed.pro,
       assignedRole: "professional",
@@ -655,7 +669,7 @@ test("TI2-165 API: el último profesional no sale cambiando su vigencia, porque 
   const asPro = t.withIdentity(seed.proIdentity);
 
   expect(
-    await asPro.mutation(revokeAccompanimentAccess, {
+    await asPro.action(revokeAccompanimentAccess, {
       ...args,
       userId: seed.otherPro,
       assignedRole: "professional",
@@ -665,11 +679,11 @@ test("TI2-165 API: el último profesional no sale cambiando su vigencia, porque 
   // Empezar mañana o vencer dejaría el acompañamiento sin quien lo gestione.
   const self = { ...args, userId: seed.pro, assignedRole: "professional" as const };
   await expectPublicError(
-    asPro.mutation(updateAccess, { ...self, validFrom: Date.now() + DAY }),
+    asPro.action(updateAccess, { ...self, validFrom: Date.now() + DAY }),
     "assignment_fields_invalid",
   );
   await expectPublicError(
-    asPro.mutation(updateAccess, { ...self, validUntil: Date.now() + DAY }),
+    asPro.action(updateAccess, { ...self, validUntil: Date.now() + DAY }),
     "assignment_fields_invalid",
   );
   expect(await readWindow(t, seed.accompanimentId, seed.pro)).toEqual([
@@ -680,7 +694,7 @@ test("TI2-165 API: el último profesional no sale cambiando su vigencia, porque 
   // Tampoco se concede con ventana, y quitar una ventana sí procede.
   const newcomer = await seedNamedUser(t, { subject: "ti165-ventana", fullName: "Nuevo Ficticio" });
   await expectPublicError(
-    asPro.mutation(assignAccompanimentAccess, {
+    asPro.action(assignAccompanimentAccess, {
       ...args,
       userId: newcomer,
       assignedRole: "professional",
@@ -690,7 +704,7 @@ test("TI2-165 API: el último profesional no sale cambiando su vigencia, porque 
   );
   expect(await readWindow(t, seed.accompanimentId, newcomer)).toEqual([]);
   expect(
-    await asPro.mutation(updateAccess, { ...self, validFrom: null, validUntil: null }),
+    await asPro.action(updateAccess, { ...self, validFrom: null, validUntil: null }),
   ).toBeDefined();
 });
 
@@ -723,7 +737,7 @@ test("TI2-165 API: una cuenta de prueba o una asignación que vence no cuentan c
   expect(removable).toEqual({ [seed.pro]: false, [seed.otherPro]: true, [testAccount]: true });
 
   await expectPublicError(
-    asPro.mutation(revokeAccompanimentAccess, {
+    asPro.action(revokeAccompanimentAccess, {
       ...args,
       userId: seed.pro,
       assignedRole: "professional",
@@ -732,7 +746,7 @@ test("TI2-165 API: una cuenta de prueba o una asignación que vence no cuentan c
   );
   expect(await readWindow(t, seed.accompanimentId, seed.pro)).toHaveLength(1);
   expect(
-    await asPro.mutation(revokeAccompanimentAccess, {
+    await asPro.action(revokeAccompanimentAccess, {
       ...args,
       userId: testAccount,
       assignedRole: "professional",
@@ -784,7 +798,7 @@ test("TI2-165 API: la lista sigue al cambio de profesionales", async () => {
       accompanimentId: s.accompanimentId,
     });
 
-  await asPro.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId: s.accompanimentId,
     userId: free,
     assignedRole: "professional",
@@ -795,7 +809,7 @@ test("TI2-165 API: la lista sigue al cambio de profesionales", async () => {
   expect(typeof added?.assignedAt).toBe("number");
   expect(afterAssign.assignable).toEqual([]);
 
-  await asPro.mutation(api.presentation.accompaniments.revokeAccompanimentAccess, {
+  await asPro.action(api.presentation.accompaniments.revokeAccompanimentAccess, {
     accompanimentId: s.accompanimentId,
     userId: s.otherPro,
     assignedRole: "professional",

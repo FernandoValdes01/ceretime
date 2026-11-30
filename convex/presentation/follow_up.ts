@@ -1,19 +1,20 @@
 import { v } from "convex/values";
-import { saveFollowUpRecord as saveFollowUpRecordUseCase } from "../application/follow_up/commands";
+import { internal } from "../_generated/api";
 import {
   getFollowUpRecord as getFollowUpRecordUseCase,
   listAccompanimentFollowUpRecords as listAccompanimentFollowUpRecordsUseCase,
 } from "../application/follow_up/queries";
-import { mutation, query } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import type { FollowUpProjection } from "../domain/follow_up/follow_up";
 import { appointmentAgendaReader } from "../infrastructure/appointments/repository";
-import { followUpRecorder, followUpRecordReader } from "../infrastructure/follow_up/repository";
+import { followUpRecordReader } from "../infrastructure/follow_up/repository";
 import {
   appointmentStatusUnion,
   followUpContractVersionLiteral,
   followUpResponsibleUnion,
   followUpTaskStatusUnion,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -93,9 +94,10 @@ function toPublicFollowUp(projection: FollowUpProjection) {
 /**
  * Guarda y confirma el seguimiento de una atención realizada o con la
  * inasistencia registrada. Un reintento idéntico responde lo mismo sin
- * duplicar acuerdos ni tareas; otro contenido responde `conflict`.
+ * duplicar acuerdos ni tareas; otro contenido responde `conflict`. Audita
+ * tanto el guardado exitoso como los rechazos.
  */
-export const saveFollowUpRecord = mutation({
+export const saveFollowUpRecord = action({
   args: {
     appointmentId: v.string(),
     agreements: v.array(agreementValidator),
@@ -106,18 +108,18 @@ export const saveFollowUpRecord = mutation({
     version,
   },
   returns: v.object({ appointmentId: v.string() }),
-  handler: async (ctx, { version: _version, ...content }) => {
+  handler: async (ctx, { version: _version, ...content }): Promise<{ appointmentId: string }> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
-      await saveFollowUpRecordUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          appointments: appointmentAgendaReader(ctx),
-          recorder: followUpRecorder(ctx),
-        },
-        { ...content, tokenIdentifier: identity?.tokenIdentifier ?? null },
-      ),
-    );
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.follow_up.saveFollowUpRecord, {
+      tokenIdentifier,
+      ...content,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "follow_up:saved",
+      resourceType: "follow_up",
+    });
   },
 });
 

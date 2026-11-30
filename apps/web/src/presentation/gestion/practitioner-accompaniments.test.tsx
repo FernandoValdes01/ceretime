@@ -66,6 +66,9 @@ const store = vi.hoisted(() => {
 let mockedSession: WebSessionState;
 let mockedPair: { session: WebSessionState; role: WebSessionRole } | undefined;
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", async () => {
   const { getFunctionName } = await import("convex/server");
   return {
