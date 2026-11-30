@@ -451,35 +451,25 @@ function retentionStoreForMutation(ctx: MutationCtx) {
         updatedAt: input.updatedAt,
       });
       return r.status === "saved"
-        ? { status: "saved" as const, ruleId: String(r.ruleId) }
+        ? { status: "saved" as const, ruleId: r.ruleId }
         : { status: "invalid_reference" as const };
     },
     createException: async (input: {
       kind: PrivacyRetentionExceptionKind;
       category: PrivacyDataCategory;
-      subjectId?: string;
-      privacyRequestId?: string;
+      subjectId?: Id<"users">;
+      privacyRequestId?: Id<"privacyRequests">;
       reference: string;
       startsAt: number;
       expiresAt?: number;
       createdBy: Id<"users">;
       createdAt: number;
     }) => {
-      const subjectId = input.subjectId ? ctx.db.normalizeId("users", input.subjectId) : undefined;
-      const privacyRequestId = input.privacyRequestId
-        ? ctx.db.normalizeId("privacyRequests", input.privacyRequestId)
-        : undefined;
-      if (input.subjectId !== undefined && subjectId === null) {
-        return { status: "invalid_reference" as const };
-      }
-      if (input.privacyRequestId !== undefined && privacyRequestId === null) {
-        return { status: "invalid_reference" as const };
-      }
       const r = await createPrivacyRetentionExceptionInfra(ctx, {
         kind: input.kind,
         category: input.category,
-        subjectId: subjectId ?? undefined,
-        privacyRequestId: privacyRequestId ?? undefined,
+        subjectId: input.subjectId,
+        privacyRequestId: input.privacyRequestId,
         reference: input.reference,
         startsAt: input.startsAt,
         expiresAt: input.expiresAt,
@@ -487,21 +477,17 @@ function retentionStoreForMutation(ctx: MutationCtx) {
         createdAt: input.createdAt,
       });
       return r.status === "created"
-        ? { status: "created" as const, exceptionId: String(r.exceptionId) }
+        ? { status: "created" as const, exceptionId: r.exceptionId }
         : { status: "invalid_reference" as const };
     },
     liftException: async (input: {
-      exceptionId: string;
+      exceptionId: Id<"privacyRetentionExceptions">;
       liftedBy: Id<"users">;
       liftedAt: number;
       liftReason: string;
     }) => {
-      const exceptionId = ctx.db.normalizeId("privacyRetentionExceptions", input.exceptionId);
-      if (exceptionId === null) {
-        return { status: "invalid_reference" as const };
-      }
       const r = await liftPrivacyRetentionExceptionInfra(ctx, {
-        exceptionId,
+        exceptionId: input.exceptionId,
         liftedBy: input.liftedBy,
         liftedAt: input.liftedAt,
         liftReason: input.liftReason,
@@ -514,8 +500,8 @@ function retentionStoreForMutation(ctx: MutationCtx) {
     listActiveForCategory: async (category: PrivacyDataCategory, now: number) => {
       const rows = await listActiveRetentionExceptionsForCategory(ctx, category, now);
       return rows.map((row) => ({
-        id: String(row.id),
-        subjectId: row.subjectId ? String(row.subjectId) : undefined,
+        id: row.id,
+        subjectId: row.subjectId,
         category: row.category,
         kind: row.kind,
         startsAt: row.startsAt,
@@ -523,13 +509,11 @@ function retentionStoreForMutation(ctx: MutationCtx) {
         liftedAt: row.liftedAt,
       }));
     },
-    listActiveForSubject: async (subjectId: string, now: number) => {
-      const id = ctx.db.normalizeId("users", subjectId);
-      if (id === null) return [];
-      const rows = await listActiveRetentionExceptionsForSubject(ctx, id, now);
+    listActiveForSubject: async (subjectId: Id<"users">, now: number) => {
+      const rows = await listActiveRetentionExceptionsForSubject(ctx, subjectId, now);
       return rows.map((row) => ({
-        id: String(row.id),
-        subjectId: row.subjectId ? String(row.subjectId) : undefined,
+        id: row.id,
+        subjectId: row.subjectId,
         category: row.category,
         kind: row.kind,
         startsAt: row.startsAt,
@@ -540,13 +524,13 @@ function retentionStoreForMutation(ctx: MutationCtx) {
   };
 }
 
-function retentionStoreForQuery(ctx: QueryCtx) {
+function retentionReaderForQuery(ctx: QueryCtx) {
   return {
     listActiveForCategory: async (category: PrivacyDataCategory, now: number) => {
       const rows = await listActiveRetentionExceptionsForCategory(ctx, category, now);
       return rows.map((row) => ({
-        id: String(row.id),
-        subjectId: row.subjectId ? String(row.subjectId) : undefined,
+        id: row.id,
+        subjectId: row.subjectId,
         category: row.category,
         kind: row.kind,
         startsAt: row.startsAt,
@@ -554,13 +538,11 @@ function retentionStoreForQuery(ctx: QueryCtx) {
         liftedAt: row.liftedAt,
       }));
     },
-    listActiveForSubject: async (subjectId: string, now: number) => {
-      const id = ctx.db.normalizeId("users", subjectId);
-      if (id === null) return [];
-      const rows = await listActiveRetentionExceptionsForSubject(ctx, id, now);
+    listActiveForSubject: async (subjectId: Id<"users">, now: number) => {
+      const rows = await listActiveRetentionExceptionsForSubject(ctx, subjectId, now);
       return rows.map((row) => ({
-        id: String(row.id),
-        subjectId: row.subjectId ? String(row.subjectId) : undefined,
+        id: row.id,
+        subjectId: row.subjectId,
         category: row.category,
         kind: row.kind,
         startsAt: row.startsAt,
@@ -568,9 +550,6 @@ function retentionStoreForQuery(ctx: QueryCtx) {
         liftedAt: row.liftedAt,
       }));
     },
-    upsertRule: async () => ({ status: "invalid_reference" as const }),
-    createException: async () => ({ status: "invalid_reference" as const }),
-    liftException: async () => ({ status: "not_found" as const }),
   };
 }
 
@@ -583,7 +562,7 @@ export const upsertPrivacyRetentionRule = mutation({
     version: v.optional(version),
   },
   returns: v.object({
-    ruleId: v.string(),
+    ruleId: v.id("privacyRetentionRules"),
   }),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -599,7 +578,7 @@ export const upsertPrivacyRetentionRule = mutation({
       disposition: args.disposition,
       legalBasisNote: args.legalBasisNote,
     });
-    const unwrapped = unwrapApiResult(result) as { ruleId: string };
+    const unwrapped = unwrapApiResult(result) as { ruleId: Id<"privacyRetentionRules"> };
     return { ruleId: unwrapped.ruleId };
   },
 });
@@ -616,7 +595,7 @@ export const createPrivacyRetentionException = mutation({
     version: v.optional(version),
   },
   returns: v.object({
-    exceptionId: v.string(),
+    exceptionId: v.id("privacyRetentionExceptions"),
   }),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -629,13 +608,13 @@ export const createPrivacyRetentionException = mutation({
       tokenIdentifier: identity?.tokenIdentifier ?? null,
       kind: args.kind,
       category: args.category,
-      subjectId: args.subjectId ? String(args.subjectId) : undefined,
-      privacyRequestId: args.privacyRequestId ? String(args.privacyRequestId) : undefined,
+      subjectId: args.subjectId,
+      privacyRequestId: args.privacyRequestId,
       reference: args.reference,
       startsAt: args.startsAt,
       expiresAt: args.expiresAt,
     });
-    const unwrapped = unwrapApiResult(result) as { exceptionId: string };
+    const unwrapped = unwrapApiResult(result) as { exceptionId: Id<"privacyRetentionExceptions"> };
     return { exceptionId: unwrapped.exceptionId };
   },
 });
@@ -647,7 +626,7 @@ export const liftPrivacyRetentionException = mutation({
     version: v.optional(version),
   },
   returns: v.object({
-    exceptionId: v.string(),
+    exceptionId: v.id("privacyRetentionExceptions"),
   }),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -658,7 +637,7 @@ export const liftPrivacyRetentionException = mutation({
     };
     const result = await liftRetentionExceptionUseCase(deps, {
       tokenIdentifier: identity?.tokenIdentifier ?? null,
-      exceptionId: String(args.exceptionId),
+      exceptionId: args.exceptionId,
       liftReason: args.liftReason,
     });
     unwrapApiResult(result);
@@ -675,8 +654,8 @@ export const listActivePrivacyRetentionExceptions = query({
   },
   returns: v.array(
     v.object({
-      id: v.string(),
-      subjectId: v.optional(v.string()),
+      id: v.id("privacyRetentionExceptions"),
+      subjectId: v.optional(v.id("users")),
       category: privacyDataCategoryUnion,
       kind: privacyRetentionExceptionKindUnion,
       startsAt: v.number(),
@@ -688,13 +667,16 @@ export const listActivePrivacyRetentionExceptions = query({
     const identity = await ctx.auth.getUserIdentity();
     const deps = {
       profiles: privacyProfileReader(ctx),
-      store: retentionStoreForQuery(ctx),
+      reader: retentionReaderForQuery(ctx),
       now: () => args.now,
     };
-    const result = await listActiveRetentionExceptionsUseCase(deps, {
+    const result = await listActiveRetentionExceptionsUseCase<
+      Id<"users">,
+      Id<"privacyRetentionExceptions">
+    >(deps, {
       tokenIdentifier: identity?.tokenIdentifier ?? null,
       category: args.category,
-      subjectId: args.subjectId ? String(args.subjectId) : undefined,
+      subjectId: args.subjectId,
       now: args.now,
     });
     return unwrapApiResult(result);

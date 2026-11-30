@@ -29,12 +29,12 @@ function identityFor(subject: string) {
 }
 
 async function seedUser(
-  t: any,
+  t: ReturnType<typeof convexTest>,
   subject: string,
   role: "student" | "admin",
   accountStatus = "active",
 ) {
-  return await t.run(async (ctx: any) => {
+  return await t.run(async (ctx) => {
     return await ctx.db.insert("users", {
       email: `${subject}@uct.cl`,
       fullName: "Ficticio",
@@ -46,7 +46,7 @@ async function seedUser(
   });
 }
 
-const privacyApi = (api as any).presentation.privacy;
+const privacyApi = api.presentation.privacy;
 
 test("TI2-174: un admin deshabilitado no configura la conservación", async () => {
   const t = convexTest(schema, modules);

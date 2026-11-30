@@ -20,15 +20,51 @@ import type { PrivacyProfileReader } from "./ports";
  * solo compone adaptadores y usa `unwrapApiResult`.
  */
 
-export interface RetentionRuleSummary {
-  readonly ruleId: string;
+export interface RetentionRuleSummary<RuleId extends string = string> {
+  readonly ruleId: RuleId;
 }
 
-export interface RetentionExceptionSummary {
-  readonly exceptionId: string;
+export interface RetentionExceptionSummary<ExceptionId extends string = string> {
+  readonly exceptionId: ExceptionId;
 }
 
-export interface PrivacyRetentionStore<UserId extends string> {
+export interface PrivacyRetentionReader<UserId extends string, ExceptionId extends string> {
+  listActiveForCategory(
+    category: PrivacyDataCategory,
+    now: number,
+  ): Promise<
+    readonly {
+      readonly id: ExceptionId;
+      readonly subjectId?: UserId;
+      readonly category: PrivacyDataCategory;
+      readonly kind: PrivacyRetentionExceptionKind;
+      readonly startsAt: number;
+      readonly expiresAt?: number;
+      readonly liftedAt?: number;
+    }[]
+  >;
+  listActiveForSubject(
+    subjectId: UserId,
+    now: number,
+  ): Promise<
+    readonly {
+      readonly id: ExceptionId;
+      readonly subjectId?: UserId;
+      readonly category: PrivacyDataCategory;
+      readonly kind: PrivacyRetentionExceptionKind;
+      readonly startsAt: number;
+      readonly expiresAt?: number;
+      readonly liftedAt?: number;
+    }[]
+  >;
+}
+
+export interface PrivacyRetentionStore<
+  UserId extends string,
+  RuleId extends string,
+  ExceptionId extends string,
+  RequestId extends string = string,
+> extends PrivacyRetentionReader<UserId, ExceptionId> {
   upsertRule(input: {
     readonly category: PrivacyDataCategory;
     readonly retentionDays?: number;
@@ -37,24 +73,24 @@ export interface PrivacyRetentionStore<UserId extends string> {
     readonly updatedBy: UserId;
     readonly updatedAt: number;
   }): Promise<
-    { readonly status: "saved"; readonly ruleId: string } | { readonly status: "invalid_reference" }
+    { readonly status: "saved"; readonly ruleId: RuleId } | { readonly status: "invalid_reference" }
   >;
   createException(input: {
     readonly kind: PrivacyRetentionExceptionKind;
     readonly category: PrivacyDataCategory;
-    readonly subjectId?: string;
-    readonly privacyRequestId?: string;
+    readonly subjectId?: UserId;
+    readonly privacyRequestId?: RequestId;
     readonly reference: string;
     readonly startsAt: number;
     readonly expiresAt?: number;
     readonly createdBy: UserId;
     readonly createdAt: number;
   }): Promise<
-    | { readonly status: "created"; readonly exceptionId: string }
+    | { readonly status: "created"; readonly exceptionId: ExceptionId }
     | { readonly status: "invalid_reference" }
   >;
   liftException(input: {
-    readonly exceptionId: string;
+    readonly exceptionId: ExceptionId;
     readonly liftedBy: UserId;
     readonly liftedAt: number;
     readonly liftReason: string;
@@ -67,8 +103,8 @@ export interface PrivacyRetentionStore<UserId extends string> {
     now: number,
   ): Promise<
     readonly {
-      readonly id: string;
-      readonly subjectId?: string;
+      readonly id: ExceptionId;
+      readonly subjectId?: UserId;
       readonly category: PrivacyDataCategory;
       readonly kind: PrivacyRetentionExceptionKind;
       readonly startsAt: number;
@@ -77,12 +113,12 @@ export interface PrivacyRetentionStore<UserId extends string> {
     }[]
   >;
   listActiveForSubject(
-    subjectId: string,
+    subjectId: UserId,
     now: number,
   ): Promise<
     readonly {
-      readonly id: string;
-      readonly subjectId?: string;
+      readonly id: ExceptionId;
+      readonly subjectId?: UserId;
       readonly category: PrivacyDataCategory;
       readonly kind: PrivacyRetentionExceptionKind;
       readonly startsAt: number;
@@ -92,9 +128,20 @@ export interface PrivacyRetentionStore<UserId extends string> {
   >;
 }
 
-export interface RetentionDeps<UserId extends string> {
+export interface RetentionDeps<
+  UserId extends string,
+  RuleId extends string,
+  ExceptionId extends string,
+  RequestId extends string = string,
+> {
   readonly profiles: PrivacyProfileReader<UserId>;
-  readonly store: PrivacyRetentionStore<UserId>;
+  readonly store: PrivacyRetentionStore<UserId, RuleId, ExceptionId, RequestId>;
+  readonly now: () => number;
+}
+
+export interface RetentionReaderDeps<UserId extends string, ExceptionId extends string> {
+  readonly profiles: PrivacyProfileReader<UserId>;
+  readonly reader: PrivacyRetentionReader<UserId, ExceptionId>;
   readonly now: () => number;
 }
 
@@ -102,8 +149,13 @@ function denied<T>(): ApiResult<T> {
   return errResult(unauthorizedError());
 }
 
-export async function upsertRetentionRuleUseCase<UserId extends string>(
-  deps: RetentionDeps<UserId>,
+export async function upsertRetentionRuleUseCase<
+  UserId extends string,
+  RuleId extends string,
+  ExceptionId extends string,
+  RequestId extends string = string,
+>(
+  deps: RetentionDeps<UserId, RuleId, ExceptionId, RequestId>,
   input: {
     readonly tokenIdentifier: string | null;
     readonly category: PrivacyDataCategory;
@@ -111,7 +163,7 @@ export async function upsertRetentionRuleUseCase<UserId extends string>(
     readonly disposition: PrivacyRetentionDisposition;
     readonly legalBasisNote?: string;
   },
-): Promise<ApiResult<RetentionRuleSummary>> {
+): Promise<ApiResult<RetentionRuleSummary<RuleId>>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
   if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const result = await deps.store.upsertRule({
@@ -126,19 +178,24 @@ export async function upsertRetentionRuleUseCase<UserId extends string>(
   return okResult({ ruleId: result.ruleId });
 }
 
-export async function createRetentionExceptionUseCase<UserId extends string>(
-  deps: RetentionDeps<UserId>,
+export async function createRetentionExceptionUseCase<
+  UserId extends string,
+  RuleId extends string,
+  ExceptionId extends string,
+  RequestId extends string = string,
+>(
+  deps: RetentionDeps<UserId, RuleId, ExceptionId, RequestId>,
   input: {
     readonly tokenIdentifier: string | null;
     readonly kind: PrivacyRetentionExceptionKind;
     readonly category: PrivacyDataCategory;
-    readonly subjectId?: string;
-    readonly privacyRequestId?: string;
+    readonly subjectId?: UserId;
+    readonly privacyRequestId?: RequestId;
     readonly reference: string;
     readonly startsAt: number;
     readonly expiresAt?: number;
   },
-): Promise<ApiResult<RetentionExceptionSummary>> {
+): Promise<ApiResult<RetentionExceptionSummary<ExceptionId>>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
   if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const result = await deps.store.createException({
@@ -156,14 +213,19 @@ export async function createRetentionExceptionUseCase<UserId extends string>(
   return okResult({ exceptionId: result.exceptionId });
 }
 
-export async function liftRetentionExceptionUseCase<UserId extends string>(
-  deps: RetentionDeps<UserId>,
+export async function liftRetentionExceptionUseCase<
+  UserId extends string,
+  RuleId extends string,
+  ExceptionId extends string,
+  RequestId extends string = string,
+>(
+  deps: RetentionDeps<UserId, RuleId, ExceptionId, RequestId>,
   input: {
     readonly tokenIdentifier: string | null;
-    readonly exceptionId: string;
+    readonly exceptionId: ExceptionId;
     readonly liftReason: string;
   },
-): Promise<ApiResult<RetentionExceptionSummary>> {
+): Promise<ApiResult<RetentionExceptionSummary<ExceptionId>>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
   if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const result = await deps.store.liftException({
@@ -176,19 +238,22 @@ export async function liftRetentionExceptionUseCase<UserId extends string>(
   return okResult({ exceptionId: input.exceptionId });
 }
 
-export async function listActiveRetentionExceptionsUseCase<UserId extends string>(
-  deps: RetentionDeps<UserId>,
+export async function listActiveRetentionExceptionsUseCase<
+  UserId extends string,
+  ExceptionId extends string,
+>(
+  deps: RetentionReaderDeps<UserId, ExceptionId>,
   input: {
     readonly tokenIdentifier: string | null;
     readonly category: PrivacyDataCategory;
-    readonly subjectId?: string;
+    readonly subjectId?: UserId;
     readonly now: number;
   },
 ): Promise<
   ApiResult<
     {
-      readonly id: string;
-      readonly subjectId?: string;
+      readonly id: ExceptionId;
+      readonly subjectId?: UserId;
       readonly category: PrivacyDataCategory;
       readonly kind: PrivacyRetentionExceptionKind;
       readonly startsAt: number;
@@ -201,9 +266,9 @@ export async function listActiveRetentionExceptionsUseCase<UserId extends string
   if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const subjectExceptions =
     input.subjectId !== undefined
-      ? await deps.store.listActiveForSubject(input.subjectId, input.now)
+      ? await deps.reader.listActiveForSubject(input.subjectId, input.now)
       : [];
-  const categoryExceptions = await deps.store.listActiveForCategory(input.category, input.now);
+  const categoryExceptions = await deps.reader.listActiveForCategory(input.category, input.now);
   const filteredSubject = subjectExceptions.filter((e) => e.category === input.category);
   const categoryWide = categoryExceptions.filter((e) => e.subjectId === undefined);
   const merged = [...categoryWide, ...filteredSubject];
