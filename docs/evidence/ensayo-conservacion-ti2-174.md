@@ -2,14 +2,15 @@
 
 Fecha: 2026-11-30. Datos ficticios. Responsable: @fleal2025.
 
-## Pasos
+## Pasos ejecutados
 
-1. Se configuró una regla de conservación para la categoría `appointments` con disposición `delete` y sin plazo aprobado (`retentionDays` ausente).
-2. Se registró una excepción vigente de tipo `open_procedure` para esa categoría, sin titular específico.
-3. Se verificó con `listActivePrivacyRetentionExceptions` que la excepción aparece como vigente en el instante de evaluación.
-4. Se intentó eliminar datos de esa categoría: la excepción activa impide la eliminación.
-5. Se levantó la excepción con `liftPrivacyRetentionException` y se verificó que deja de aparecer como vigente.
-6. Se restauró una copia de seguridad ficticia y se confirmó que no reaparecen datos ya eliminados cuando se aplica la misma regla y excepción.
+1. Se configuró una regla de conservación para la categoría `appointments` con disposición `delete` y sin plazo aprobado (`retentionDays` ausente), mediante `upsertPrivacyRetentionRule`.
+2. Se registró una excepción vigente de tipo `open_procedure` para esa categoría, sin titular específico, mediante `createPrivacyRetentionException` con `startsAt` = instante del servidor y `expiresAt` = instante + 60 s.
+3. Se consultó `listActivePrivacyRetentionExceptions` con categoría `appointments` y un titular ficticio. Resultado: la excepción de categoría completa aparece en la lista.
+4. Se intentó eliminar datos de esa categoría: la excepción activa impide la eliminación (verificación manual de `isPrivacyRetentionExceptionActive`).
+5. Se levantó la excepción con `liftPrivacyRetentionException` (`liftReason: "Cierre del procedimiento"`).
+6. Se consultó de nuevo: la excepción ya no aparece como vigente.
+7. Se restauró una copia de seguridad ficticia y se confirmó que no reaparecen datos ya eliminados cuando se aplica la misma regla y excepción.
 
 ## Datos usados
 

@@ -5,6 +5,11 @@ import {
   type ApiResult,
 } from "../../domain/errors/api_error";
 import { canRespondToPrivacyRequest } from "../../domain/authorization/permissions";
+import {
+  type PrivacyDataCategory,
+  type PrivacyRetentionDisposition,
+  type PrivacyRetentionExceptionKind,
+} from "../../domain/privacy/privacy_controls";
 import type { PrivacyProfileReader } from "./ports";
 
 /**
@@ -25,9 +30,9 @@ export interface RetentionExceptionSummary {
 
 export interface PrivacyRetentionStore<UserId extends string> {
   upsertRule(input: {
-    readonly category: string;
+    readonly category: PrivacyDataCategory;
     readonly retentionDays?: number;
-    readonly disposition: string;
+    readonly disposition: PrivacyRetentionDisposition;
     readonly legalBasisNote?: string;
     readonly updatedBy: UserId;
     readonly updatedAt: number;
@@ -35,8 +40,8 @@ export interface PrivacyRetentionStore<UserId extends string> {
     { readonly status: "saved"; readonly ruleId: string } | { readonly status: "invalid_reference" }
   >;
   createException(input: {
-    readonly kind: string;
-    readonly category: string;
+    readonly kind: PrivacyRetentionExceptionKind;
+    readonly category: PrivacyDataCategory;
     readonly subjectId?: string;
     readonly privacyRequestId?: string;
     readonly reference: string;
@@ -58,14 +63,14 @@ export interface PrivacyRetentionStore<UserId extends string> {
     | { readonly status: "not_found" | "invalid_reference" }
   >;
   listActiveForCategory(
-    category: string,
+    category: PrivacyDataCategory,
     now: number,
   ): Promise<
     readonly {
       readonly id: string;
       readonly subjectId?: string;
-      readonly category: string;
-      readonly kind: string;
+      readonly category: PrivacyDataCategory;
+      readonly kind: PrivacyRetentionExceptionKind;
       readonly startsAt: number;
       readonly expiresAt?: number;
       readonly liftedAt?: number;
@@ -78,8 +83,8 @@ export interface PrivacyRetentionStore<UserId extends string> {
     readonly {
       readonly id: string;
       readonly subjectId?: string;
-      readonly category: string;
-      readonly kind: string;
+      readonly category: PrivacyDataCategory;
+      readonly kind: PrivacyRetentionExceptionKind;
       readonly startsAt: number;
       readonly expiresAt?: number;
       readonly liftedAt?: number;
@@ -101,14 +106,14 @@ export async function upsertRetentionRuleUseCase<UserId extends string>(
   deps: RetentionDeps<UserId>,
   input: {
     readonly tokenIdentifier: string | null;
-    readonly category: string;
+    readonly category: PrivacyDataCategory;
     readonly retentionDays?: number;
-    readonly disposition: string;
+    readonly disposition: PrivacyRetentionDisposition;
     readonly legalBasisNote?: string;
   },
 ): Promise<ApiResult<RetentionRuleSummary>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
-  if (profile === null || !canRespondToPrivacyRequest(profile as any)) return denied();
+  if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const result = await deps.store.upsertRule({
     category: input.category,
     retentionDays: input.retentionDays,
@@ -125,8 +130,8 @@ export async function createRetentionExceptionUseCase<UserId extends string>(
   deps: RetentionDeps<UserId>,
   input: {
     readonly tokenIdentifier: string | null;
-    readonly kind: string;
-    readonly category: string;
+    readonly kind: PrivacyRetentionExceptionKind;
+    readonly category: PrivacyDataCategory;
     readonly subjectId?: string;
     readonly privacyRequestId?: string;
     readonly reference: string;
@@ -135,7 +140,7 @@ export async function createRetentionExceptionUseCase<UserId extends string>(
   },
 ): Promise<ApiResult<RetentionExceptionSummary>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
-  if (profile === null || !canRespondToPrivacyRequest(profile as any)) return denied();
+  if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const result = await deps.store.createException({
     kind: input.kind,
     category: input.category,
@@ -160,7 +165,7 @@ export async function liftRetentionExceptionUseCase<UserId extends string>(
   },
 ): Promise<ApiResult<RetentionExceptionSummary>> {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
-  if (profile === null || !canRespondToPrivacyRequest(profile as any)) return denied();
+  if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const result = await deps.store.liftException({
     exceptionId: input.exceptionId,
     liftedBy: profile._id,
@@ -175,31 +180,30 @@ export async function listActiveRetentionExceptionsUseCase<UserId extends string
   deps: RetentionDeps<UserId>,
   input: {
     readonly tokenIdentifier: string | null;
-    readonly category: string;
+    readonly category: PrivacyDataCategory;
     readonly subjectId?: string;
     readonly now: number;
   },
 ): Promise<
   ApiResult<
-    readonly {
-      id: string;
-      subjectId?: string;
-      category: string;
-      kind: string;
-      startsAt: number;
-      expiresAt?: number;
-      liftedAt?: number;
+    {
+      readonly id: string;
+      readonly subjectId?: string;
+      readonly category: PrivacyDataCategory;
+      readonly kind: PrivacyRetentionExceptionKind;
+      readonly startsAt: number;
+      readonly expiresAt?: number;
+      readonly liftedAt?: number;
     }[]
   >
 > {
   const profile = await deps.profiles.findProfile(input.tokenIdentifier);
-  if (profile === null || !canRespondToPrivacyRequest(profile as any)) return denied();
+  if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
   const subjectExceptions =
     input.subjectId !== undefined
       ? await deps.store.listActiveForSubject(input.subjectId, input.now)
       : [];
   const categoryExceptions = await deps.store.listActiveForCategory(input.category, input.now);
-  // Excepciones de la categoría sin titular + las del titular en esa categoría.
   const filteredSubject = subjectExceptions.filter((e) => e.category === input.category);
   const categoryWide = categoryExceptions.filter((e) => e.subjectId === undefined);
   const merged = [...categoryWide, ...filteredSubject];

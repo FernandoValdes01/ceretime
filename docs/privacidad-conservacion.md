@@ -36,6 +36,8 @@ La ejecución es manual y queda a cargo del personal autorizado. Antes de elimin
 4. Eliminar o anonimizar los datos en la base de datos según la disposición de la regla (`delete` o `anonymize`).
 5. Registrar la operación en la evidencia del ensayo.
 
+El ensayo con datos ficticios queda registrado en [docs/evidence/ensayo-conservacion-ti2-174.md](evidence/ensayo-conservacion-ti2-174.md).
+
 ## Prevención de reaparición al restaurar
 
 Al restaurar una copia de seguridad o reimportar datos, se debe verificar que no reaparezcan datos que debieron eliminarse o anonimizarse. El ensayo con datos ficticios confirma que:
