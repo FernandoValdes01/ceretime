@@ -6,8 +6,9 @@ import { isBackendConfigured } from "../../infrastructure/convex/convex-client.t
 import { AuthScreen } from "../auth/AuthScreen.tsx";
 import { DemoAccessForm } from "../auth/DemoAccessForm.tsx";
 import type { WebSessionAndRole, WebSessionState } from "../session/session-state.ts";
+import { PublicMain } from "./app-shell.tsx";
 import { useNavigateToPath } from "./navigation.ts";
-import { consumeReturnTarget } from "./return-target.ts";
+import { consumeReturnTarget, returnTargetWithinPortal } from "./return-target.ts";
 import { isPairCurrent, staffHomeForRole } from "./staff-portal-roles.ts";
 
 /**
@@ -60,14 +61,14 @@ export function IndexPage({
         navigateToPath("/denegado");
         return;
       }
-      navigateToPath(consumeReturnTarget() ?? home);
+      navigateToPath(returnTargetWithinPortal(consumeReturnTarget(), home) ?? home);
       return;
     }
     if (session.population !== "estudiante") {
       navigateToPath("/denegado");
       return;
     }
-    navigateToPath(consumeReturnTarget() ?? "/estudiante");
+    navigateToPath(returnTargetWithinPortal(consumeReturnTarget(), "/estudiante") ?? "/estudiante");
   }, [session, pair, navigateToPath, demoAccess, choosingDemoRole]);
 
   // Sin backend la sesión nunca resuelve: se muestra el acceso, que ya
@@ -77,15 +78,25 @@ export function IndexPage({
     return <AuthScreen />;
   }
   if (session === undefined) {
-    return <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>;
+    return (
+      <PublicMain>
+        <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>
+      </PublicMain>
+    );
   }
   if (session.status === "unauthenticated") {
     return <AuthScreen />;
   }
   if (choosingDemoRole) {
     return (
-      <DemoAccessForm accounts={demoAccess.accounts} onContinue={() => setKeepOwnAccount(true)} />
+      <PublicMain>
+        <DemoAccessForm accounts={demoAccess.accounts} onContinue={() => setKeepOwnAccount(true)} />
+      </PublicMain>
     );
   }
-  return <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>;
+  return (
+    <PublicMain>
+      <p role="status">{GENERIC_AUTH_MESSAGES.loading}</p>
+    </PublicMain>
+  );
 }

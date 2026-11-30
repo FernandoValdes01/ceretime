@@ -1,6 +1,11 @@
 name: Release Balls
 
 on:
+  schedule:
+    - cron: "17 11 * * *"
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-balls.yml]
   workflow_dispatch:
     inputs:
       since:
@@ -39,3 +44,46 @@ jobs:
           path: ${{ steps.balls.outputs.directory }}
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Actualizar GIF del README
+    if: github.event_name != 'release' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Descargar carrera generada
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-balls
+          path: ${{ runner.temp }}/release-balls
+      - name: Publicar GIF en la rama de medios
+        shell: bash
+        run: |
+          branch=release-balls-media
+          target_ref="refs/heads/$branch"
+          gif="$RUNNER_TEMP/release-balls/summary-author.gif"
+          test -s "$gif"
+
+          existing_ref=$(git ls-remote --heads origin "$target_ref")
+          if [[ -n "$existing_ref" ]]; then
+            git fetch --no-tags --depth=1 origin "$target_ref"
+            git switch -C "$branch" FETCH_HEAD
+          else
+            git switch --orphan "$branch"
+          fi
+
+          cp -- "$gif" release-balls.gif
+          git add -- release-balls.gif
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Actualizar GIF de Release Balls'
+          git push origin "HEAD:$target_ref"

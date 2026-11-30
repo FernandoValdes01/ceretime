@@ -202,7 +202,8 @@ export const listOwnRequests = query({
  * bandeja minimizada sigue siendo la única vía de descubrimiento.
  */
 export const getRequest = query({
-  args: { requestId: v.id("requests") },
+  // Texto y no `v.id`: un id mal formado de una URL recibe la misma denegación que uno inexistente.
+  args: { requestId: v.string() },
   returns: requestDetailValidator,
   handler: async (ctx, args): Promise<PublicRequestDetail> => {
     const identity = await ctx.auth.getUserIdentity();

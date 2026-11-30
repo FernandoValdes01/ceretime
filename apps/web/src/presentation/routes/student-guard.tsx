@@ -69,11 +69,7 @@ export function RequireStudent({
   // estado explícito en vez de un "Cargando…" indefinido. No expone
   // contenido protegido porque el portal nunca llega a mostrarse.
   if (!isBackendConfigured) {
-    return (
-      <PublicMain>
-        <AuthScreen />
-      </PublicMain>
-    );
+    return <AuthScreen />;
   }
   if (
     session === undefined ||

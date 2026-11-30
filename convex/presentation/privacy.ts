@@ -8,12 +8,22 @@ import {
   submitPrivacyRequest as submitPrivacyRequestUseCase,
 } from "../application/privacy/commands";
 import {
+  downloadPersonalDataExportUseCase,
+  exportPersonalDataUseCase,
+} from "../application/privacy/export";
+import {
   getPrivacyRequest as getPrivacyRequestUseCase,
   listOwnPrivacyRequests as listOwnPrivacyRequestsUseCase,
   listPrivacyRequests as listPrivacyRequestsUseCase,
 } from "../application/privacy/queries";
 import { mutation, query } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
 import {
+  createPersonalDataExport,
+  getPersonalDataExport,
+  listAccompanimentRequestsByStudent,
+  privacyBlockReader,
   privacyBlockWriter,
   privacyProfileReader,
   privacyRequestReader,
@@ -325,5 +335,76 @@ export const recordPrivacyResponseDelivery = mutation({
         },
       ),
     );
+  },
+});
+
+// ---------------------------------------------------------------------------
+// TI2-173: exportación de datos personales con descarga protegida
+// ---------------------------------------------------------------------------
+
+const personalDataExportValidator = v.object({
+  exportId: v.id("personalDataExports"),
+  exportedAt: v.number(),
+  format: v.string(),
+  fileName: v.string(),
+  content: v.string(),
+});
+
+async function runPersonalDataExport(ctx: MutationCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  const deps = {
+    profiles: privacyProfileReader(ctx),
+    requests: privacyRequestReader(ctx),
+    accompanimentRequests: {
+      listByStudent: (studentId: Id<"users">) => listAccompanimentRequestsByStudent(ctx, studentId),
+    },
+    blocks: privacyBlockReader(ctx),
+    now: Date.now,
+    recordExport: async (input: {
+      subjectId: Id<"users">;
+      format: string;
+      fileName: string;
+      content: string;
+      exportedAt: number;
+    }) => {
+      return await createPersonalDataExport(ctx, {
+        subjectId: input.subjectId,
+        format: input.format,
+        fileName: input.fileName,
+        content: input.content,
+        exportedAt: input.exportedAt,
+      });
+    },
+  };
+  return await exportPersonalDataUseCase(deps, {
+    tokenIdentifier: identity?.tokenIdentifier ?? null,
+  });
+}
+
+export const exportPersonalData = mutation({
+  args: { version: v.optional(version) },
+  returns: personalDataExportValidator,
+  handler: async (ctx) => {
+    const result = await runPersonalDataExport(ctx);
+    return unwrapApiResult(result);
+  },
+});
+
+export const downloadPersonalData = mutation({
+  args: { exportId: v.id("personalDataExports"), version: v.optional(version) },
+  returns: personalDataExportValidator,
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const deps = {
+      profiles: privacyProfileReader(ctx),
+      blocks: privacyBlockReader(ctx),
+      now: Date.now,
+      getExport: (id: Id<"personalDataExports">) => getPersonalDataExport(ctx, id),
+    };
+    const result = await downloadPersonalDataExportUseCase(deps, {
+      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      exportId: args.exportId,
+    });
+    return unwrapApiResult(result);
   },
 });
