@@ -153,6 +153,7 @@ const CHANGE_STATUS_FALLBACK = "No pudimos registrar el cambio. Inténtalo de nu
 export interface ConvexAgendaClient {
   query: ConvexReactClient["query"];
   mutation: ConvexReactClient["mutation"];
+  action: ConvexReactClient["action"];
   watchQuery?: ConvexReactClient["watchQuery"];
 }
 
@@ -618,10 +619,10 @@ export function createConvexAgendaAdapter(
     }
   }
 
-  /** Acceso a la atención en línea (TI2-142); el enlace solo llega si está disponible. */
+  /** Acceso a la atención en línea (TI2-142, TI2-176); el enlace solo llega si está disponible. */
   async function getOnlineAccess(appointmentId: string): Promise<OnlineAccessResult> {
     try {
-      const view = await client.query(api.presentation.appointments.getOnlineAccess, {
+      const view = await client.action(api.presentation.appointments.getOnlineAccess, {
         appointmentId,
         version: APPOINTMENT_CONTRACT_VERSION,
       });
@@ -725,7 +726,7 @@ export function createConvexAgendaAdapter(
 
   async function removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult> {
     try {
-      await client.mutation(api.presentation.availability.removeException, {
+      await client.action(api.presentation.availability.removeException, {
         exceptionId: input.exceptionId,
         version: AVAILABILITY_CONTRACT_VERSION,
       });
@@ -1047,8 +1048,8 @@ export function createConvexAgendaAdapter(
       };
       const managed =
         input.id === undefined
-          ? await client.mutation(api.presentation.spaces.createSpace, fields)
-          : await client.mutation(api.presentation.spaces.updateSpace, {
+          ? await client.action(api.presentation.spaces.createSpace, fields)
+          : await client.action(api.presentation.spaces.updateSpace, {
               spaceId: input.id,
               ...fields,
             });
@@ -1068,7 +1069,7 @@ export function createConvexAgendaAdapter(
    */
   async function setSpaceActive(input: SetSpaceActiveInput): Promise<SetSpaceActiveResult> {
     try {
-      const managed = await client.mutation(api.presentation.spaces.setSpaceActive, {
+      const managed = await client.action(api.presentation.spaces.setSpaceActive, {
         spaceId: input.spaceId,
         isActive: input.isActive,
         version: SPACE_CATALOG_CONTRACT_VERSION,

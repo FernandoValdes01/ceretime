@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { admitsFollowUp, type AppointmentStatus } from "../../../../../convex/domain/index.ts";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { useFollowUpRecord } from "../shared/follow-up/follow-up-data.ts";
 import {
   FollowUpHistory,
@@ -65,7 +66,13 @@ export function StudentAppointmentFollowUp({
         Seguimiento de esta atención
       </h2>
       <StudentPanelErrorBoundary subject="el seguimiento de la atención" level="section">
-        <AppointmentFollowUpBody appointmentId={appointmentId} />
+        <AuditedAccessGate
+          target={{ kind: "follow_up", appointmentId }}
+          loadingLabel="Cargando el seguimiento…"
+          deniedTitle="No tienes acceso al seguimiento de esta atención."
+        >
+          <AppointmentFollowUpBody appointmentId={appointmentId} />
+        </AuditedAccessGate>
       </StudentPanelErrorBoundary>
     </section>
   );

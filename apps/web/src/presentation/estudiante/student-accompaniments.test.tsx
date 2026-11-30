@@ -54,6 +54,9 @@ let mockedPortalAccompaniments:
   | { page: OwnAccompanimentDetail[]; isDone: boolean; continueCursor: string }
   | undefined;
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
 vi.mock("../session/session-state", () => ({

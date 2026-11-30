@@ -43,7 +43,7 @@ const NOW = Date.UTC(2026, 9, 31, 12, 0);
 
 type Call = {
   readonly name: string;
-  readonly kind: "query" | "mutation";
+  readonly kind: "query" | "mutation" | "action";
   readonly args: Record<string, unknown>;
 };
 
@@ -57,6 +57,7 @@ function flush(): Promise<void> {
 type FakeOptions = {
   readonly query?: Readonly<Record<string, Handler>>;
   readonly mutation?: Readonly<Record<string, Handler>>;
+  readonly action?: Readonly<Record<string, Handler>>;
   readonly watches?: () => Readonly<Record<string, unknown>>;
   /** Resultado local por función y argumentos: distingue páginas por cursor. */
   readonly watchResult?: (name: string, args: Record<string, unknown>) => unknown;
@@ -67,8 +68,8 @@ function createFakeClient(options: FakeOptions = {}) {
   const updates: Array<() => void> = [];
 
   const run = (
-    kind: "query" | "mutation",
-    ref: FunctionReference<"query"> | FunctionReference<"mutation">,
+    kind: "query" | "mutation" | "action",
+    ref: FunctionReference<"query"> | FunctionReference<"mutation"> | FunctionReference<"action">,
     args: Record<string, unknown>,
     handlers: Readonly<Record<string, Handler>> | undefined,
   ): Promise<unknown> => {
@@ -86,6 +87,12 @@ function createFakeClient(options: FakeOptions = {}) {
       run("query", ref, args, options.query),
     mutation: (ref: FunctionReference<"mutation">, args: Record<string, unknown> = {}) =>
       run("mutation", ref, args, options.mutation),
+    action: (ref: FunctionReference<"action">, args: Record<string, unknown> = {}) =>
+      run("action", ref, args, {
+        ...options.query,
+        ...options.mutation,
+        ...options.action,
+      }),
     ...(options.watches === undefined && options.watchResult === undefined
       ? {}
       : {
@@ -1284,7 +1291,7 @@ describe("escritura real del catálogo (TI2-169)", () => {
     expect(result).toEqual({ status: "saved", space: MANAGED.space });
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]).toMatchObject({
-      kind: "mutation",
+      kind: "action",
       args: { ...SPACE_FIELDS, version: "v1" },
     });
   });

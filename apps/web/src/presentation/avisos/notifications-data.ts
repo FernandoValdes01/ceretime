@@ -52,7 +52,7 @@ export function useActivatePushSubscription() {
 }
 
 export function useDeactivatePushSubscription() {
-  return useMutation(api.presentation.notifications.deactivatePushSubscription);
+  return useAction(api.presentation.notifications.deactivatePushSubscription);
 }
 
 /** Estado del vínculo propio con Google Calendar. */

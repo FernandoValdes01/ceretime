@@ -12,6 +12,7 @@ import {
   GESTION_TEXTAREA_ERROR_CLASS,
 } from "./gestion-form-classes.ts";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import "../routes/student-portal.css";
 import "./admin-lists.css";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
@@ -464,10 +465,17 @@ function StaffAccountRow({
             className="admin-confirm"
           >
             <PanelErrorBoundary subject="el historial de la cuenta" tone="admin">
-              <EnablementHistory
-                userId={account._id}
-                institutionalStatus={account.institutionalStatus}
-              />
+              <AuditedAccessGate
+                target={{ kind: "account", userId: account._id }}
+                loadingLabel="Cargando el historial…"
+                deniedDescription={ACCOUNTS_DENIED_HINT}
+                tone="admin"
+              >
+                <EnablementHistory
+                  userId={account._id}
+                  institutionalStatus={account.institutionalStatus}
+                />
+              </AuditedAccessGate>
             </PanelErrorBoundary>
             <div className="admin-confirm__actions">
               <button

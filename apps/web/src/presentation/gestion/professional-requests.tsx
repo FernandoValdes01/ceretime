@@ -14,6 +14,7 @@ import {
   type RequestState,
 } from "../../../../../convex/domain/index.ts";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { formatAgendaShortDate } from "../shared/date-format.ts";
 import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -525,7 +526,12 @@ export function ProfessionalRequestDetailPage({
         </Link>
       </p>
       <PanelErrorBoundary key={requestId} subject="el detalle de la solicitud">
-        <RequestDetailBody requestId={requestId} />
+        <AuditedAccessGate
+          target={{ kind: "request", requestId }}
+          loadingLabel="Cargando el detalle…"
+        >
+          <RequestDetailBody requestId={requestId} />
+        </AuditedAccessGate>
       </PanelErrorBoundary>
     </section>
   );

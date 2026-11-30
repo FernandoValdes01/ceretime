@@ -39,6 +39,9 @@ let paginatedThrows: Error | null = null;
 let mockedDetail: OwnRequestDetail | undefined;
 let detailThrows: Error | null = null;
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
 vi.mock("../session/session-state", () => ({
