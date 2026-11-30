@@ -34,10 +34,13 @@ Cortar el acceso con las vías que ya existen, de la más acotada a la más ampl
 | Un Practicante, una cuenta de prueba u otro profesional no debe seguir viendo un acompañamiento | Retirar la asignación | Profesional autorizado sobre ese acompañamiento | `presentation/accompaniments:revokeAccompanimentAccess` (Web del profesional) |
 | Una cuenta de Profesional o Administrador está comprometida | Revocar la cuenta, con motivo | Administrador vigente | `presentation/accounts:revokeAccount` (Web del administrador) |
 | Las cuentas del acceso de prueba siguen activas | Deshabilitar esas cuentas | Contacto designado | `operations/demoAccess:disable` (ver `docs/operaciones/acceso-de-prueba.md`) |
-| Se filtró un secreto (`BETTER_AUTH_SECRET`, credenciales de Google, `CONVEX_SELF_HOSTED_ADMIN_KEY`, tokens de CI) | Cambiar el secreto en Kubero, Google Cloud o GitHub y volver a desplegar | Contacto designado | Paneles de cada servicio |
+| Se filtró un secreto (`BETTER_AUTH_SECRET`, credenciales de Google, tokens de CI) | Cambiar el secreto en Kubero, Google Cloud o GitHub y volver a desplegar | Contacto designado | Paneles de cada servicio |
+| Se filtró la clave de administrador de Convex (`CONVEX_SELF_HOSTED_ADMIN_KEY`, que empieza con el nombre de la instancia, `ceretime-prod`) | Cambiar `INSTANCE_SECRET` en Kubero, reiniciar `ceretime-convex`, generar una clave nueva con ese secreto y reemplazarla en el secret `CONVEX_SELF_HOSTED_ADMIN_KEY` de GitHub y en el `ceretime-prod.env` de quien opere | Contacto designado | Panel de Kubero, `generate_key` (ver `docs/operaciones/convex-kubero.md`) y secrets de GitHub |
 | Hay que detener todo el servicio | Escalar a 0 la app de Convex en Kubero | Contacto designado | Panel de Kubero |
 
 Rotar `BETTER_AUTH_SECRET` cierra todas las sesiones y deja inservibles los tokens de Calendar guardados: cada persona debe volver a iniciar sesión y a vincular Calendar.
+
+La clave de administrador de Convex no se revoca por separado: todas las claves se derivan de `INSTANCE_SECRET`, así que generar otra con el mismo secreto no invalida la filtrada, que sigue dando acceso total al backend, incluido `convex export`. Solo cambiar `INSTANCE_SECRET` la invalida. Hasta reemplazar el secret de GitHub, el siguiente despliegue falla. Este cambio no se ensayó en TI2-180.
 
 ### 3. Recuperar
 
