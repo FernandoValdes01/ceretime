@@ -6,8 +6,18 @@ import {
   listOwnPrivacyRequests as listOwnPrivacyRequestsUseCase,
   listPrivacyRequests as listPrivacyRequestsUseCase,
 } from "../application/privacy/queries";
-import { action, query } from "../_generated/server";
-import { privacyProfileReader, privacyRequestReader } from "../infrastructure/privacy/repository";
+import { action, mutation, query } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import {
+  privacyProfileReader,
+  privacyRequestReader,
+  createPrivacyRetentionException as createPrivacyRetentionExceptionInfra,
+  listActiveRetentionExceptionsForCategory,
+  listActiveRetentionExceptionsForSubject,
+  liftPrivacyRetentionException as liftPrivacyRetentionExceptionInfra,
+  upsertPrivacyRetentionRule as upsertPrivacyRetentionRuleInfra,
+} from "../infrastructure/privacy/repository";
 import {
   privacyRequestChannelUnion,
   privacyRequestContractVersionLiteral,
@@ -16,10 +26,24 @@ import {
   privacyResponseDeliveryChannelUnion,
   privacyResponseOutcomeUnion,
   privacyResponseRuleUnion,
+  privacyDataCategoryUnion,
+  privacyRetentionDispositionUnion,
+  privacyRetentionExceptionKindUnion,
   roleUnion,
 } from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
+import {
+  createRetentionExceptionUseCase,
+  liftRetentionExceptionUseCase,
+  listActiveRetentionExceptionsUseCase,
+  upsertRetentionRuleUseCase,
+} from "../application/privacy/retention";
 import { unwrapApiResult } from "./session";
+import type {
+  PrivacyDataCategory,
+  PrivacyRetentionDisposition,
+  PrivacyRetentionExceptionKind,
+} from "../domain/privacy/privacy_controls";
 
 /**
  * Borde de Presentación: solicitudes de derechos de privacidad (TI2-167).
@@ -355,5 +379,263 @@ export const downloadPersonalData = action({
       action: "personal_data:downloaded",
       resourceType: "personal_data_export",
     });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// TI2-174: configuración de conservación y excepciones
+// ---------------------------------------------------------------------------
+
+function retentionStoreForMutation(ctx: MutationCtx) {
+  return {
+    upsertRule: async (input: {
+      category: PrivacyDataCategory;
+      retentionDays?: number;
+      disposition: PrivacyRetentionDisposition;
+      legalBasisNote?: string;
+      updatedBy: Id<"users">;
+      updatedAt: number;
+    }) => {
+      const r = await upsertPrivacyRetentionRuleInfra(ctx, {
+        category: input.category,
+        retentionDays: input.retentionDays,
+        disposition: input.disposition,
+        legalBasisNote: input.legalBasisNote,
+        updatedBy: input.updatedBy,
+        updatedAt: input.updatedAt,
+      });
+      return r.status === "saved"
+        ? { status: "saved" as const, ruleId: r.ruleId }
+        : { status: "invalid_reference" as const };
+    },
+    createException: async (input: {
+      kind: PrivacyRetentionExceptionKind;
+      category: PrivacyDataCategory;
+      subjectId?: Id<"users">;
+      privacyRequestId?: Id<"privacyRequests">;
+      reference: string;
+      startsAt: number;
+      expiresAt?: number;
+      createdBy: Id<"users">;
+      createdAt: number;
+    }) => {
+      const r = await createPrivacyRetentionExceptionInfra(ctx, {
+        kind: input.kind,
+        category: input.category,
+        subjectId: input.subjectId,
+        privacyRequestId: input.privacyRequestId,
+        reference: input.reference,
+        startsAt: input.startsAt,
+        expiresAt: input.expiresAt,
+        createdBy: input.createdBy,
+        createdAt: input.createdAt,
+      });
+      return r.status === "created"
+        ? { status: "created" as const, exceptionId: r.exceptionId }
+        : { status: "invalid_reference" as const };
+    },
+    liftException: async (input: {
+      exceptionId: Id<"privacyRetentionExceptions">;
+      liftedBy: Id<"users">;
+      liftedAt: number;
+      liftReason: string;
+    }) => {
+      const r = await liftPrivacyRetentionExceptionInfra(ctx, {
+        exceptionId: input.exceptionId,
+        liftedBy: input.liftedBy,
+        liftedAt: input.liftedAt,
+        liftReason: input.liftReason,
+      });
+      if (r.status === "lifted" || r.status === "already_lifted") {
+        return { status: r.status };
+      }
+      return { status: r.status as "not_found" | "invalid_reference" };
+    },
+    listActiveForCategory: async (category: PrivacyDataCategory, now: number) => {
+      const rows = await listActiveRetentionExceptionsForCategory(ctx, category, now);
+      return rows.map((row) => ({
+        id: row.id,
+        subjectId: row.subjectId,
+        category: row.category,
+        kind: row.kind,
+        startsAt: row.startsAt,
+        expiresAt: row.expiresAt,
+        liftedAt: row.liftedAt,
+      }));
+    },
+    listActiveForSubject: async (subjectId: Id<"users">, now: number) => {
+      const rows = await listActiveRetentionExceptionsForSubject(ctx, subjectId, now);
+      return rows.map((row) => ({
+        id: row.id,
+        subjectId: row.subjectId,
+        category: row.category,
+        kind: row.kind,
+        startsAt: row.startsAt,
+        expiresAt: row.expiresAt,
+        liftedAt: row.liftedAt,
+      }));
+    },
+  };
+}
+
+function retentionStoreForQuery(ctx: QueryCtx) {
+  return {
+    listActiveForCategory: async (category: PrivacyDataCategory, now: number) => {
+      const rows = await listActiveRetentionExceptionsForCategory(ctx, category, now);
+      return rows.map((row) => ({
+        id: row.id,
+        subjectId: row.subjectId,
+        category: row.category,
+        kind: row.kind,
+        startsAt: row.startsAt,
+        expiresAt: row.expiresAt,
+        liftedAt: row.liftedAt,
+      }));
+    },
+    listActiveForSubject: async (subjectId: Id<"users">, now: number) => {
+      const rows = await listActiveRetentionExceptionsForSubject(ctx, subjectId, now);
+      return rows.map((row) => ({
+        id: row.id,
+        subjectId: row.subjectId,
+        category: row.category,
+        kind: row.kind,
+        startsAt: row.startsAt,
+        expiresAt: row.expiresAt,
+        liftedAt: row.liftedAt,
+      }));
+    },
+    upsertRule: async () => ({ status: "invalid_reference" as const }),
+    createException: async () => ({ status: "invalid_reference" as const }),
+    liftException: async () => ({ status: "not_found" as const }),
+  };
+}
+
+export const upsertPrivacyRetentionRule = mutation({
+  args: {
+    category: privacyDataCategoryUnion,
+    retentionDays: v.optional(v.number()),
+    disposition: privacyRetentionDispositionUnion,
+    legalBasisNote: v.optional(v.string()),
+    version: v.optional(version),
+  },
+  returns: v.object({
+    ruleId: v.id("privacyRetentionRules"),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const deps = {
+      profiles: privacyProfileReader(ctx),
+      store: retentionStoreForMutation(ctx),
+      now: Date.now,
+    };
+    const result = await upsertRetentionRuleUseCase(deps, {
+      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      category: args.category,
+      retentionDays: args.retentionDays,
+      disposition: args.disposition,
+      legalBasisNote: args.legalBasisNote,
+    });
+    const unwrapped = unwrapApiResult(result) as { ruleId: Id<"privacyRetentionRules"> };
+    return { ruleId: unwrapped.ruleId };
+  },
+});
+
+export const createPrivacyRetentionException = mutation({
+  args: {
+    kind: privacyRetentionExceptionKindUnion,
+    category: privacyDataCategoryUnion,
+    subjectId: v.optional(v.id("users")),
+    privacyRequestId: v.optional(v.id("privacyRequests")),
+    reference: v.string(),
+    startsAt: v.number(),
+    expiresAt: v.optional(v.number()),
+    version: v.optional(version),
+  },
+  returns: v.object({
+    exceptionId: v.id("privacyRetentionExceptions"),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const deps = {
+      profiles: privacyProfileReader(ctx),
+      store: retentionStoreForMutation(ctx),
+      now: Date.now,
+    };
+    const result = await createRetentionExceptionUseCase(deps, {
+      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      kind: args.kind,
+      category: args.category,
+      subjectId: args.subjectId,
+      privacyRequestId: args.privacyRequestId,
+      reference: args.reference,
+      startsAt: args.startsAt,
+      expiresAt: args.expiresAt,
+    });
+    const unwrapped = unwrapApiResult(result) as { exceptionId: Id<"privacyRetentionExceptions"> };
+    return { exceptionId: unwrapped.exceptionId };
+  },
+});
+
+export const liftPrivacyRetentionException = mutation({
+  args: {
+    exceptionId: v.id("privacyRetentionExceptions"),
+    liftReason: v.string(),
+    version: v.optional(version),
+  },
+  returns: v.object({
+    exceptionId: v.id("privacyRetentionExceptions"),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const deps = {
+      profiles: privacyProfileReader(ctx),
+      store: retentionStoreForMutation(ctx),
+      now: Date.now,
+    };
+    const result = await liftRetentionExceptionUseCase(deps, {
+      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      exceptionId: args.exceptionId,
+      liftReason: args.liftReason,
+    });
+    unwrapApiResult(result);
+    return { exceptionId: args.exceptionId };
+  },
+});
+
+export const listActivePrivacyRetentionExceptions = query({
+  args: {
+    category: privacyDataCategoryUnion,
+    subjectId: v.optional(v.id("users")),
+    now: v.number(),
+    version: v.optional(version),
+  },
+  returns: v.array(
+    v.object({
+      id: v.id("privacyRetentionExceptions"),
+      subjectId: v.optional(v.id("users")),
+      category: privacyDataCategoryUnion,
+      kind: privacyRetentionExceptionKindUnion,
+      startsAt: v.number(),
+      expiresAt: v.optional(v.number()),
+      liftedAt: v.optional(v.number()),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const deps = {
+      profiles: privacyProfileReader(ctx),
+      reader: retentionStoreForQuery(ctx),
+      now: () => args.now,
+    };
+    const result = await listActiveRetentionExceptionsUseCase<
+      Id<"users">,
+      Id<"privacyRetentionExceptions">
+    >(deps, {
+      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      category: args.category,
+      subjectId: args.subjectId,
+      now: args.now,
+    });
+    return unwrapApiResult(result);
   },
 });
