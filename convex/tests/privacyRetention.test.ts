@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { ConvexError } from "convex/values";
+
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import schema from "../schema";
@@ -59,7 +59,7 @@ test("TI2-174: un admin deshabilitado no configura la conservación", async () =
       disposition: "delete",
       version: VERSION,
     }),
-  ).rejects.toThrow();
+  ).rejects.toThrow("unauthorized");
 });
 
 test("TI2-174: la consulta sin sesión responde unauthorized", async () => {
@@ -70,7 +70,7 @@ test("TI2-174: la consulta sin sesión responde unauthorized", async () => {
       now: NOW,
       version: VERSION,
     }),
-  ).rejects.toThrow();
+  ).rejects.toThrow("unauthorized");
 });
 
 test("TI2-174: un estudiante no consulta excepciones", async () => {
@@ -83,7 +83,7 @@ test("TI2-174: un estudiante no consulta excepciones", async () => {
       now: NOW,
       version: VERSION,
     }),
-  ).rejects.toThrow();
+  ).rejects.toThrow("unauthorized");
 });
 
 test("TI2-174: open_procedure de categoría aparece al consultar por titular", async () => {
