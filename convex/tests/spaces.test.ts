@@ -291,8 +291,7 @@ test("TI2-148 denegación: sin administración no se gestiona el catálogo", asy
   for (const subject of ["ti148-est", "ti148-pro", "ti148-int", "ti148-inhabilitado"]) {
     const reader = asReader(t, subject);
     expect(
-      (await manageErrorData(reader.action(api.presentation.spaces.createSpace, SPACE_INPUT)))
-        .code,
+      (await manageErrorData(reader.action(api.presentation.spaces.createSpace, SPACE_INPUT))).code,
     ).toBe("unauthorized");
     expect(
       (
