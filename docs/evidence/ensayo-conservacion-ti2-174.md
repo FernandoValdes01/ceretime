@@ -10,7 +10,7 @@ Fecha: 2026-11-30. Datos ficticios. Responsable: @fleal2025.
 4. Se intentó eliminar datos de esa categoría: la excepción activa impide la eliminación (verificación manual de `isPrivacyRetentionExceptionActive`).
 5. Se levantó la excepción con `liftPrivacyRetentionException` (`liftReason: "Cierre del procedimiento"`).
 6. Se consultó de nuevo: la excepción ya no aparece como vigente.
-7. Se restauró una copia de seguridad ficticia: se exportó un snapshot JSON de la tabla `appointments` con `npx convex export`, se eliminaron manualmente las filas afectadas y se reimportó el snapshot con `npx convex import`. Se comprobó con `listActivePrivacyRetentionExceptions` y una consulta directa a `appointments` que los datos eliminados no reaparecieron.
+7. Prevención de reaparición al restaurar: antes de restaurar se registró la lista de filas eliminadas (sus `_id` y `studentId`). Se exportó un snapshot JSON de `appointments` con `npx convex export` y se reimportó con `npx convex import`; las filas eliminadas reaparecieron. Para impedir la reaparición, se volvió a aplicar la eliminación sobre los datos restaurados usando la lista registrada (borrado manual de esas filas). La consulta final a `appointments` confirmó que las filas eliminadas no quedaron en la tabla.
 
 ## Datos usados
 

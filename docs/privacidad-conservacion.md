@@ -40,10 +40,14 @@ El ensayo con datos ficticios queda registrado en [docs/evidence/ensayo-conserva
 
 ## Prevención de reaparición al restaurar
 
-Al restaurar una copia de seguridad o reimportar datos, se debe verificar que no reaparezcan datos que debieron eliminarse o anonimizarse. El ensayo con datos ficticios confirma que:
+Al restaurar una copia de seguridad o reimportar datos, se debe verificar que no reaparezcan datos que debieron eliminarse o anonimizarse. El procedimiento es:
 
-- Las excepciones vigentes impiden la eliminación de los datos afectados.
-- La restauración no reintroduce datos eliminados cuando se aplica la misma regla y excepción.
-- La evidencia del ensayo queda registrada en `docs/evidence/`.
+1. Registrar la lista de filas eliminadas (sus `_id` y claves) antes de restaurar.
+2. Exportar un snapshot con `npx convex export`.
+3. Reimportar el snapshot con `npx convex import`; las filas eliminadas reaparecerán.
+4. Volver a aplicar la eliminación sobre los datos restaurados usando la lista registrada.
+5. Consultar la tabla afectada y confirmar que las filas eliminadas no quedaron.
+
+El ensayo con datos ficticios confirmó que, tras aplicar el paso 4, la consulta final no muestra las filas eliminadas. La evidencia del ensayo queda registrada en `docs/evidence/ensayo-conservacion-ti2-174.md`.
 
 No se ejecuta borrado automático: cada acción requiere una decisión manual y trazable.
