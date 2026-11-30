@@ -32,7 +32,7 @@ Comprobado con `curl -sI` y `openssl s_client` desde fuera del clúster.
 
 | Comprobación | Web | API de Convex | Sitio de Convex |
 | --- | --- | --- | --- |
-| HTTP redirige a HTTPS | Sí, `301` | Sí, `301` | No probado |
+| HTTP redirige a HTTPS | Sí, `301` | Sí, `301` | Sí, `301` |
 | HSTS | `max-age=31536000; includeSubDomains` | Igual | Igual |
 | Versión de TLS aceptada | 1.2 (`ECDHE-RSA-AES128-GCM-SHA256`); 1.3 no se negocia | 1.2; 1.3 no se negocia | Mismo ingreso |
 | Certificado | `*.inf.uct.cl` de Sectigo, vigente hasta el 19/02/2027 | Mismo | Mismo |
@@ -60,10 +60,10 @@ Observaciones: TLS 1.3 no está habilitado en el ingreso de la universidad; TLS 
 ### 4. Secretos
 
 - `.gitignore` excluye `.env` y `.env.*`, salvo `.env.example`. Los archivos versionados de ese tipo son solo `.env.example`, `apps/web/.env.example` y `apps/mobile/.env.example`.
-- Ni el árbol actual ni el historial de todas las ramas contienen claves con formato de Google OAuth (`GOCSPX-`), GitHub (`ghp_`), AWS (`AKIA`), Google API (`AIza`), Slack, Resend u OpenAI, ni bloques `PRIVATE KEY` (`git grep` y `git log --all -G`).
+- Ni el árbol actual ni el historial de todas las ramas contienen claves con formato de Google OAuth (`GOCSPX-`), GitHub (`ghp_`), AWS (`AKIA`), Google API (`AIza`), Slack, Resend u OpenAI, claves de administrador de Convex (`ceretime-prod|` seguido de hexadecimal, y las de despliegue `prod:`, `dev:` y `preview:`), ni bloques `PRIVATE KEY` (`git grep` y `git log --all -G`).
 - La CI toma los secretos de GitHub Actions (`CONVEX_SELF_HOSTED_ADMIN_KEY`, `KUBERO_TOKEN`, `VERCEL_TOKEN`, `DISCORD_BOT_TOKEN`) sin imprimirlos. El único flujo con `pull_request_target` (avisos a Discord) solo hace checkout de `.github/discord` desde `main`, con `contents: read`, y no ejecuta código de la PR.
 
-Límite: no se leyó el contenido de los `.env.example` (la configuración local del agente lo impide); se asume que solo traen nombres de variables, y debe confirmarlo quien revise.
+Los tres `.env.example` solo traen nombres de variables y los modos de demostración de Mobile, sin secretos. Lo comprobó quien revisó la PR, porque la configuración local del agente impide leerlos.
 
 ### 5. Dependencias
 
