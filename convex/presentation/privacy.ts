@@ -16,20 +16,27 @@ import {
   listOwnPrivacyRequests as listOwnPrivacyRequestsUseCase,
   listPrivacyRequests as listPrivacyRequestsUseCase,
 } from "../application/privacy/queries";
+import { ConvexError } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import {
   createPersonalDataExport,
+  createPrivacyRetentionException as createPrivacyRetentionExceptionInfra,
   getPersonalDataExport,
   listAccompanimentRequestsByStudent,
+  listActiveRetentionExceptionsForCategory,
+  listActiveRetentionExceptionsForSubject,
+  liftPrivacyRetentionException as liftPrivacyRetentionExceptionInfra,
   privacyBlockReader,
   privacyBlockWriter,
   privacyProfileReader,
   privacyRequestReader,
   privacyRequestStore,
+  upsertPrivacyRetentionRule as upsertPrivacyRetentionRuleInfra,
 } from "../infrastructure/privacy/repository";
 import {
+  privacyDataCategoryUnion,
   privacyRequestChannelUnion,
   privacyRequestContractVersionLiteral,
   privacyRequestKindUnion,
@@ -37,6 +44,8 @@ import {
   privacyResponseDeliveryChannelUnion,
   privacyResponseOutcomeUnion,
   privacyResponseRuleUnion,
+  privacyRetentionDispositionUnion,
+  privacyRetentionExceptionKindUnion,
   roleUnion,
 } from "../infrastructure/validators";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
@@ -406,5 +415,123 @@ export const downloadPersonalData = mutation({
       exportId: args.exportId,
     });
     return unwrapApiResult(result);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// TI2-174: configuración de conservación y excepciones
+// ---------------------------------------------------------------------------
+
+export const upsertPrivacyRetentionRule = mutation({
+  args: {
+    category: privacyDataCategoryUnion,
+    retentionDays: v.optional(v.number()),
+    disposition: privacyRetentionDispositionUnion,
+    legalBasisNote: v.optional(v.string()),
+    version: v.optional(version),
+  },
+  returns: v.object({
+    ruleId: v.id("privacyRetentionRules"),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const profile = await privacyProfileReader(ctx).findProfile(identity?.tokenIdentifier ?? null);
+    if (profile === null || profile.role !== "admin") {
+      throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    }
+    const result = await upsertPrivacyRetentionRuleInfra(ctx, {
+      category: args.category,
+      retentionDays: args.retentionDays,
+      disposition: args.disposition,
+      legalBasisNote: args.legalBasisNote,
+      updatedBy: profile._id,
+      updatedAt: Date.now(),
+    });
+    if (result.status !== "saved") {
+      throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    }
+    return { ruleId: result.ruleId };
+  },
+});
+
+export const createPrivacyRetentionException = mutation({
+  args: {
+    kind: privacyRetentionExceptionKindUnion,
+    category: privacyDataCategoryUnion,
+    subjectId: v.optional(v.id("users")),
+    privacyRequestId: v.optional(v.id("privacyRequests")),
+    reference: v.string(),
+    startsAt: v.number(),
+    expiresAt: v.optional(v.number()),
+    version: v.optional(version),
+  },
+  returns: v.object({
+    exceptionId: v.id("privacyRetentionExceptions"),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const profile = await privacyProfileReader(ctx).findProfile(identity?.tokenIdentifier ?? null);
+    if (profile === null || profile.role !== "admin") {
+      throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    }
+    const result = await createPrivacyRetentionExceptionInfra(ctx, {
+      kind: args.kind,
+      category: args.category,
+      subjectId: args.subjectId,
+      privacyRequestId: args.privacyRequestId,
+      reference: args.reference,
+      startsAt: args.startsAt,
+      expiresAt: args.expiresAt,
+      createdBy: profile._id,
+      createdAt: args.startsAt,
+    });
+    if (result.status !== "created") {
+      throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    }
+    return { exceptionId: result.exceptionId };
+  },
+});
+
+export const liftPrivacyRetentionException = mutation({
+  args: {
+    exceptionId: v.id("privacyRetentionExceptions"),
+    liftReason: v.string(),
+    version: v.optional(version),
+  },
+  returns: v.object({
+    exceptionId: v.id("privacyRetentionExceptions"),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const profile = await privacyProfileReader(ctx).findProfile(identity?.tokenIdentifier ?? null);
+    if (profile === null || profile.role !== "admin") {
+      throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    }
+    const result = await liftPrivacyRetentionExceptionInfra(ctx, {
+      exceptionId: args.exceptionId,
+      liftedBy: profile._id,
+      liftedAt: Date.now(),
+      liftReason: args.liftReason,
+    });
+    if (result.status !== "lifted" && result.status !== "already_lifted") {
+      throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
+    }
+    return { exceptionId: result.exceptionId };
+  },
+});
+
+export const listActivePrivacyRetentionExceptions = query({
+  args: {
+    category: privacyDataCategoryUnion,
+    subjectId: v.optional(v.id("users")),
+    now: v.number(),
+    version: v.optional(version),
+  },
+  returns: v.array(v.any()),
+  handler: async (ctx, args) => {
+    if (args.subjectId !== undefined) {
+      return await listActiveRetentionExceptionsForSubject(ctx, args.subjectId, args.now);
+    }
+    return await listActiveRetentionExceptionsForCategory(ctx, args.category, args.now);
   },
 });
