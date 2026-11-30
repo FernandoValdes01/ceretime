@@ -6,7 +6,7 @@ Superficie pública versionada para que el Profesional guarde y confirme el segu
 
 | Operación                                                         | Argumentos                                                                                                             | Devuelve                                                                            | Quién                                                                                   | Denegación                                                                                                                                                      |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presentation.follow_up.saveFollowUpRecord` (mutation)            | `appointmentId`, `agreements`, `tasks`, `nextSteps`, `suggestedNextAppointmentDate?`, `internalNote?`, `version: "v1"` | `{appointmentId}`                                                                   | Profesional con asignación activa, cuenta vigente y el acompañamiento `active`          | `unauthorized` sin permiso o con una atención ajena, inexistente o de otra tabla; `follow_up_fields_invalid` con datos inválidos; `conflict` con una atención que no admite seguimiento o un registro ya confirmado con otro contenido |
+| `presentation.follow_up.saveFollowUpRecord` (action)              | `appointmentId`, `agreements`, `tasks`, `nextSteps`, `suggestedNextAppointmentDate?`, `internalNote?`, `version: "v1"` | `{appointmentId}`                                                                   | Profesional con asignación activa, cuenta vigente y el acompañamiento `active`          | `unauthorized` sin permiso o con una atención ajena, inexistente o de otra tabla; `follow_up_fields_invalid` con datos inválidos; `conflict` con una atención que no admite seguimiento o un registro ya confirmado con otro contenido |
 | `presentation.follow_up.getFollowUpRecord` (query)                | `appointmentId`, `version: "v1"`                                                                                       | La proyección de la vista del rol, o `null` si la atención aún no tiene seguimiento | Estudiante dueño, Profesional con asignación activa y Practicante con asignación activa | `unauthorized` para el Administrador, sin sesión o con una atención ajena, inexistente o de otra tabla                                                          |
 | `presentation.follow_up.listAccompanimentFollowUpRecords` (query) | `accompanimentId`, `limit`, `cursor?`, `version: "v1"`                                                                 | `{items, hasMore, nextCursor, version}` con la vista del rol en cada elemento       | Los mismos roles que la lectura por atención                                            | `unauthorized` igual que la lectura por atención; `conflict` con un `limit` fuera de 1 a 20 o un `cursor` que Convex rechaza                                                                     |
 
@@ -93,11 +93,11 @@ Los errores usan el contrato común de TI2-88 (`ConvexError({ code, message })`)
 ## Ejemplos para Web y Mobile
 
 ```ts
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "./_generated/api";
 
-const saveFollowUp = useMutation(api.presentation.follow_up.saveFollowUpRecord);
+const saveFollowUp = useAction(api.presentation.follow_up.saveFollowUpRecord);
 
 try {
   await saveFollowUp({
