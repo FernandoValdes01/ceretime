@@ -118,4 +118,4 @@ Con la Web ya conectada a la instancia nueva, sigue el [procedimiento de arranqu
 - El Ingress de Kubero limita las peticiones a 1 MB y `convex deploy` responde `413`. En Redes de `ceretime-convex`, la anotación `nginx.ingress.kubernetes.io/proxy-body-size` con valor `64m` sube el límite.
 - Si los WebSockets se cortan cada pocos segundos o minutos, revisa el tiempo de espera del Ingress; el cliente de Convex vuelve a conectarse solo, pero los cortes frecuentes se notan en las suscripciones.
 - La Web de Vercel sigue apuntando al deployment de Convex Cloud, que deja de recibir despliegues desde este workflow. No debe usarse como producción.
-- Los respaldos no son automáticos. `bunx convex export --path <archivo>.zip --env-file $HOME\ceretime-prod.env` descarga una copia de la base.
+- Los respaldos no son automáticos. `bunx convex export --path <archivo>.zip --env-file $HOME\ceretime-prod.env` descarga una copia de la base sin cifrar, que incluye las sesiones y las cuentas de Better Auth. Cifra la copia apenas se descargue y guarda `BETTER_AUTH_SECRET` aparte, como indica «Recuperar» en [el procedimiento ante incidentes](../procedimiento-incidentes.md).
