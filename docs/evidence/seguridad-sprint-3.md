@@ -82,6 +82,39 @@ Límite: no se leyó el contenido de los `.env.example` (la configuración local
 
 Ninguno de los avisos que llegan a producción es explotable con la configuración actual según sus propias condiciones, pero conviene actualizar `better-auth`, `zod` y `seroval`. Decisión del 30/11/2026: `better-auth` se mantiene en 1.6.31 hasta después de la presentación, para no arriesgar el inicio de sesión. La actualización queda pendiente para una PR aparte, porque cambia dependencias compartidas por Web y Mobile y debe pasar la CI por separado.
 
+### 6. Restauración de un respaldo cifrado en un entorno aislado
+
+Ensayo del 30/11/2026 sobre el deployment de desarrollo propio de Convex Cloud, con el dataset ficticio y las cuentas institucionales del equipo que iniciaron sesión en él. Producción no se tocó.
+
+**Entorno aislado:** copia de `convex/` y `package.json` en una carpeta temporal fuera del repositorio, con las mismas versiones que el repositorio (`convex` 1.45.0, `better-auth` 1.6.31, `@convex-dev/better-auth` 0.12.5), y un deployment local anónimo (`CONVEX_AGENT_MODE=anonymous bunx convex dev`) en `127.0.0.1:3210`, sin cuenta de Convex ni conexión con la nube. Se descartó al terminar.
+
+| Paso | Comando | Tiempo | Resultado |
+| --- | --- | --- | --- |
+| Respaldo | `bunx convex export --path respaldo.zip` | No medido | Zip de 41 KB con 176 documentos en 24 tablas con datos (incluidas 4 del componente de Better Auth) |
+| Cifrado | `openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt` con una clave aleatoria de 48 bytes en un archivo | < 1 s | El archivo cifrado empieza con `Salted__` y no se puede abrir como zip; el zip en claro se borró después de cifrar |
+| Entorno | `bun install` y `bunx convex dev` en la copia | 33 s de instalación y 23 s del primer arranque, con la descarga del binario | El primer `push` falló (ver errores) |
+| Descifrado | `openssl enc -d` con la misma clave | < 1 s | El `sha256` coincide con el del zip original; con otra clave, `openssl` responde `bad decrypt` |
+| Importación | `bunx convex import --replace-all --yes` | 2,5 s | `Added 176 documents`, incluidas las tablas del componente |
+
+**Verificación:**
+
+- **Datos:** se exportó el deployment restaurado y se comparó con el respaldo documento por documento, con `_id` y `_creationTime`. Las 24 tablas con datos son idénticas.
+- **Relaciones:** los 264 campos que guardan identificadores de otros documentos (`studentId`, `accompanimentId`, `userId`, `requestId` y similares) apuntan a documentos que existen en la copia restaurada. No hay referencias rotas.
+- **Permisos:** con `bunx convex run --identity` sobre identidades del dataset ficticio:
+
+| Consulta | Sin identidad | Estudiante titular | Otro estudiante |
+| --- | --- | --- | --- |
+| `presentation/requests:getRequest` | `unauthorized` | Devuelve el detalle | `unauthorized` |
+| `presentation/accompaniments:getAccompaniment` | `unauthorized` | Devuelve el detalle | `unauthorized` |
+
+**Errores y hallazgos:**
+
+- El primer `push` al deployment local falló con `MissingEnvironmentVariables`: el backend exige `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `SITE_URL`. En el ensayo se cargaron valores ficticios. En una recuperación real hay que reponer los valores verdaderos, que no viajan en el respaldo.
+- El respaldo incluye las sesiones (20) y las cuentas (6) del componente de Better Auth. Los tokens OAuth van cifrados con `BETTER_AUTH_SECRET`: si se restaura con otro secreto, las sesiones y los tokens de Calendar dejan de servir y cada persona debe volver a iniciar sesión y vincular Calendar. Por eso `BETTER_AUTH_SECRET` debe respaldarse aparte, en un gestor de secretos, y nunca junto al zip.
+- Como trae sesiones vigentes, el zip es tan sensible como la base y debe guardarse siempre cifrado, con la clave en un lugar distinto.
+- La copia del repositorio no se pudo instalar tal cual: hubo que quitar `workspaces` y los parches de Mobile del `package.json` de la copia. No afecta a producción, que se construye con `docker/convex`.
+- No se midió una restauración con el volumen de producción ni sobre Kubero; los tiempos solo valen para este volumen.
+
 ## Aprobaciones pendientes
 
 Fuera del alcance de TI2-180 y a cargo de la UCT: responsables, canales, evaluación de riesgo, comunicaciones y tiempos de respuesta ante incidentes (`docs/producto/ley-21719.md`).
