@@ -209,7 +209,7 @@ test("retirar la sala conserva la atención y avisa a la futura", async () => {
   const { spaceId, futureId, pastId } = await seedAgenda(t);
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
 
-  await asAdmin.mutation(api.presentation.spaces.setSpaceActive, {
+  await asAdmin.action(api.presentation.spaces.setSpaceActive, {
     spaceId,
     isActive: false,
     version: "v1",
@@ -252,7 +252,7 @@ test("administración lista salas retiradas para reactivarlas", async () => {
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
   const asStudent = t.withIdentity(identityFor("ti156-est"));
 
-  await asAdmin.mutation(api.presentation.spaces.setSpaceActive, {
+  await asAdmin.action(api.presentation.spaces.setSpaceActive, {
     spaceId,
     isActive: false,
     version: "v1",
@@ -363,7 +363,7 @@ test("cambiar la ubicación avisa a todas aunque sigan compatibles", async () =>
   const { spaceId, futureId } = await seedAgenda(t);
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
 
-  await asAdmin.mutation(api.presentation.spaces.updateSpace, {
+  await asAdmin.action(api.presentation.spaces.updateSpace, {
     spaceId,
     campus: "Campus Ficticio",
     building: "Edificio Ficticio",
@@ -384,7 +384,7 @@ test("cambiar solo condiciones avisa únicamente a la que deja de ser compatible
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
 
   // Agrega una condición sin quitar la que cubre: sigue compatible, no avisa.
-  await asAdmin.mutation(api.presentation.spaces.updateSpace, {
+  await asAdmin.action(api.presentation.spaces.updateSpace, {
     spaceId,
     campus: "Campus Ficticio",
     building: "Edificio Ficticio",
@@ -397,7 +397,7 @@ test("cambiar solo condiciones avisa únicamente a la que deja de ser compatible
   expect(await notificationKindsFor(t, futureId)).toEqual([]);
 
   // Quita la que cubre: deja de ser compatible y avisa una sola vez por destinatario.
-  await asAdmin.mutation(api.presentation.spaces.updateSpace, {
+  await asAdmin.action(api.presentation.spaces.updateSpace, {
     spaceId,
     campus: "Campus Ficticio",
     building: "Edificio Ficticio",

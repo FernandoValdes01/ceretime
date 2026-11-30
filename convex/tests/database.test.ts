@@ -717,7 +717,7 @@ test("practicante no recupera recursos fuera de sus asignaciones", async () => {
     }),
   ).rejects.toThrow("No autorizado");
   await expect(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId: accA,
       paginationOpts: { numItems: 10, cursor: null },
     }),

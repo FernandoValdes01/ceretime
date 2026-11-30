@@ -236,14 +236,14 @@ test("TI2-160: desactivar push solo borra suscripciones propias y exige sesión 
 
   // Otra persona no puede desactivar la suscripción de u1.
   await expect(
-    u2.mutation(api.presentation.notifications.deactivatePushSubscription, {
+    u2.action(api.presentation.notifications.deactivatePushSubscription, {
       endpoint: sub1.endpoint,
     }),
   ).resolves.toEqual({ deleted: false });
 
   // El dueño sí puede desactivarla.
   await expect(
-    u1.mutation(api.presentation.notifications.deactivatePushSubscription, {
+    u1.action(api.presentation.notifications.deactivatePushSubscription, {
       endpoint: sub1.endpoint,
     }),
   ).resolves.toEqual({ deleted: true });
@@ -407,7 +407,7 @@ test("TI2-160: aplica el límite de 20 suscripciones por persona y rechaza la n�
 
   // Al retirar una suscripción anterior, la nueva puede activarse.
   await expect(
-    student.mutation(api.presentation.notifications.deactivatePushSubscription, {
+    student.action(api.presentation.notifications.deactivatePushSubscription, {
       endpoint: firstSub.endpoint,
     }),
   ).resolves.toEqual({ deleted: true });

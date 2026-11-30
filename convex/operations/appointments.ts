@@ -1,12 +1,16 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import { internalMutation } from "../_generated/server";
+import { internalMutation, internalQuery } from "../_generated/server";
 import { expireOverdueJustifications as expireOverdueJustificationsUseCase } from "../application/appointments/changes";
+import { getOnlineAccess as getOnlineAccessUseCase } from "../application/appointments/online_access";
+import { APPOINTMENT_CONTRACT_VERSION } from "../domain/appointments/appointment";
 import {
   appointmentTransitionRepository,
+  onlineAccessReader,
   pendingJustificationsReader,
 } from "../infrastructure/appointments/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
+import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
 
 /**
  * Despacho del cierre automático de justificaciones vencidas (TI2-147).
@@ -49,5 +53,54 @@ export const expireOverdueJustifications = internalMutation({
       );
     }
     return { expired: result.expired, cursor: result.cursor, isDone: result.isDone };
+  },
+});
+
+const onlineAccessViewValidator = v.union(
+  v.object({ status: v.literal("pending"), version: v.literal(APPOINTMENT_CONTRACT_VERSION) }),
+  v.object({
+    status: v.literal("available"),
+    link: v.string(),
+    version: v.literal(APPOINTMENT_CONTRACT_VERSION),
+  }),
+  v.object({
+    status: v.literal("not_applicable"),
+    version: v.literal(APPOINTMENT_CONTRACT_VERSION),
+  }),
+);
+
+/**
+ * Lectura interna del acceso en línea para auditar accesos permitidos y
+ * rechazados desde `presentation/appointments.getOnlineAccess` (TI2-176).
+ */
+export const readOnlineAccess = internalQuery({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    appointmentId: v.string(),
+  },
+  returns: v.union(
+    v.object({
+      status: v.literal("ok"),
+      data: onlineAccessViewValidator,
+      normalizedAppointmentId: v.union(v.id("appointments"), v.null()),
+    }),
+    v.object({
+      status: v.literal("error"),
+      error: v.object({ code: v.string(), message: v.string() }),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const result = await getOnlineAccessUseCase(
+      { auth: privacyAwareAuthorizationReader(ctx), appointments: onlineAccessReader(ctx) },
+      { tokenIdentifier: args.tokenIdentifier, appointmentId: args.appointmentId },
+    );
+    if (result.status === "error") {
+      return { status: "error" as const, error: result.error };
+    }
+    return {
+      status: "ok" as const,
+      data: { ...result.data, version: APPOINTMENT_CONTRACT_VERSION },
+      normalizedAppointmentId: ctx.db.normalizeId("appointments", args.appointmentId),
+    };
   },
 });

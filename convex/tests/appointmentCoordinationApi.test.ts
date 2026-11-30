@@ -373,10 +373,10 @@ test(
 
     // Mientras no hay enlace, los participantes ven la atención pendiente.
     for (const caller of [asStudent, asResponsible, asAdditional]) {
-      expect(await caller.query(get, read)).toEqual({ status: "pending", version: "v1" });
+      expect(await caller.action(get, read)).toEqual({ status: "pending", version: "v1" });
     }
     for (const caller of strangers) {
-      expect(await publicError(caller.query(get, read))).toStrictEqual(DENIED);
+      expect(await publicError(caller.action(get, read))).toStrictEqual(DENIED);
     }
 
     // Solo un profesional de la atención lo agrega, con un enlace de Meet válido.
@@ -396,7 +396,7 @@ test(
     expect(await notifications()).toHaveLength(0);
 
     await asAdditional.mutation(set, { ...read, link: `${LINK}?origen=copia` });
-    expect(await asStudent.query(get, read)).toEqual({
+    expect(await asStudent.action(get, read)).toEqual({
       status: "available",
       link: LINK,
       version: "v1",
@@ -459,7 +459,7 @@ test(
 
     // Cancelada la atención, el enlace deja de entregarse y no se cambia.
     await asStudent.mutation(api.presentation.appointments.cancelAppointment, read);
-    expect(await asStudent.query(get, read)).toEqual({ status: "not_applicable", version: "v1" });
+    expect(await asStudent.action(get, read)).toEqual({ status: "not_applicable", version: "v1" });
     expect(await publicError(asResponsible.mutation(set, { ...read, link: LINK }))).toStrictEqual(
       CONFLICT,
     );

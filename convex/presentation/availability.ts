@@ -1,17 +1,17 @@
 import { v } from "convex/values";
+import { internal } from "../_generated/api";
 import { recordOperationAudit } from "../application/audit/recorder";
 import {
   listBookableProfessionals as listBookableProfessionalsUseCase,
   listOwnAvailability as listOwnAvailabilityUseCase,
   publishAvailabilityBlock,
   publishAvailabilityException,
-  removeAvailabilityException,
   searchAvailabilitySlots,
   setAvailabilityBlockActive,
   updateAvailabilityBlock,
 } from "../application/availability/availability";
 import { searchAccompanimentSlots as searchAccompanimentSlotsUseCase } from "../application/availability/accompaniment_slots";
-import { mutation, query } from "../_generated/server";
+import { action, mutation, query } from "../_generated/server";
 import {
   AGENDA_TIME_ZONE,
   AVAILABILITY_CONTRACT_VERSION,
@@ -37,6 +37,7 @@ import {
   officialChannelValidator,
   spaceFieldsShape,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult as unwrap } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -210,36 +211,22 @@ export const publishException = mutation({
   },
 });
 
-/** Retira una excepción propia. */
-export const removeException = mutation({
+/** Retira una excepción propia y audita tanto la eliminación como rechazos. */
+export const removeException = action({
   args: { exceptionId: v.string(), version },
   returns: v.null(),
-  handler: async (ctx, { exceptionId }) => {
+  handler: async (ctx, { exceptionId }): Promise<null> => {
     const identity = await ctx.auth.getUserIdentity();
-    const removed = unwrap(
-      await removeAvailabilityException(
-        privacyAwareAuthorizationReader(ctx),
-        { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, exceptionId },
-        {
-          future: futureAppointmentsReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "availability:exception_deleted",
-        resourceType: "availability",
-        resourceId: exceptionId,
-        result: "deleted",
-      },
-    );
-    return removed;
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.availability.removeException, {
+      tokenIdentifier,
+      exceptionId,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "availability:exception_deleted",
+      resourceType: "availability",
+    });
   },
 });
 

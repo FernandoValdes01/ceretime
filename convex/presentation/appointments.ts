@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import {
   addAppointmentToGoogleCalendar as addAppointmentToGoogleCalendarUseCase,
@@ -10,10 +10,7 @@ import {
 } from "../application/calendar/calendar";
 import { recordOperationAudit } from "../application/audit/recorder";
 import { bookAppointment as bookAppointmentUseCase } from "../application/appointments/booking";
-import {
-  getOnlineAccess as getOnlineAccessUseCase,
-  setOnlineAccessLink as setOnlineAccessLinkUseCase,
-} from "../application/appointments/online_access";
+import { setOnlineAccessLink as setOnlineAccessLinkUseCase } from "../application/appointments/online_access";
 import {
   cancelAppointment as cancelAppointmentUseCase,
   recordAppointmentAttendance as recordAppointmentAttendanceUseCase,
@@ -46,7 +43,6 @@ import {
   appointmentOccupier,
   appointmentParticipantsReader,
   appointmentTransitionRepository,
-  onlineAccessReader,
   onlineAccessStore,
 } from "../infrastructure/appointments/repository";
 import { availabilityReader } from "../infrastructure/availability/repository";
@@ -67,6 +63,7 @@ import {
   justificationReviewUnion,
   modalityUnion,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -734,26 +731,52 @@ const onlineAccessViewValidator = v.union(
   }),
 );
 
+type PublicOnlineAccessView = Infer<typeof onlineAccessViewValidator>;
+
 /**
- * Acceso en línea de una atención para sus participantes (TI2-142): el
- * Estudiante dueño y cada profesional, responsable o adicional. Los listados
- * de agenda nunca traen el enlace; quien no participa recibe `unauthorized`
- * sin saber si la atención existe ni si tiene enlace.
+ * Acceso en línea de una atención para sus participantes (TI2-142, TI2-176):
+ * el Estudiante dueño y cada profesional, responsable o adicional. Audita en
+ * el servidor tanto la lectura permitida (`allowed`) como los rechazos
+ * (`denied`). Los listados de agenda nunca traen el enlace; quien no participa
+ * recibe `unauthorized` sin saber si la atención existe ni si tiene enlace.
  */
-export const getOnlineAccess = query({
+export const getOnlineAccess = action({
   args: {
     appointmentId: v.string(),
     version: v.literal(APPOINTMENT_CONTRACT_VERSION),
   },
   returns: onlineAccessViewValidator,
-  handler: async (ctx, { version: _version, appointmentId }) => {
+  handler: async (ctx, { version: _version, appointmentId }): Promise<PublicOnlineAccessView> => {
     const identity = await ctx.auth.getUserIdentity();
-    const view = unwrapApiResult(
-      await getOnlineAccessUseCase(
-        { auth: privacyAwareAuthorizationReader(ctx), appointments: onlineAccessReader(ctx) },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, appointmentId },
-      ),
-    );
-    return { ...view, version: APPOINTMENT_CONTRACT_VERSION };
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const outcome = await ctx.runQuery(internal.operations.appointments.readOnlineAccess, {
+      tokenIdentifier,
+      appointmentId,
+    });
+    if (outcome.status === "error") {
+      return await unwrapAuditedActionResult(ctx, outcome, {
+        tokenIdentifier,
+        action: "appointment:online_access_read",
+        resourceType: "appointment",
+      });
+    }
+    const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+      tokenIdentifier,
+    });
+    await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+      action: "appointment:online_access_read",
+      ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+      actorRole: actor.actorRole,
+      resourceType: "appointment",
+      ...(outcome.normalizedAppointmentId === null
+        ? {}
+        : {
+            resourceId: outcome.normalizedAppointmentId,
+            appointmentId: outcome.normalizedAppointmentId,
+          }),
+      result: "allowed",
+      occurredAt: Date.now(),
+    });
+    return outcome.data;
   },
 });

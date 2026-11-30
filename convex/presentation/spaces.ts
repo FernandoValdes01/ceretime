@@ -1,29 +1,15 @@
-import { v } from "convex/values";
-import { recordOperationAudit } from "../application/audit/recorder";
-import {
-  createSpaceCatalogEntry,
-  getSpaceCatalogEntry,
-  setSpaceCatalogActive,
-  updateSpaceCatalogEntry,
-} from "../application/spaces/mutations";
+import { v, type Infer } from "convex/values";
+import { internal } from "../_generated/api";
+import { getSpaceCatalogEntry } from "../application/spaces/mutations";
 import {
   listInactiveSpaceCatalogUseCase,
   listSpaceCatalogUseCase,
 } from "../application/spaces/queries";
-import { mutation, query } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import { SPACE_CATALOG_CONTRACT_VERSION } from "../domain/spaces/space";
-import { accompanimentNeedsAtDateReader } from "../infrastructure/accompaniments/repository";
-import { futureAppointmentsReader } from "../infrastructure/appointments/repository";
-import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
-import { availabilityReader } from "../infrastructure/availability/repository";
-import { notificationEventRecorder } from "../infrastructure/notifications/repository";
-import {
-  compatibilitySpaceSource,
-  spaceCatalogReader,
-  spaceReader,
-  spaceWriter,
-} from "../infrastructure/spaces/repository";
+import { spaceCatalogReader, spaceReader } from "../infrastructure/spaces/repository";
 import { spaceFieldsShape } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult as unwrap } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -103,117 +89,70 @@ export const listSpaces = query({
  * existencia y `conflict` para el duplicado lógico, sin borrar historial.
  */
 
+type PublicManagedSpace = Infer<typeof managedSpaceValidator>;
+
 /** Crea una sala vigente con su resumen legible y su vigencia. */
-export const createSpace = mutation({
+export const createSpace = action({
   args: { ...spaceFields },
   returns: managedSpaceValidator,
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<PublicManagedSpace> => {
     const identity = await ctx.auth.getUserIdentity();
-    const created = unwrap(
-      await createSpaceCatalogEntry(
-        privacyAwareAuthorizationReader(ctx),
-        { ...spaceReader(ctx), ...spaceWriter(ctx) },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          ...args,
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "space:created",
-        resourceType: "space",
-        resourceId: created.space.id,
-        result: "succeeded",
-      },
-    );
-    return created;
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.spaces.createSpace, {
+      tokenIdentifier,
+      ...args,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "space:created",
+      resourceType: "space",
+    });
   },
 });
 
 /** Reemplaza los campos de una sala sin cambiar su vigencia. */
-export const updateSpace = mutation({
+export const updateSpace = action({
   args: { spaceId: v.string(), ...spaceFields },
   returns: managedSpaceValidator,
-  handler: async (ctx, { spaceId, version: _version, ...fields }) => {
+  handler: async (ctx, { spaceId, version: _version, ...fields }): Promise<PublicManagedSpace> => {
     const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrap(
-      await updateSpaceCatalogEntry(
-        privacyAwareAuthorizationReader(ctx),
-        { ...spaceReader(ctx), ...spaceWriter(ctx) },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          version: SPACE_CATALOG_CONTRACT_VERSION,
-          spaceId,
-          ...fields,
-        },
-        {
-          future: futureAppointmentsReader(ctx),
-          auth: privacyAwareAuthorizationReader(ctx),
-          availability: availabilityReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "space:updated",
-        resourceType: "space",
-        resourceId: updated.space.id,
-        result: "succeeded",
-      },
-    );
-    return updated;
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.spaces.updateSpace, {
+      tokenIdentifier,
+      spaceId,
+      version: SPACE_CATALOG_CONTRACT_VERSION,
+      ...fields,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "space:updated",
+      resourceType: "space",
+    });
   },
 });
 
 /** Retira o reactiva una sala sin borrarla, avisando a futuras afectadas. */
-export const setSpaceActive = mutation({
+export const setSpaceActive = action({
   args: {
     spaceId: v.string(),
     isActive: v.boolean(),
     version: v.literal(SPACE_CATALOG_CONTRACT_VERSION),
   },
   returns: managedSpaceValidator,
-  handler: async (ctx, { spaceId, isActive }) => {
+  handler: async (ctx, { spaceId, isActive }): Promise<PublicManagedSpace> => {
     const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrap(
-      await setSpaceCatalogActive(
-        privacyAwareAuthorizationReader(ctx),
-        { ...spaceReader(ctx), ...spaceWriter(ctx) },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          version: SPACE_CATALOG_CONTRACT_VERSION,
-          spaceId,
-          isActive,
-        },
-        {
-          future: futureAppointmentsReader(ctx),
-          auth: privacyAwareAuthorizationReader(ctx),
-          availability: availabilityReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "space:status_changed",
-        resourceType: "space",
-        resourceId: updated.space.id,
-        result: "succeeded",
-      },
-    );
-    return updated;
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.spaces.setSpaceActive, {
+      tokenIdentifier,
+      spaceId,
+      isActive,
+      version: SPACE_CATALOG_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "space:status_changed",
+      resourceType: "space",
+    });
   },
 });
 

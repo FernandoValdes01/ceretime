@@ -1,29 +1,20 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
+import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { mutation, query } from "../_generated/server";
-import { recordOperationAudit } from "../application/audit/recorder";
+import type { QueryCtx } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import type {
   ReportActorReader,
-  ReportExportRecorder,
   ReportSamplesReader,
   ReportSettingsReader,
-  ReportSettingsWriter,
 } from "../application/reports/ports";
-import {
-  exportAggregateReportUseCase,
-  getAggregateReportUseCase,
-  updateMinimumGroupSizeUseCase,
-} from "../application/reports/use_cases";
+import { getAggregateReportUseCase } from "../application/reports/use_cases";
 import { AGENDA_TIME_ZONE } from "../domain/availability/availability";
 import { findProfileByTokenIdentifier } from "../infrastructure/accounts/repository";
-import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   readBoundedAppointmentSamples,
   readBoundedRequestSamples,
   readMinimumGroupSize,
-  recordReportExport,
-  saveMinimumGroupSizeWithAudit,
 } from "../infrastructure/reports/repository";
 import {
   aggregateCountCellValidator,
@@ -34,6 +25,7 @@ import {
   reportSuppressionReasonUnion,
   requestStatusUnion,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
 
 /**
@@ -102,7 +94,7 @@ const aggregateReportValidator = v.object({
   }),
 });
 
-function reportActorReader(ctx: QueryCtx | MutationCtx): ReportActorReader<Id<"users">> {
+function reportActorReader(ctx: QueryCtx): ReportActorReader<Id<"users">> {
   return {
     findByTokenIdentifier: async (tokenIdentifier) => {
       const profile = await findProfileByTokenIdentifier(ctx, tokenIdentifier);
@@ -117,33 +109,16 @@ function reportActorReader(ctx: QueryCtx | MutationCtx): ReportActorReader<Id<"u
   };
 }
 
-function reportSettingsReader(ctx: QueryCtx | MutationCtx): ReportSettingsReader {
+function reportSettingsReader(ctx: QueryCtx): ReportSettingsReader {
   return {
     readMinimumGroupSize: () => readMinimumGroupSize(ctx),
   };
 }
 
-function reportSettingsWriter(
-  ctx: MutationCtx,
-): ReportSettingsWriter<Id<"users">, Id<"reportThresholdChanges">> {
-  return {
-    readMinimumGroupSize: () => readMinimumGroupSize(ctx),
-    saveMinimumGroupSizeWithAudit: (input) => saveMinimumGroupSizeWithAudit(ctx, input),
-  };
-}
-
-function reportSamplesReader(ctx: QueryCtx | MutationCtx): ReportSamplesReader {
+function reportSamplesReader(ctx: QueryCtx): ReportSamplesReader {
   return {
     readRequestSamples: (input) => readBoundedRequestSamples(ctx, input),
     readAppointmentSamples: (input) => readBoundedAppointmentSamples(ctx, input),
-  };
-}
-
-function reportExportRecorder(
-  ctx: MutationCtx,
-): ReportExportRecorder<Id<"users">, Id<"reportExports">> {
-  return {
-    recordExport: (input) => recordReportExport(ctx, input),
   };
 }
 
@@ -174,98 +149,75 @@ export const getAggregateReport = query({
   },
 });
 
+const exportedAggregateReportValidator = v.object({
+  exportId: v.id("reportExports"),
+  exportedAt: v.number(),
+  format: reportExportFormatUnion,
+  fileName: v.string(),
+  content: v.string(),
+  report: aggregateReportValidator,
+});
+
+const minimumGroupSizeUpdateValidator = v.object({
+  previousThreshold: v.number(),
+  newThreshold: v.number(),
+  auditEventId: v.union(v.id("reportThresholdChanges"), v.null()),
+});
+
+type PublicExportedAggregateReport = Infer<typeof exportedAggregateReportValidator>;
+type PublicMinimumGroupSizeUpdate = Infer<typeof minimumGroupSizeUpdateValidator>;
+
 /**
  * Exporta el reporte agregado en CSV o JSON y registra la exportación en
- * `reportExports`. Solo Administrador.
+ * `reportExports` y en la bitácora de auditoría (incluidos rechazos). Solo
+ * Administrador.
  */
-export const exportAggregateReport = mutation({
+export const exportAggregateReport = action({
   args: {
     from: v.string(),
     to: v.string(),
     modality: v.optional(reportModalityFilterUnion),
     format: reportExportFormatUnion,
   },
-  returns: v.object({
-    exportId: v.id("reportExports"),
-    exportedAt: v.number(),
-    format: reportExportFormatUnion,
-    fileName: v.string(),
-    content: v.string(),
-    report: aggregateReportValidator,
-  }),
-  handler: async (ctx, args) => {
+  returns: exportedAggregateReportValidator,
+  handler: async (ctx, args): Promise<PublicExportedAggregateReport> => {
     const identity = await ctx.auth.getUserIdentity();
-    const result = await exportAggregateReportUseCase(
-      {
-        actors: reportActorReader(ctx),
-        settings: reportSettingsReader(ctx),
-        samples: reportSamplesReader(ctx),
-        exports: reportExportRecorder(ctx),
-        now: Date.now,
-      },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        from: args.from,
-        to: args.to,
-        modality: args.modality,
-        format: args.format,
-      },
-    );
-    const exported = unwrapApiResult(result);
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "report:exported",
-        resourceType: "report",
-        resourceId: exported.exportId,
-        result: "succeeded",
-        occurredAt: exported.exportedAt,
-      },
-    );
-    return exported;
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.reports.exportAggregateReport, {
+      tokenIdentifier,
+      from: args.from,
+      to: args.to,
+      ...(args.modality === undefined ? {} : { modality: args.modality }),
+      format: args.format,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "report:exported",
+      resourceType: "report",
+    });
   },
 });
 
 /**
- * Configura el tamaño mínimo de grupo (>= 5) y registra cada cambio en
- * `reportThresholdChanges`. Solo Administrador.
+ * Configura el tamaño mínimo de grupo (>= 5) y registra cada cambio y cada
+ * rechazo en auditoría. Solo Administrador.
  */
-export const updateMinimumGroupSize = mutation({
+export const updateMinimumGroupSize = action({
   args: {
     minimumGroupSize: v.number(),
   },
-  returns: v.object({
-    previousThreshold: v.number(),
-    newThreshold: v.number(),
-    auditEventId: v.union(v.id("reportThresholdChanges"), v.null()),
-  }),
-  handler: async (ctx, args) => {
+  returns: minimumGroupSizeUpdateValidator,
+  handler: async (ctx, args): Promise<PublicMinimumGroupSizeUpdate> => {
     const identity = await ctx.auth.getUserIdentity();
-    const result = await updateMinimumGroupSizeUseCase(
-      {
-        actors: reportActorReader(ctx),
-        settings: reportSettingsWriter(ctx),
-        now: Date.now,
-      },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        minimumGroupSize: args.minimumGroupSize,
-      },
-    );
-    const updated = unwrapApiResult(result);
-    if (updated.auditEventId !== null) {
-      await recordOperationAudit(
-        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          action: "report:threshold_updated",
-          resourceType: "report",
-          resourceId: updated.auditEventId,
-          result: "succeeded",
-        },
-      );
-    }
-    return updated;
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.reports.updateMinimumGroupSize, {
+      tokenIdentifier,
+      minimumGroupSize: args.minimumGroupSize,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "report:threshold_updated",
+      resourceType: "report",
+    });
   },
 });

@@ -3835,7 +3835,7 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
     // Agenda: el Administrador registra una sala que cubre la necesidad, el
     // Profesional publica su bloque en ella y dos reservas simultáneas del
     // Estudiante por el mismo cupo dejan una sola atención.
-    const { space } = await as("admin").mutation(api.presentation.spaces.createSpace, {
+    const { space } = await as("admin").action(api.presentation.spaces.createSpace, {
       campus: "Campus Ficticio",
       building: "Edificio Ficticio",
       floor: "Piso 1",
@@ -3910,7 +3910,7 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
       outcome: "completed",
       version: APPOINTMENT_CONTRACT_VERSION,
     });
-    await as("professional").mutation(api.presentation.follow_up.saveFollowUpRecord, {
+    await as("professional").action(api.presentation.follow_up.saveFollowUpRecord, {
       appointmentId,
       agreements: [{ description: "Acuerdo ficticio" }],
       tasks: [{ description: "Tarea ficticia", responsible: "student", status: "pending" }],

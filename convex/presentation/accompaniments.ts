@@ -1,5 +1,5 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import {
   assignAccompaniment,
   revokeAccompaniment,
@@ -9,7 +9,6 @@ import {
 import { updateAccompanimentNeeds as updateAccompanimentNeedsUseCase } from "../application/accompaniments/needs";
 import {
   getAccompanimentDetail,
-  getInternalNotesUseCase,
   listAssignedAccompanimentsUseCase,
   listOwnedAccompanimentsUseCase,
 } from "../application/accompaniments/queries";
@@ -22,8 +21,9 @@ import {
   reactivateAccompaniment as reactivateAccompanimentUseCase,
 } from "../application/accompaniments/status";
 import { recordOperationAudit } from "../application/audit/recorder";
-import { mutation, query, type MutationCtx } from "../_generated/server";
+import { action, mutation, query, type MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
+import { unauthorizedError } from "../domain/errors/api_error";
 import {
   accompanimentAssignmentStore,
   accompanimentInternsReader,
@@ -247,17 +247,50 @@ export const listAccompanimentInterns = query({
   },
 });
 
+const internalNotesPageValidator = paginationResultValidator(internalNoteValidator);
+type PublicInternalNotesPage = Infer<typeof internalNotesPageValidator>;
+
 /**
- * Lee notas internas breves, paginadas. Solo Profesional con asignación
- * activa. Estudiante, Practicante y Administrador siempre reciben
- * denegación.
+ * Lee notas internas breves, paginadas, y audita en el servidor tanto los
+ * accesos permitidos (`allowed`) como los rechazos (`denied`) (TI2-176). Solo
+ * Profesional con asignación activa. Estudiante, Practicante y Administrador
+ * siempre reciben denegación.
  */
-export const getInternalNotes = query({
+export const getInternalNotes = action({
   args: { accompanimentId: v.id("accompaniments"), paginationOpts: paginationOptsValidator },
-  returns: paginationResultValidator(internalNoteValidator),
-  handler: async (ctx, args) => {
+  returns: internalNotesPageValidator,
+  handler: async (ctx, args): Promise<PublicInternalNotesPage> => {
     const identity = await ctx.auth.getUserIdentity();
-    return await getInternalNotesUseCase(accompanimentReadStore(ctx), identity, args);
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const outcome = await ctx.runQuery(internal.operations.accompaniments.readInternalNotes, {
+      tokenIdentifier,
+      accompanimentId: args.accompanimentId,
+      paginationOpts: args.paginationOpts,
+    });
+    const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+      tokenIdentifier,
+    });
+    if (outcome.status === "denied") {
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "internal_note:read",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "internal_note",
+        result: "denied",
+        occurredAt: Date.now(),
+      });
+      return unwrapApiResult({ status: "error", error: unauthorizedError() });
+    }
+    await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+      action: "internal_note:read",
+      ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+      actorRole: actor.actorRole,
+      resourceType: "internal_note",
+      resourceId: args.accompanimentId,
+      result: "allowed",
+      occurredAt: Date.now(),
+    });
+    return outcome.data;
   },
 });
 

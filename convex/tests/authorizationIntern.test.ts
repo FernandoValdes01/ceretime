@@ -155,7 +155,7 @@ test("practicante habilitado con asignación explícita lee minimizado sin datos
   expect(result).not.toHaveProperty("studentId");
 
   await expect(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: pageOpts(10),
     }),

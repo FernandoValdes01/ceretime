@@ -1376,7 +1376,7 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
     UNAUTHORIZED.message,
   );
   await expect(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: { numItems: 10, cursor: null },
     }),

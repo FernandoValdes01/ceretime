@@ -602,7 +602,7 @@ test("TI2-111: el profesional publica y retira sus excepciones", async () => {
   expect(exceptions[2]).toMatchObject({ kind: "added", startMinute: 600, endMinute: 660 });
 
   expect(
-    await asPro.mutation(api.presentation.availability.removeException, {
+    await asPro.action(api.presentation.availability.removeException, {
       exceptionId: dayOff.exceptionId,
       version: "v1",
     }),
@@ -706,7 +706,7 @@ test("TI2-111: un bloque o una excepción ajena responde igual que una inexisten
   for (const target of [exceptionId, "no-existe", ownerId]) {
     expect(
       await ti111PublicError(
-        asStranger.mutation(api.presentation.availability.removeException, {
+        asStranger.action(api.presentation.availability.removeException, {
           exceptionId: target,
           version: "v1",
         }),
@@ -834,7 +834,7 @@ test("TI2-111: cada mutation de disponibilidad exige la versión v1 del contrato
         version,
       } as never),
     removeException: (version?: string) =>
-      asPro.mutation(api.presentation.availability.removeException, {
+      asPro.action(api.presentation.availability.removeException, {
         exceptionId,
         version,
       } as never),

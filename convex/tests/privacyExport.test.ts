@@ -50,15 +50,15 @@ test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", 
   const asStudent = t.withIdentity(identityFor("ti173-est"));
   const asAdmin = t.withIdentity(identityFor("ti173-adm"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "portability",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Se concede.",
@@ -75,7 +75,7 @@ test("TI2-173: la exportación trae claves exactas y excluye notas y terceros", 
     });
   });
 
-  const result = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  const result = await asStudent.action(privacyApi.exportPersonalData, { version: VERSION });
   const data = JSON.parse(result.content);
   expect(Object.keys(data).sort()).toEqual(
     ["accompanimentRequests", "exportedAt", "privacyRequests", "profile"].sort(),
@@ -101,15 +101,15 @@ test("TI2-173: un bloqueo de accompaniment_requests excluye esa sección", async
   const asStudent = t.withIdentity(identityFor("ti173-blk2"));
   const asAdmin = t.withIdentity(identityFor("ti173-adm3"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "portability",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Se concede.",
@@ -128,7 +128,7 @@ test("TI2-173: un bloqueo de accompaniment_requests excluye esa sección", async
     });
   });
 
-  const result = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  const result = await asStudent.action(privacyApi.exportPersonalData, { version: VERSION });
   const data = JSON.parse(result.content);
   expect(data).not.toHaveProperty("accompanimentRequests");
 });
@@ -141,15 +141,15 @@ test("TI2-173: la descarga no entrega accompanimentRequests con bloqueo vigente"
   const asStudent = t.withIdentity(identityFor("ti173-dl"));
   const asAdmin = t.withIdentity(identityFor("ti173-dladm"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "portability",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Se concede.",
@@ -166,7 +166,7 @@ test("TI2-173: la descarga no entrega accompanimentRequests con bloqueo vigente"
     });
   });
 
-  const exported = await asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  const exported = await asStudent.action(privacyApi.exportPersonalData, { version: VERSION });
   expect(JSON.parse(exported.content)).toHaveProperty("accompanimentRequests");
 
   await t.run(async (ctx: any) => {
@@ -181,7 +181,7 @@ test("TI2-173: la descarga no entrega accompanimentRequests con bloqueo vigente"
     });
   });
 
-  const downloaded = await asStudent.mutation(privacyApi.downloadPersonalData, {
+  const downloaded = await asStudent.action(privacyApi.downloadPersonalData, {
     exportId: exported.exportId,
   });
   const data = JSON.parse(downloaded.content);
@@ -195,9 +195,9 @@ test("TI2-173: otra persona no puede usar la descarga", async () => {
   const asA = t.withIdentity(identityFor("ti173-a"));
   const asB = t.withIdentity(identityFor("ti173-b"));
 
-  const result = await asA.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  const result = await asA.action(privacyApi.exportPersonalData, { version: VERSION });
   await expect(
-    asB.mutation(privacyApi.downloadPersonalData, { exportId: result.exportId }),
+    asB.action(privacyApi.downloadPersonalData, { exportId: result.exportId }),
   ).rejects.toThrow("unauthorized");
 });
 
@@ -219,7 +219,7 @@ test("TI2-173: un bloqueo vigente detiene la exportación", async () => {
   });
 
   await expect(
-    asStudent.mutation(privacyApi.exportPersonalData, { version: VERSION }),
+    asStudent.action(privacyApi.exportPersonalData, { version: VERSION }),
   ).rejects.toThrow("conflict");
 });
 
@@ -236,15 +236,15 @@ test("TI2-173: sin solicitud, con denegada y con autorizada", async () => {
   const asAdm = t.withIdentity(identityFor("ti173-adm2"));
 
   // Denegada
-  const rDen = await asDen.mutation(privacyApi.submitPrivacyRequest, {
+  const rDen = await asDen.action(privacyApi.submitPrivacyRequest, {
     kind: "portability",
     version: VERSION,
   });
-  await asAdm.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdm.action(privacyApi.startPrivacyRequestReview, {
     requestId: rDen.id,
     version: VERSION,
   });
-  await asAdm.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdm.action(privacyApi.resolvePrivacyRequest, {
     requestId: rDen.id,
     outcome: "denied",
     reasons: "No procede.",
@@ -252,24 +252,24 @@ test("TI2-173: sin solicitud, con denegada y con autorizada", async () => {
   });
 
   // Autorizada
-  const rAut = await asAut.mutation(privacyApi.submitPrivacyRequest, {
+  const rAut = await asAut.action(privacyApi.submitPrivacyRequest, {
     kind: "portability",
     version: VERSION,
   });
-  await asAdm.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdm.action(privacyApi.startPrivacyRequestReview, {
     requestId: rAut.id,
     version: VERSION,
   });
-  await asAdm.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdm.action(privacyApi.resolvePrivacyRequest, {
     requestId: rAut.id,
     outcome: "granted",
     reasons: "Se concede.",
     version: VERSION,
   });
 
-  const expSin = await asSin.mutation(privacyApi.exportPersonalData, { version: VERSION });
-  const expDen = await asDen.mutation(privacyApi.exportPersonalData, { version: VERSION });
-  const expAut = await asAut.mutation(privacyApi.exportPersonalData, { version: VERSION });
+  const expSin = await asSin.action(privacyApi.exportPersonalData, { version: VERSION });
+  const expDen = await asDen.action(privacyApi.exportPersonalData, { version: VERSION });
+  const expAut = await asAut.action(privacyApi.exportPersonalData, { version: VERSION });
 
   const keysSin = Object.keys(JSON.parse(expSin.content)).sort();
   const keysDen = Object.keys(JSON.parse(expDen.content)).sort();

@@ -234,7 +234,7 @@ test("TI2-148 éxito: administración crea, consulta, edita y deshabilita con no
   await seedUser(t, "ti148-adm", "admin");
   const admin = asReader(t, "ti148-adm");
 
-  const created = await admin.mutation(api.presentation.spaces.createSpace, SPACE_INPUT);
+  const created = await admin.action(api.presentation.spaces.createSpace, SPACE_INPUT);
   expect(created.isActive).toBe(true);
   expect(created.space.version).toBe("v1");
   expect(created.space.room).toBe("Sala Ficticia Nueva");
@@ -248,7 +248,7 @@ test("TI2-148 éxito: administración crea, consulta, edita y deshabilita con no
   expect(fetched.label).toBe(created.label);
   expect(fetched.isActive).toBe(true);
 
-  const updated = await admin.mutation(api.presentation.spaces.updateSpace, {
+  const updated = await admin.action(api.presentation.spaces.updateSpace, {
     spaceId: created.space.id,
     ...SPACE_INPUT,
     room: "Sala Ficticia Editada",
@@ -257,7 +257,7 @@ test("TI2-148 éxito: administración crea, consulta, edita y deshabilita con no
   expect(updated.label).toContain("Sala Ficticia Editada");
   expect(updated.isActive).toBe(true);
 
-  const disabled = await admin.mutation(api.presentation.spaces.setSpaceActive, {
+  const disabled = await admin.action(api.presentation.spaces.setSpaceActive, {
     spaceId: created.space.id,
     isActive: false,
     version: "v1",
@@ -286,18 +286,18 @@ test("TI2-148 denegación: sin administración no se gestiona el catálogo", asy
   await seedUser(t, "ti148-int", "intern");
   await seedUser(t, "ti148-inhabilitado", "admin", false);
   const admin = asReader(t, "ti148-adm");
-  const created = await admin.mutation(api.presentation.spaces.createSpace, SPACE_INPUT);
+  const created = await admin.action(api.presentation.spaces.createSpace, SPACE_INPUT);
 
   for (const subject of ["ti148-est", "ti148-pro", "ti148-int", "ti148-inhabilitado"]) {
     const reader = asReader(t, subject);
     expect(
-      (await manageErrorData(reader.mutation(api.presentation.spaces.createSpace, SPACE_INPUT)))
+      (await manageErrorData(reader.action(api.presentation.spaces.createSpace, SPACE_INPUT)))
         .code,
     ).toBe("unauthorized");
     expect(
       (
         await manageErrorData(
-          reader.mutation(api.presentation.spaces.updateSpace, {
+          reader.action(api.presentation.spaces.updateSpace, {
             spaceId: created.space.id,
             ...SPACE_INPUT,
           }),
@@ -307,7 +307,7 @@ test("TI2-148 denegación: sin administración no se gestiona el catálogo", asy
     expect(
       (
         await manageErrorData(
-          reader.mutation(api.presentation.spaces.setSpaceActive, {
+          reader.action(api.presentation.spaces.setSpaceActive, {
             spaceId: created.space.id,
             isActive: false,
             version: "v1",
@@ -327,12 +327,12 @@ test("TI2-148 denegación: sin administración no se gestiona el catálogo", asy
     ).toBe("unauthorized");
   }
   expect(
-    (await manageErrorData(t.mutation(api.presentation.spaces.createSpace, SPACE_INPUT))).code,
+    (await manageErrorData(t.action(api.presentation.spaces.createSpace, SPACE_INPUT))).code,
   ).toBe("unauthorized");
   expect(
     (
       await manageErrorData(
-        t.mutation(api.presentation.spaces.updateSpace, {
+        t.action(api.presentation.spaces.updateSpace, {
           spaceId: created.space.id,
           ...SPACE_INPUT,
         }),
@@ -342,7 +342,7 @@ test("TI2-148 denegación: sin administración no se gestiona el catálogo", asy
   expect(
     (
       await manageErrorData(
-        t.mutation(api.presentation.spaces.setSpaceActive, {
+        t.action(api.presentation.spaces.setSpaceActive, {
           spaceId: created.space.id,
           isActive: false,
           version: "v1",
@@ -364,7 +364,7 @@ test("TI2-148 inexistente: un id ajeno o de otra tabla se deniega sin filtrar", 
   await seedUser(t, "ti148-adm", "admin");
   await seedUser(t, "ti148-otro", "professional");
   const admin = asReader(t, "ti148-adm");
-  const created = await admin.mutation(api.presentation.spaces.createSpace, SPACE_INPUT);
+  const created = await admin.action(api.presentation.spaces.createSpace, SPACE_INPUT);
   const foreignId = await t.run(async (ctx) => {
     const row = await ctx.db
       .query("users")
@@ -384,14 +384,14 @@ test("TI2-148 inexistente: un id ajeno o de otra tabla se deniega sin filtrar", 
     expect(
       (
         await manageErrorData(
-          admin.mutation(api.presentation.spaces.updateSpace, { spaceId, ...SPACE_INPUT }),
+          admin.action(api.presentation.spaces.updateSpace, { spaceId, ...SPACE_INPUT }),
         )
       ).code,
     ).toBe("unauthorized");
     expect(
       (
         await manageErrorData(
-          admin.mutation(api.presentation.spaces.setSpaceActive, {
+          admin.action(api.presentation.spaces.setSpaceActive, {
             spaceId,
             isActive: false,
             version: "v1",
@@ -412,7 +412,7 @@ test("TI2-148 duplicado: la misma ubicación vigente o retirada responde conflic
   expect(
     (
       await manageErrorData(
-        admin.mutation(api.presentation.spaces.createSpace, {
+        admin.action(api.presentation.spaces.createSpace, {
           campus: "Campus Ficticio",
           building: "Edificio Ficticio",
           floor: "Piso 1",
@@ -427,7 +427,7 @@ test("TI2-148 duplicado: la misma ubicación vigente o retirada responde conflic
   expect(
     (
       await manageErrorData(
-        admin.mutation(api.presentation.spaces.createSpace, {
+        admin.action(api.presentation.spaces.createSpace, {
           campus: "Campus Ficticio",
           building: "Edificio Ficticio",
           floor: "Piso 1",
@@ -449,7 +449,7 @@ test("TI2-148 duplicado: la misma ubicación vigente o retirada responde conflic
   expect(
     (
       await manageErrorData(
-        admin.mutation(api.presentation.spaces.updateSpace, {
+        admin.action(api.presentation.spaces.updateSpace, {
           spaceId: first.id,
           campus: second.campus,
           building: second.building,
@@ -464,7 +464,7 @@ test("TI2-148 duplicado: la misma ubicación vigente o retirada responde conflic
   ).toBe("conflict");
 
   const emptyCampus = await manageErrorData(
-    admin.mutation(api.presentation.spaces.createSpace, { ...SPACE_INPUT, campus: "   " }),
+    admin.action(api.presentation.spaces.createSpace, { ...SPACE_INPUT, campus: "   " }),
   );
   expect(emptyCampus.code).toBe("space_fields_invalid");
   expect(emptyCampus.message).toBe("Indica el campus del espacio.");
@@ -474,9 +474,9 @@ test("TI2-148 vigencia y recorte: reactivar vuelve a ofrecer y el duplicado se r
   const t = convexTest(schema, modules);
   await seedUser(t, "ti148-adm", "admin");
   const admin = asReader(t, "ti148-adm");
-  const created = await admin.mutation(api.presentation.spaces.createSpace, SPACE_INPUT);
+  const created = await admin.action(api.presentation.spaces.createSpace, SPACE_INPUT);
 
-  const sameLocation = await admin.mutation(api.presentation.spaces.updateSpace, {
+  const sameLocation = await admin.action(api.presentation.spaces.updateSpace, {
     spaceId: created.space.id,
     ...SPACE_INPUT,
     accessConditions: "Condición ficticia editada",
@@ -484,12 +484,12 @@ test("TI2-148 vigencia y recorte: reactivar vuelve a ofrecer y el duplicado se r
   expect(sameLocation.isActive).toBe(true);
   expect(sameLocation.space.accessConditions).toBe("Condición ficticia editada");
 
-  await admin.mutation(api.presentation.spaces.setSpaceActive, {
+  await admin.action(api.presentation.spaces.setSpaceActive, {
     spaceId: created.space.id,
     isActive: false,
     version: "v1",
   });
-  const reactivated = await admin.mutation(api.presentation.spaces.setSpaceActive, {
+  const reactivated = await admin.action(api.presentation.spaces.setSpaceActive, {
     spaceId: created.space.id,
     isActive: true,
     version: "v1",
@@ -502,14 +502,14 @@ test("TI2-148 vigencia y recorte: reactivar vuelve a ofrecer y el duplicado se r
   expect(page.items.map((item) => item.id)).toContain(created.space.id);
 
   const padded = await manageErrorData(
-    admin.mutation(api.presentation.spaces.createSpace, {
+    admin.action(api.presentation.spaces.createSpace, {
       ...SPACE_INPUT,
       room: " Sala Ficticia Nueva ",
     }),
   );
   expect(padded.code).toBe("conflict");
 
-  const trimmed = await admin.mutation(api.presentation.spaces.createSpace, {
+  const trimmed = await admin.action(api.presentation.spaces.createSpace, {
     ...SPACE_INPUT,
     room: "  Sala Ficticia Recortada  ",
   });

@@ -629,7 +629,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       });
     });
 
-    await asPro.mutation(api.presentation.follow_up.saveFollowUpRecord, {
+    await asPro.action(api.presentation.follow_up.saveFollowUpRecord, {
       appointmentId: completedAppointmentId,
       agreements: [{ description: "acuerdo-confidencial-176" }],
       tasks: [
@@ -645,35 +645,32 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     });
 
     // 2. Exportación de reportes y actualización de umbral (TI2-175)
-    await asAdmin.mutation(api.presentation.reports.exportAggregateReport, {
+    await asAdmin.action(api.presentation.reports.exportAggregateReport, {
       from: "2026-10-01",
       to: "2026-10-31",
       modality: "all",
       format: "csv",
     });
-    await asAdmin.mutation(api.presentation.reports.updateMinimumGroupSize, {
+    await asAdmin.action(api.presentation.reports.updateMinimumGroupSize, {
       minimumGroupSize: 6,
     });
 
     // 3. Privacidad y exportación/descarga de datos personales (TI2-167 / TI2-173)
-    const privacyReq = await asStudent.mutation(api.presentation.privacy.submitPrivacyRequest, {
+    const privacyReq = await asStudent.action(api.presentation.privacy.submitPrivacyRequest, {
       kind: "access",
       version: PRIVACY_REQUEST_CONTRACT_VERSION,
     });
-    await asAdmin.mutation(api.presentation.privacy.startPrivacyRequestReview, {
+    await asAdmin.action(api.presentation.privacy.startPrivacyRequestReview, {
       requestId: privacyReq.id,
       version: PRIVACY_REQUEST_CONTRACT_VERSION,
     });
-    const personalExport = await asStudent.mutation(
-      api.presentation.privacy.exportPersonalData,
-      {},
-    );
-    await asStudent.mutation(api.presentation.privacy.downloadPersonalData, {
+    const personalExport = await asStudent.action(api.presentation.privacy.exportPersonalData, {});
+    await asStudent.action(api.presentation.privacy.downloadPersonalData, {
       exportId: personalExport.exportId,
     });
 
     // 4. Espacios (cambios)
-    const space = await asAdmin.mutation(api.presentation.spaces.createSpace, {
+    const space = await asAdmin.action(api.presentation.spaces.createSpace, {
       campus: "Campus San Juan Pablo II",
       building: "Edificio A",
       floor: "1",
@@ -682,7 +679,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       arrivalInstructions: "Ingresar por hall principal",
       version: SPACE_CATALOG_CONTRACT_VERSION,
     });
-    await asAdmin.mutation(api.presentation.spaces.setSpaceActive, {
+    await asAdmin.action(api.presentation.spaces.setSpaceActive, {
       spaceId: space.space.id,
       isActive: false,
       version: SPACE_CATALOG_CONTRACT_VERSION,
@@ -694,7 +691,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       kind: "cancelled",
       version: AVAILABILITY_CONTRACT_VERSION,
     });
-    await asPro.mutation(api.presentation.availability.removeException, {
+    await asPro.action(api.presentation.availability.removeException, {
       exceptionId: exception.exceptionId,
       version: AVAILABILITY_CONTRACT_VERSION,
     });
@@ -703,7 +700,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
       p256dh: "clave-publica-ficticia-1234567890",
       auth: "secreto-auth-ficticio",
     });
-    await asStudent.mutation(api.presentation.notifications.deactivatePushSubscription, {
+    await asStudent.action(api.presentation.notifications.deactivatePushSubscription, {
       endpoint: "https://fcm.googleapis.com/fcm/send/secret-endpoint-176",
     });
 
@@ -772,6 +769,269 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     for (const sentinel of SENSITIVE_SENTINELS) {
       expect(serialized).not.toContain(sentinel);
     }
+  });
+
+  test("persiste rechazos (denied) en exportaciones, eliminaciones y cambios cuando un rol no autorizado los intenta", async () => {
+    const t = convexTest(schema, modules);
+    const users = await seedUsers(t);
+    const asStudent = t.withIdentity(STUDENT_IDENTITY);
+    const asPro = t.withIdentity(PROFESSIONAL_IDENTITY);
+
+    const otherStudentIdentity = {
+      subject: "sub-other-student-176",
+      issuer: "https://accounts.google.com",
+      email: "otro.estudiante.auditoria@alu.uct.cl",
+      name: "Otro Estudiante Auditoría",
+      tokenIdentifier: "https://accounts.google.com|sub-other-student-176",
+    };
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", {
+        tokenIdentifier: otherStudentIdentity.tokenIdentifier,
+        email: otherStudentIdentity.email,
+        fullName: otherStudentIdentity.name,
+        role: "student",
+        institutionalStatus: "enabled",
+        accountStatus: "active",
+      });
+    });
+
+    const otherExport = await t
+      .withIdentity(otherStudentIdentity)
+      .action(api.presentation.privacy.exportPersonalData, {});
+
+    const proException = await asPro.mutation(api.presentation.availability.publishException, {
+      date: "2026-12-20",
+      kind: "cancelled",
+      version: AVAILABILITY_CONTRACT_VERSION,
+    });
+
+    // Estudiante intenta exportar reportes, descargar exportación ajena, eliminar excepción,
+    // crear espacio, actualizar umbral y guardar seguimiento -> todo rechaza y persiste `denied`.
+    await expect(
+      asStudent.action(api.presentation.reports.exportAggregateReport, {
+        from: "2026-10-01",
+        to: "2026-10-31",
+        modality: "all",
+        format: "csv",
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    await expect(
+      asStudent.action(api.presentation.privacy.downloadPersonalData, {
+        exportId: otherExport.exportId,
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    await expect(
+      asStudent.action(api.presentation.availability.removeException, {
+        exceptionId: proException.exceptionId,
+        version: AVAILABILITY_CONTRACT_VERSION,
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    await expect(
+      asStudent.action(api.presentation.spaces.createSpace, {
+        campus: "Campus San Juan Pablo II",
+        building: "Edificio B",
+        floor: "2",
+        room: "204",
+        accessConditions: "Ascensor disponible",
+        arrivalInstructions: "Subir al segundo piso",
+        version: SPACE_CATALOG_CONTRACT_VERSION,
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    await expect(
+      asStudent.action(api.presentation.reports.updateMinimumGroupSize, {
+        minimumGroupSize: 7,
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    await expect(
+      asStudent.action(api.presentation.follow_up.saveFollowUpRecord, {
+        appointmentId: "inexistente-176",
+        agreements: [{ description: "acuerdo-confidencial-176" }],
+        tasks: [],
+        nextSteps: "siguiente-paso-privado-176",
+        internalNote: "nota-clinica-interna-176",
+        version: FOLLOW_UP_CONTRACT_VERSION,
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    // Llamada sin sesión a eliminación de suscripción push -> rechaza y persiste `denied`.
+    await expect(
+      t.action(api.presentation.notifications.deactivatePushSubscription, {
+        endpoint: "https://fcm.googleapis.com/fcm/send/secret-endpoint-176",
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    const rows = await readAllAuditRows(t);
+    const studentDenials = rows.filter(
+      (row) => row.result === "denied" && row.actorRole === "student",
+    );
+    expect(studentDenials.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        "report:exported",
+        "personal_data:downloaded",
+        "availability:exception_deleted",
+        "space:created",
+        "report:threshold_updated",
+        "follow_up:saved",
+      ]),
+    );
+    for (const denial of studentDenials) {
+      expect(denial.actorId).toBe(users.studentId);
+    }
+
+    expect(
+      rows.find(
+        (row) =>
+          row.action === "push_subscription:deleted" &&
+          row.result === "denied" &&
+          row.actorRole === "anonymous",
+      ),
+    ).toBeDefined();
+
+    const serialized = JSON.stringify(rows);
+    for (const sentinel of SENSITIVE_SENTINELS) {
+      expect(serialized).not.toContain(sentinel);
+    }
+  });
+
+  test("audita en servidor los accesos permitidos y rechazados al leer notas internas y acceso en línea", async () => {
+    const t = convexTest(schema, modules);
+    const users = await seedUsers(t);
+    const asPro = t.withIdentity(PROFESSIONAL_IDENTITY);
+    const asOtherPro = t.withIdentity(OTHER_PROFESSIONAL_IDENTITY);
+    const asStudent = t.withIdentity(STUDENT_IDENTITY);
+    const asIntern = t.withIdentity(INTERN_IDENTITY);
+    const asAdmin = t.withIdentity(ADMIN_IDENTITY);
+
+    const seeded = await t.run(async (ctx) => {
+      const accompanimentId = await ctx.db.insert("accompaniments", {
+        studentId: users.studentId,
+        objective: "objetivo-clinico-176",
+        accessNeeds: "necesidad-confidencial-176",
+        status: "active",
+      });
+      await ctx.db.insert("accompanimentAssignments", {
+        accompanimentId,
+        userId: users.professionalId,
+        assignedRole: "professional",
+        status: "active",
+      });
+      await ctx.db.insert("accompanimentAssignments", {
+        accompanimentId,
+        userId: users.internId,
+        assignedRole: "intern",
+        status: "active",
+      });
+      await ctx.db.insert("followUpNotes", {
+        accompanimentId,
+        authorId: users.professionalId,
+        body: "nota-clinica-interna-176",
+      });
+      const appointmentId = await ctx.db.insert("appointments", {
+        accompanimentId,
+        studentId: users.studentId,
+        professionalId: users.professionalId,
+        modality: "online",
+        privateAccessReference: "https://meet.google.com/abc-defg-hij",
+        startsAt: Date.now() + 3_600_000,
+        endsAt: Date.now() + 5_400_000,
+        status: "scheduled",
+        createdAt: Date.now() - 8_000,
+      });
+      return { accompanimentId, appointmentId };
+    });
+
+    // Profesional asignado lee notas internas -> éxito + auditoría `allowed`.
+    const notesPage = await asPro.action(api.presentation.accompaniments.getInternalNotes, {
+      accompanimentId: seeded.accompanimentId,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(notesPage.page).toHaveLength(1);
+
+    // Profesional no asignado, Estudiante, Practicante y Administrador -> rechazo + auditoría `denied`.
+    for (const caller of [asOtherPro, asStudent, asIntern, asAdmin]) {
+      await expect(
+        caller.action(api.presentation.accompaniments.getInternalNotes, {
+          accompanimentId: seeded.accompanimentId,
+          paginationOpts: { numItems: 10, cursor: null },
+        }),
+      ).rejects.toThrow("No autorizado");
+    }
+
+    // Participantes leen acceso en línea -> éxito + auditoría `allowed`; terceros -> rechazo + `denied`.
+    expect(
+      await asStudent.action(api.presentation.appointments.getOnlineAccess, {
+        appointmentId: seeded.appointmentId,
+        version: "v1",
+      }),
+    ).toEqual({
+      status: "available",
+      link: "https://meet.google.com/abc-defg-hij",
+      version: "v1",
+    });
+    await expect(
+      asOtherPro.action(api.presentation.appointments.getOnlineAccess, {
+        appointmentId: seeded.appointmentId,
+        version: "v1",
+      }),
+    ).rejects.toThrow("No autorizado");
+
+    // El Administrador consulta la bitácora y ve tanto los accesos permitidos como los rechazos.
+    const auditPage = await asAdmin.action(api.presentation.audit.listAuditEvents, {
+      limit: 20,
+      version: AUDIT_CONTRACT_VERSION,
+    });
+    expect(auditPage.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: "internal_note:read",
+          actorId: users.professionalId,
+          actorRole: "professional",
+          resourceType: "internal_note",
+          resourceId: seeded.accompanimentId,
+          result: "allowed",
+        }),
+        expect.objectContaining({
+          action: "internal_note:read",
+          actorId: users.otherProfessionalId,
+          actorRole: "professional",
+          resourceType: "internal_note",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "internal_note:read",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "internal_note",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "appointment:online_access_read",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "appointment",
+          resourceId: seeded.appointmentId,
+          result: "allowed",
+        }),
+        expect.objectContaining({
+          action: "appointment:online_access_read",
+          actorId: users.otherProfessionalId,
+          actorRole: "professional",
+          resourceType: "appointment",
+          result: "denied",
+        }),
+      ]),
+    );
+
+    const serialized = JSON.stringify(auditPage.items);
+    for (const sentinel of SENSITIVE_SENTINELS) {
+      expect(serialized).not.toContain(sentinel);
+    }
+    expect(serialized).not.toContain("meet.google.com");
   });
 
   test("conserva una sola tabla de auditoría y ninguna función modifica o borra registros", () => {

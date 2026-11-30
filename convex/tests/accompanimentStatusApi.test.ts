@@ -325,7 +325,7 @@ test("TI2-152 API: en pausa el enlace en línea no se lee ni se cambia, y vuelve
   await pro.mutation(setOnlineAccessLink, { ...read, link: MEET_LINK });
   await pro.mutation(api.presentation.accompaniments.pauseAccompaniment, args);
   for (const caller of [student, pro]) {
-    await expectPublicError(caller.query(getOnlineAccess, read), "unauthorized");
+    await expectPublicError(caller.action(getOnlineAccess, read), "unauthorized");
   }
   await expectPublicError(
     pro.mutation(setOnlineAccessLink, { ...read, link: OTHER_MEET_LINK }),
@@ -333,7 +333,7 @@ test("TI2-152 API: en pausa el enlace en línea no se lee ni se cambia, y vuelve
   );
 
   await pro.mutation(api.presentation.accompaniments.reactivateAccompaniment, args);
-  expect(await student.query(getOnlineAccess, read)).toEqual({
+  expect(await student.action(getOnlineAccess, read)).toEqual({
     status: "available",
     link: MEET_LINK,
     version: APPOINTMENT_CONTRACT_VERSION,
