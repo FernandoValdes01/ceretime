@@ -37,6 +37,9 @@ const store = vi.hoisted(() => {
 
 const save = vi.hoisted(() => vi.fn());
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("../shared/follow-up/follow-up-data.ts", async () => {
   const { useSyncExternalStore } = await import("react");
   return {

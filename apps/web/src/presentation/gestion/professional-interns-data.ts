@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -27,7 +27,7 @@ export function useInternAccounts(cursor: string | null) {
 
 /** Habilita una cuenta practicante pendiente. */
 export function useEnableIntern() {
-  return useMutation(api.presentation.accounts.enableIntern);
+  return useAction(api.presentation.accounts.enableIntern);
 }
 
 /**
@@ -42,15 +42,15 @@ export function useAccompanimentInterns(accompanimentId: Id<"accompaniments">) {
 
 /** Asignar, modificar la vigencia y retirar usan las operaciones de TI2-140. */
 export function useAssignInternAccess() {
-  return useMutation(api.presentation.accompaniments.assignAccompanimentAccess);
+  return useAction(api.presentation.accompaniments.assignAccompanimentAccess);
 }
 
 export function useUpdateInternAccess() {
-  return useMutation(api.presentation.accompaniments.updateAccompanimentAccess);
+  return useAction(api.presentation.accompaniments.updateAccompanimentAccess);
 }
 
 export function useRevokeInternAccess() {
-  return useMutation(api.presentation.accompaniments.revokeAccompanimentAccess);
+  return useAction(api.presentation.accompaniments.revokeAccompanimentAccess);
 }
 
 /** Página paginada de cuentas practicantes, derivada del contrato generado. */

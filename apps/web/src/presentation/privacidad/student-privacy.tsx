@@ -8,6 +8,7 @@ import {
 } from "../../../../../convex/domain/index.ts";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { formatCivilDateWithYear } from "../shared/date-format.ts";
 import { DeniedState, EmptyState, LoadingState } from "../shared/view-states.tsx";
 import {
@@ -280,7 +281,13 @@ export function StudentPrivacyRequestDetailPage({ requestId }: { requestId: stri
         </Link>
       </p>
       <StudentPanelErrorBoundary subject="la solicitud de privacidad" level="section">
-        <OwnPrivacyRequestBody requestId={requestId} />
+        <AuditedAccessGate
+          target={{ kind: "privacy_request", requestId }}
+          loadingLabel="Cargando la solicitud…"
+          deniedTitle="No tienes acceso a esta solicitud de privacidad."
+        >
+          <OwnPrivacyRequestBody requestId={requestId} />
+        </AuditedAccessGate>
       </StudentPanelErrorBoundary>
     </section>
   );

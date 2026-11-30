@@ -6,14 +6,14 @@ Superficie pública versionada para que el Estudiante presente y siga sus solici
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
-| `presentation.privacy.submitPrivacyRequest` (mutation) | `kind`, `version: "v1"` | La solicitud propia con el acuse de recibo y el vencimiento | Estudiante con cuenta vigente | `unauthorized` sin sesión, perfil, vigencia o rol; `privacy_request_fields_invalid` por un derecho todavía no habilitado |
+| `presentation.privacy.submitPrivacyRequest` (action) | `kind`, `version: "v1"` | La solicitud propia con el acuse de recibo y el vencimiento | Estudiante con cuenta vigente | `unauthorized` sin sesión, perfil, vigencia o rol; `privacy_request_fields_invalid` por un derecho todavía no habilitado |
 | `presentation.privacy.listOwnPrivacyRequests` (query) | `paginationOpts`, `version: "v1"` | Página de solicitudes propias, de la más reciente a la más antigua | Estudiante con cuenta vigente | `unauthorized` para cualquier otro rol; `conflict` con un tamaño de página no finito |
 | `presentation.privacy.getPrivacyRequest` (query) | `requestId`, `version: "v1"` | La solicitud con la vista del titular o del responsable | Estudiante dueño o Administrador con cuenta vigente | `unauthorized` sin sesión, perfil o vigencia, o con una solicitud ajena o inexistente |
 | `presentation.privacy.listPrivacyRequests` (query) | `paginationOpts`, `status?`, `version: "v1"` | Página de solicitudes con la vista del responsable, ordenada por vencimiento efectivo | Administrador con cuenta vigente | `unauthorized` para cualquier otro rol; `conflict` con un tamaño de página no finito |
-| `presentation.privacy.startPrivacyRequestReview` (mutation) | `requestId`, `version: "v1"` | La solicitud en `in_review` | Administrador con cuenta vigente | `unauthorized` sin permiso o con una solicitud ajena o inexistente; `conflict` si no está `received` |
-| `presentation.privacy.resolvePrivacyRequest` (mutation) | `requestId`, `outcome`, `reasons`, `temporaryBlockUntil?`, `version: "v1"` | La solicitud en `resolved` con la respuesta fundada | Administrador con cuenta vigente | `unauthorized` igual; `conflict` si no está `in_review`; `privacy_request_fields_invalid` con datos de la respuesta inválidos |
-| `presentation.privacy.extendPrivacyRequestDeadline` (mutation) | `requestId`, `days`, `reason`, `version: "v1"` | La solicitud con la prórroga y el nuevo `dueAt` | Administrador con cuenta vigente | `unauthorized` igual; `conflict` si ya tiene prórroga, si la solicitud está cerrada o si es de bloqueo; `privacy_request_fields_invalid` con `days` fuera de 1 a 30 o un motivo vacío o largo |
-| `presentation.privacy.recordPrivacyResponseDelivery` (mutation) | `requestId`, `channel`, `reference`, `version: "v1"` | La solicitud con la constancia de envío y el plazo de reclamo | Administrador con cuenta vigente | `unauthorized` igual; `conflict` si no está resuelta o ya tiene constancia; `privacy_request_fields_invalid` con una referencia vacía o de más de 200 caracteres |
+| `presentation.privacy.startPrivacyRequestReview` (action) | `requestId`, `version: "v1"` | La solicitud en `in_review` | Administrador con cuenta vigente | `unauthorized` sin permiso o con una solicitud ajena o inexistente; `conflict` si no está `received` |
+| `presentation.privacy.resolvePrivacyRequest` (action) | `requestId`, `outcome`, `reasons`, `temporaryBlockUntil?`, `version: "v1"` | La solicitud en `resolved` con la respuesta fundada | Administrador con cuenta vigente | `unauthorized` igual; `conflict` si no está `in_review`; `privacy_request_fields_invalid` con datos de la respuesta inválidos |
+| `presentation.privacy.extendPrivacyRequestDeadline` (action) | `requestId`, `days`, `reason`, `version: "v1"` | La solicitud con la prórroga y el nuevo `dueAt` | Administrador con cuenta vigente | `unauthorized` igual; `conflict` si ya tiene prórroga, si la solicitud está cerrada o si es de bloqueo; `privacy_request_fields_invalid` con `days` fuera de 1 a 30 o un motivo vacío o largo |
+| `presentation.privacy.recordPrivacyResponseDelivery` (action) | `requestId`, `channel`, `reference`, `version: "v1"` | La solicitud con la constancia de envío y el plazo de reclamo | Administrador con cuenta vigente | `unauthorized` igual; `conflict` si no está resuelta o ya tiene constancia; `privacy_request_fields_invalid` con una referencia vacía o de más de 200 caracteres |
 
 No hay operaciones para eliminar solicitudes, reabrirlas ni reemplazar una respuesta. Una solicitud resuelta o retirada es terminal.
 
@@ -75,11 +75,11 @@ Los errores usan el contrato común de TI2-88 (`ConvexError({ code, message })`)
 ## Ejemplos para Web y Mobile
 
 ```ts
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "./_generated/api";
 
-const submit = useMutation(api.presentation.privacy.submitPrivacyRequest);
+const submit = useAction(api.presentation.privacy.submitPrivacyRequest);
 
 // El acuse de recibo trae el vencimiento exclusivo; no lo calcula el cliente.
 const receipt = await submit({ kind: "access", version: "v1" });
@@ -95,10 +95,10 @@ const queue = useQuery(api.presentation.privacy.listPrivacyRequests, {
   version: "v1",
 });
 
-const startReview = useMutation(api.presentation.privacy.startPrivacyRequestReview);
-const resolve = useMutation(api.presentation.privacy.resolvePrivacyRequest);
-const extend = useMutation(api.presentation.privacy.extendPrivacyRequestDeadline);
-const recordDelivery = useMutation(api.presentation.privacy.recordPrivacyResponseDelivery);
+const startReview = useAction(api.presentation.privacy.startPrivacyRequestReview);
+const resolve = useAction(api.presentation.privacy.resolvePrivacyRequest);
+const extend = useAction(api.presentation.privacy.extendPrivacyRequestDeadline);
+const recordDelivery = useAction(api.presentation.privacy.recordPrivacyResponseDelivery);
 
 await startReview({ requestId: receipt.id, version: "v1" });
 await resolve({
@@ -142,8 +142,8 @@ Superficie pública versionada para que el titular descargue sus datos personale
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
-| `presentation.privacy.exportPersonalData` (mutation) | `version?` | `{ exportId, exportedAt, format, fileName, content }` | Titular con cuenta vigente | `unauthorized` sin sesión, perfil o vigencia; `conflict` si un bloqueo vigente suspende el tratamiento |
-| `presentation.privacy.downloadPersonalData` (mutation) | `exportId`, `version?` | `{ exportId, exportedAt, format, fileName, content }` | El titular que generó la exportación | `unauthorized` si no es el titular o la exportación no existe; `conflict` si un bloqueo vigente suspende el tratamiento |
+| `presentation.privacy.exportPersonalData` (action) | `version?` | `{ exportId, exportedAt, format, fileName, content }` | Titular con cuenta vigente | `unauthorized` sin sesión, perfil o vigencia; `conflict` si un bloqueo vigente suspende el tratamiento |
+| `presentation.privacy.downloadPersonalData` (action) | `exportId`, `version?` | `{ exportId, exportedAt, format, fileName, content }` | El titular que generó la exportación | `unauthorized` si no es el titular o la exportación no existe; `conflict` si un bloqueo vigente suspende el tratamiento |
 
 ### Claves del JSON
 
@@ -170,7 +170,7 @@ Se evaluó si CERETI puede transmitir la exportación directamente a otro respon
 - Exportación de datos y ejecución material de la supresión, la rectificación y la portabilidad: la autorización registrada (`effect: "authorized"`) es la que usan TI2-168 (rectificación), TI2-173 (exportación) y TI2-174 (eliminación o anonimización manual) para aplicar el efecto sobre datos ficticios. La ejecución sobre datos reales queda pendiente de decisión institucional.
 - Pantallas: TI2-171 publica el aviso en `/privacidad`, sin sesión; el Estudiante presenta y consulta en `/estudiante/privacidad`, y el Administrador revisa y resuelve en `/administrador/privacidad`. El formulario del Estudiante ofrece solo `SUBMITTABLE_PRIVACY_REQUEST_KINDS` y dice qué derechos del aviso todavía no se presentan. Una respuesta que rechaza informa al titular que puede reclamar ante la Agencia desde que la ve; la fecha límite aparece con la constancia de envío, y «Pendiente de registrar» solo se muestra en la vista `review`. Los enlaces del aviso a otros documentos llevan a la carpeta `docs/` del repositorio público.
 - Correo, push y otros canales de notificación: TI2-159 y TI2-160.
-- Registro en la bitácora de auditoría de cada lectura o escritura: TI2-176.
+- Registro en la bitácora de auditoría: integrado en TI2-176 sobre `appointmentAuditEvents`, registrando envíos, revisiones, resoluciones, prórrogas, constancias de entrega, exportaciones/descargas de datos personales y accesos sensibles (`privacy_request:read`) sin copiar fundamentos ni contenido exportado.
 
 ## Decisiones institucionales pendientes
 

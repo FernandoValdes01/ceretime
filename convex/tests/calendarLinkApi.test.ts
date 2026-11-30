@@ -294,7 +294,7 @@ describe("TI2-161 API", () => {
     await seedUser(t, { subject, role: "student" });
     const asStudent = t.withIdentity(identityFor(subject, `${subject}@uct.cl`));
 
-    const confirmed = await asStudent.mutation(api.presentation.calendar.confirmCalendarLink, {});
+    const confirmed = await asStudent.action(api.presentation.calendar.confirmCalendarLink, {});
     expect(confirmed).toEqual({ connected: false, status: "not_connected" });
 
     const status = await asStudent.query(api.presentation.calendar.getCalendarLinkStatus, {});
@@ -311,7 +311,7 @@ describe("TI2-161 API", () => {
       await seedGoogleAccount(t, { subject, scopes: [CALENDAR_EVENTS_SCOPE] });
       const caller = t.withIdentity(identityFor(subject, `${subject}@uct.cl`));
       expect(
-        await publicErrorData(caller.mutation(api.presentation.calendar.confirmCalendarLink, {})),
+        await publicErrorData(caller.action(api.presentation.calendar.confirmCalendarLink, {})),
       ).toEqual({
         code: "unauthorized",
         message: "No autorizado",
@@ -335,7 +335,7 @@ describe("TI2-161 API", () => {
     try {
       const asStudent = t.withIdentity(identityFor(subject, `${subject}@uct.cl`));
 
-      const confirmed = await asStudent.mutation(api.presentation.calendar.confirmCalendarLink, {});
+      const confirmed = await asStudent.action(api.presentation.calendar.confirmCalendarLink, {});
       expect(confirmed.status).toBe("linked");
 
       const unlinked = await asStudent.action(api.presentation.calendar.disconnectCalendarLink, {});
@@ -389,7 +389,7 @@ describe("TI2-161 API", () => {
       refreshToken: "abcdef12",
     });
     const asStudent = t.withIdentity(identityFor(subject, `${subject}@uct.cl`));
-    const confirmed = await asStudent.mutation(api.presentation.calendar.confirmCalendarLink, {});
+    const confirmed = await asStudent.action(api.presentation.calendar.confirmCalendarLink, {});
     expect(confirmed.status).toBe("linked");
     const { calls, restore } = stubGoogleRevoke(revokeOk);
     try {
@@ -420,7 +420,7 @@ describe("TI2-161 API", () => {
     await seedUser(t, { subject, role: "student" });
     await seedGoogleAccount(t, { subject, scopes: [CALENDAR_EVENTS_SCOPE] });
     const asStudent = t.withIdentity(identityFor(subject, `${subject}@uct.cl`));
-    await asStudent.mutation(api.presentation.calendar.confirmCalendarLink, {});
+    await asStudent.action(api.presentation.calendar.confirmCalendarLink, {});
     const { restore } = stubGoogleRevoke(() => {
       throw new Error("red caída");
     });
@@ -476,7 +476,7 @@ describe("TI2-161 API", () => {
     const t = convexTest(schema, modules);
     registerBetterAuthStub(t);
     expect(
-      await publicErrorData(t.mutation(api.presentation.calendar.confirmCalendarLink, {})),
+      await publicErrorData(t.action(api.presentation.calendar.confirmCalendarLink, {})),
     ).toEqual({
       code: "unauthorized",
       message: "No autorizado",

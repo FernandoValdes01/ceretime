@@ -602,15 +602,15 @@ test("TI2-168: la respuesta de un bloqueo se envía aunque se difiera un aviso d
   const asStudent = t.withIdentity(identityFor("ti168-res-est"));
   const asAdmin = t.withIdentity(identityFor("ti168-res-adm"));
   const endsAt = NOW + 10 * 24 * 60 * 60 * 1000;
-  const blocking = await asStudent.mutation(api.presentation.privacy.submitPrivacyRequest, {
+  const blocking = await asStudent.action(api.presentation.privacy.submitPrivacyRequest, {
     kind: "blocking",
     version: "v1",
   });
-  await asAdmin.mutation(api.presentation.privacy.startPrivacyRequestReview, {
+  await asAdmin.action(api.presentation.privacy.startPrivacyRequestReview, {
     requestId: blocking.id,
     version: "v1",
   });
-  await asAdmin.mutation(api.presentation.privacy.resolvePrivacyRequest, {
+  await asAdmin.action(api.presentation.privacy.resolvePrivacyRequest, {
     requestId: blocking.id,
     outcome: "granted",
     reasons: "Bloqueo temporal concedido.",

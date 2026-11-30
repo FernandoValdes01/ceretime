@@ -451,6 +451,9 @@ let backend = createFakeBackend();
 let mockedSession: WebSessionState;
 let mockedPair: { session: WebSessionState; role: WebSessionRole } | undefined;
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", () => ({
   useQuery: (ref: FunctionReference<"query">, args?: Args) => {
     useSyncExternalStore(backend.subscribe, backend.getVersion);

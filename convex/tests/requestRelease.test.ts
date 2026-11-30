@@ -146,7 +146,7 @@ test("TI4-84: el Profesional libera su propia toma y la solicitud vuelve a la ba
   const t = convexTest(schema, modules);
   const s = await takenRequest(t, "rel-2");
 
-  const released = await s.asProA.mutation(api.presentation.requests.releaseRequest, {
+  const released = await s.asProA.action(api.presentation.requests.releaseRequest, {
     requestId: s.requestId,
   });
   expect(released).toMatchObject({ _id: s.requestId, status: "received" });
@@ -178,7 +178,7 @@ test("TI4-84: liberar desde la espera deja de esperar la respuesta del Estudiant
     reason: "Falta el horario ficticio",
   });
 
-  await s.asProA.mutation(api.presentation.requests.releaseRequest, { requestId: s.requestId });
+  await s.asProA.action(api.presentation.requests.releaseRequest, { requestId: s.requestId });
 
   expect(
     await rejectionOf(
@@ -206,7 +206,7 @@ test("TI4-84: liberar desde un estado que no lo admite responde conflict sin esc
 
   expect(
     await rejectionOf(
-      s.asProA.mutation(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
+      s.asProA.action(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
     ),
   ).toMatchObject({ code: "conflict" });
   expect(await transitionsOf(t, s.requestId)).toEqual(before);
@@ -228,11 +228,11 @@ test("TI4-84: liberar una toma ajena, sin identidad o una solicitud inexistente 
   });
 
   for (const attempt of [
-    s.asProB.mutation(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
-    s.asStudent.mutation(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
-    s.asAdmin.mutation(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
-    t.mutation(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
-    s.asProA.mutation(api.presentation.requests.releaseRequest, { requestId: missing }),
+    s.asProB.action(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
+    s.asStudent.action(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
+    s.asAdmin.action(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
+    t.action(api.presentation.requests.releaseRequest, { requestId: s.requestId }),
+    s.asProA.action(api.presentation.requests.releaseRequest, { requestId: missing }),
   ]) {
     expect(await rejectionOf(attempt)).toStrictEqual(DENIED);
   }
@@ -242,7 +242,7 @@ test("TI4-84: liberar una toma ajena, sin identidad o una solicitud inexistente 
 test("TI4-84: las tomas de una solicitud terminada quedan finished y su Profesional la sigue leyendo", async () => {
   const t = convexTest(schema, modules);
   const s = await takenRequest(t, "rel-6");
-  await s.asProA.mutation(api.presentation.requests.referRequest, {
+  await s.asProA.action(api.presentation.requests.referRequest, {
     requestId: s.requestId,
     destinationUnit: "Unidad ficticia",
     reason: "Razón ficticia de la derivación",

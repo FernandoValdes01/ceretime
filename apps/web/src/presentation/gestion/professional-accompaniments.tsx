@@ -20,6 +20,8 @@ import {
   GESTION_FOCUS_VISIBLE,
 } from "./assigned-accompaniments-list.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
+import { AccompanimentInternalNotesSection } from "./accompaniment-internal-notes.tsx";
 import { AccompanimentProfessionalsSection } from "./accompaniment-professionals.tsx";
 import { AccompanimentInternsSection } from "./accompaniment-interns.tsx";
 import { FollowUpHistory } from "../shared/follow-up/follow-up-record.tsx";
@@ -130,7 +132,14 @@ export function ProfessionalAccompanimentDetailPage({
         </Link>
       </p>
       <PanelErrorBoundary key={accompanimentId} subject="el detalle del acompañamiento">
-        <AccompanimentDetailBody accompanimentId={accompanimentId} />
+        <AuditedAccessGate
+          target={{ kind: "accompaniment", accompanimentId }}
+          loadingLabel="Cargando el detalle…"
+          deniedTitle="No tienes acceso a este acompañamiento."
+          deniedDescription={PROFESSIONAL_DENIED_HINT}
+        >
+          <AccompanimentDetailBody accompanimentId={accompanimentId} />
+        </AuditedAccessGate>
       </PanelErrorBoundary>
     </section>
   );
@@ -183,6 +192,11 @@ function AccompanimentDetailBody({ accompanimentId }: { accompanimentId: string 
       {view.view === "full" ? (
         <PanelErrorBoundary subject="los practicantes del acompañamiento">
           <AccompanimentInternsSection accompanimentId={view._id} status={view.status} />
+        </PanelErrorBoundary>
+      ) : null}
+      {view.view === "full" ? (
+        <PanelErrorBoundary subject="las notas internas">
+          <AccompanimentInternalNotesSection accompanimentId={view._id} />
         </PanelErrorBoundary>
       ) : null}
       <PanelErrorBoundary subject="el historial de seguimiento">

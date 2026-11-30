@@ -1,6 +1,6 @@
 ---
 created: 2026-11-17T00:00
-updated: 2026-11-20T00:00
+updated: 2026-11-29T00:00
 ---
 
 # Inventario de datos personales, finalidades y bases propuestas
@@ -36,7 +36,7 @@ La Ley 21.719 entra en vigencia el 1 de diciembre de 2026. El análisis general 
 | `appointments`             | Agendar y registrar atenciones                 | Sí               | Sí              | Consentimiento expreso y relación de acompañamiento | Convex; Google Calendar si se conecta                                                   |
 | `appointmentProfessionals` | Coordinar varios profesionales en una atención | Sí               | No              | Relación de acompañamiento                          | Convex                                                                                  |
 | `notificationEvents`       | Registrar avisos de atenciones y solicitudes   | Sí               | No              | Relación de acompañamiento                          | Convex; Gmail (Google LLC) para correo; Web Push opcional (servicio push del navegador) |
-| `appointmentAuditEvents`   | Auditar cambios de agenda                      | Sí               | No              | Rendición de cuentas y seguridad                    | Convex                                                                                  |
+| `appointmentAuditEvents`   | Auditar accesos relevantes, cambios, exportaciones, eliminaciones y rechazos | Sí               | No              | Rendición de cuentas y seguridad                    | Convex                                                                                  |
 | `followUpRecords`          | Registrar el seguimiento                       | Sí               | Posible         | Relación de acompañamiento                          | Convex                                                                                  |
 | `followUpAgreements`       | Registrar acuerdos del seguimiento             | Sí               | Posible         | Relación de acompañamiento                          | Convex                                                                                  |
 | `followUpTasks`            | Registrar tareas del seguimiento               | Sí               | Posible         | Relación de acompañamiento                          | Convex                                                                                  |
@@ -153,10 +153,10 @@ La columna «Base propuesta» resume la propuesta principal de cada tabla. El de
 
 ### `appointmentAuditEvents`
 
-- **Datos personales.** `action`, `actorId`, `appointmentId`, `result` y `occurredAt`. Identifica quién hizo un cambio de agenda, sobre qué atención y con qué resultado.
-- **Finalidad.** Mantener una bitácora append-only de los cambios de agenda para rendir cuentas sin copiar motivos, notas ni necesidades. Cubre reservar, cancelar, mover y registrar asistencia; la justificación de inasistencia, el enlace en línea y las lecturas no dejan evento.
+- **Datos personales.** `action`, `actorId?`, `actorRole?`, `appointmentId?`, `resourceType?`, `resourceId?`, `result` y `occurredAt`. Identifica quién realizó o intentó una operación auditable (con identificador interno opaco y rol, o `anonymous` sin `actorId` cuando no hay sesión o perfil), sobre qué tipo de recurso y referencia opaca, en qué instante y con qué resultado. Nunca copia nombres, correos, motivos, notas internas, necesidades de acceso ni cuerpos exportados.
+- **Finalidad.** Mantener una única bitácora append-only de accesos relevantes, cambios, exportaciones, eliminaciones y rechazos (incluida la compatibilidad con las filas de agenda de TI2-128) para rendir cuentas y supervisar intentos no autorizados sin crear tablas paralelas.
 - **Base propuesta.** Rendición de cuentas y seguridad. Pendiente de aprobación.
-- **Acceso por rol.** No hay lectura pública, ni siquiera para el Administrador. Solo la infraestructura de auditoría escribe y pagina. No existe entrada para editar ni borrar. El diagrama de casos de uso prevé «Consultar auditoría» para el Administrador; esa lectura todavía no existe y queda como acceso planificado.
+- **Acceso por rol.** Solo el Administrador con cuenta habilitada y vigente consulta la bitácora paginada en solo lectura mediante `presentation/audit.listAuditEvents` (y la vista `/administrador/auditoria`, TI2-176), sin acceso a correos, nombres ni contenido sensible. Cualquier otro rol, una cuenta sin vigencia o una llamada sin sesión recibe `unauthorized` y el rechazo queda registrado en la misma tabla. No existen operaciones públicas ni internas para editar ni borrar registros.
 - **Proveedor.** Convex.
 
 ### `followUpRecords`
@@ -230,7 +230,7 @@ El nombre y el correo de una cuenta de prueba son datos personales aunque la cue
 3. La aceptación abre `accompaniments`, que guarda su estado y, al cerrarse, quién lo cerró, cuándo y por qué; `accompanimentAssignments` decide qué profesionales y practicantes acceden.
 4. La agenda usa `availabilityBlocks`, `availabilityExceptions`, `spaces` y `appointments`. `appointmentProfessionals` registra a los participantes y `notificationEvents` el aviso del enlace en línea.
 5. Después de la atención, `followUpRecords`, `followUpAgreements`, `followUpTasks` y `followUpNotes` guardan el seguimiento.
-6. `appointmentAuditEvents` y `requestTransitions` conservan la trazabilidad. La futura consulta de derechos deberá usar el mismo conjunto de datos para responder al titular; su persistencia y su pantalla siguen pendientes.
+6. `appointmentAuditEvents` y `requestTransitions` conservan la trazabilidad. Desde TI2-176, `appointmentAuditEvents` registra accesos relevantes, cambios, exportaciones, eliminaciones y rechazos en una sola bitácora append-only, consultable en solo lectura por el Administrador vigente sin exponer contenido sensible.
 
 ## Consentimiento
 

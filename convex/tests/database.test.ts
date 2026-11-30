@@ -81,7 +81,9 @@ import {
 import {
   paginateAppointmentAuditEvents,
   paginateAppointmentAuditEventsByActor,
+  paginateAuditLog,
   recordAppointmentAuditEvent,
+  recordAuditEvent,
 } from "../infrastructure/audit/repository";
 import {
   applyPrivacyRequestTransition,
@@ -715,7 +717,7 @@ test("practicante no recupera recursos fuera de sus asignaciones", async () => {
     }),
   ).rejects.toThrow("No autorizado");
   await expect(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId: accA,
       paginationOpts: { numItems: 10, cursor: null },
     }),
@@ -5555,4 +5557,106 @@ test("TI2-151: 50 excepciones vencidas sin levantar no ocultan una obligación l
   expect(bySubject.map((e) => e.id).sort()).toEqual(
     [activeLegal.exceptionId, activeFutureExpiry.exceptionId].sort(),
   );
+});
+
+// ── Auditoría extendida sobre la única bitácora (TI2-176) ───────────────────
+
+test("TI2-176: la bitácora única persiste eventos extendidos, rechazos anónimos y pagina con filas heredadas", async () => {
+  const t = convexTest(schema, modules);
+  const { student, professional, appointmentId } = await seedTi118Appointment(t, "ti176-repo");
+  const admin = await seedUser(t, {
+    subject: "ti176-repo-admin",
+    email: "ti176.repo.admin@uct.cl",
+    role: "admin",
+  });
+
+  await t.run(async (ctx) => {
+    // Fila heredada de TI2-128 (sin resourceType ni actorRole).
+    await recordAppointmentAuditEvent(ctx, {
+      action: "booked",
+      actorId: student,
+      appointmentId,
+      result: "scheduled",
+      occurredAt: TI83_MONDAY,
+    });
+    // Exportación de reporte por Administrador.
+    await recordAuditEvent(ctx, {
+      action: "report:exported",
+      actorId: admin,
+      actorRole: "admin",
+      resourceType: "report",
+      resourceId: "export-1",
+      result: "succeeded",
+      occurredAt: TI83_MONDAY_9H,
+    });
+    // Eliminación de excepción de disponibilidad.
+    await recordAuditEvent(ctx, {
+      action: "availability:exception_deleted",
+      actorId: professional,
+      actorRole: "professional",
+      resourceType: "availability",
+      resourceId: "exc-1",
+      result: "deleted",
+      occurredAt: TI83_MONDAY_10H,
+    });
+    // Rechazo anónimo sin contenido sensible.
+    await recordAuditEvent(ctx, {
+      action: "audit:read",
+      actorRole: "anonymous",
+      resourceType: "audit_log",
+      resourceId: "texto libre sensible que debe descartarse",
+      result: "denied",
+      occurredAt: TI83_MONDAY_10H + 60_000,
+    });
+  });
+
+  // Paginación keyset de 2 en 2 en orden descendente, sin duplicar ni omitir.
+  const page1 = await t.run(async (ctx) => await paginateAuditLog(ctx, { limit: 2, cursor: null }));
+  expect(page1.items.map((item) => item.action)).toEqual([
+    "audit:read",
+    "availability:exception_deleted",
+  ]);
+  expect(page1.items[0]).toMatchObject({
+    actorId: null,
+    actorRole: "anonymous",
+    category: "rejection",
+    outcome: "denied",
+    resourceType: "audit_log",
+    resourceId: null,
+  });
+  expect(page1.hasMore).toBe(true);
+  expect(page1.nextCursor).not.toBeNull();
+
+  const page2 = await t.run(
+    async (ctx) => await paginateAuditLog(ctx, { limit: 2, cursor: page1.nextCursor }),
+  );
+  expect(page2.items.map((item) => item.action)).toEqual(["report:exported", "booked"]);
+  expect(page2.items[1]).toMatchObject({
+    actorId: student,
+    actorRole: "student",
+    resourceType: "appointment",
+    resourceId: appointmentId,
+    category: "change",
+    outcome: "allowed",
+  });
+  expect(page2.hasMore).toBe(false);
+  expect(page2.nextCursor).toBeNull();
+
+  // Filtrar por `resourceType: "appointment"` incluye la fila heredada de TI2-128.
+  const onlyAppointments = await t.run(
+    async (ctx) =>
+      await paginateAuditLog(ctx, { limit: 10, cursor: null, resourceType: "appointment" }),
+  );
+  expect(onlyAppointments.items.map((item) => item.action)).toEqual(["booked"]);
+
+  // Filtrar rechazos usa el índice por resultado y no filtra contenido sensible.
+  const onlyDenied = await t.run(
+    async (ctx) => await paginateAuditLog(ctx, { limit: 10, cursor: null, outcome: "denied" }),
+  );
+  expect(onlyDenied.items).toHaveLength(1);
+  expect(JSON.stringify(onlyDenied.items[0])).not.toContain("texto libre");
+
+  // Sigue existiendo una sola tabla de auditoría en el esquema.
+  const auditTables = Object.keys(schema.tables).filter((name) => /audit/i.test(name));
+  expect(auditTables).toEqual(["appointmentAuditEvents"]);
 });

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { toCalendarCallbackStatus } from "../../application/calendar/calendar-link.ts";
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { AccessNeedsEditor } from "./access-needs-editor.tsx";
 import { StudentAppointmentsSection } from "./student-appointments.tsx";
@@ -58,10 +59,17 @@ export function StudentAccompanimentDetailPage({
         </Link>
       </p>
       <StudentPanelErrorBoundary subject="el detalle del acompañamiento" level="section">
-        <OwnAccompanimentDetailBody
-          accompanimentId={accompanimentId}
-          calendarStatus={toCalendarCallbackStatus(calendarStatus)}
-        />
+        <AuditedAccessGate
+          target={{ kind: "accompaniment", accompanimentId }}
+          loadingLabel="Cargando el detalle…"
+          deniedTitle="No tienes acceso a este acompañamiento."
+          deniedDescription="Si crees que deberías verlo, consulta los canales oficiales de CERETI."
+        >
+          <OwnAccompanimentDetailBody
+            accompanimentId={accompanimentId}
+            calendarStatus={toCalendarCallbackStatus(calendarStatus)}
+          />
+        </AuditedAccessGate>
       </StudentPanelErrorBoundary>
     </section>
   );

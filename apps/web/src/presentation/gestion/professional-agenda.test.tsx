@@ -31,6 +31,9 @@ let mockedPair:
   | undefined;
 let mockedBackendConfigured = true;
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
 // El seguimiento tiene sus propias pruebas (`follow-up-form.test.tsx`): acá

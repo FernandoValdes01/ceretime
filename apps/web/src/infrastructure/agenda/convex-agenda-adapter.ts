@@ -153,6 +153,7 @@ const CHANGE_STATUS_FALLBACK = "No pudimos registrar el cambio. Inténtalo de nu
 export interface ConvexAgendaClient {
   query: ConvexReactClient["query"];
   mutation: ConvexReactClient["mutation"];
+  action: ConvexReactClient["action"];
   watchQuery?: ConvexReactClient["watchQuery"];
 }
 
@@ -564,7 +565,7 @@ export function createConvexAgendaAdapter(
     input: SubmitAppointmentJustificationInput,
   ): Promise<SubmitAppointmentJustificationResult> {
     try {
-      await client.mutation(api.presentation.appointments.submitAppointmentJustification, {
+      await client.action(api.presentation.appointments.submitAppointmentJustification, {
         appointmentId: input.appointmentId,
         explanation: input.explanation,
         supportingDocumentReceived: input.supportingDocumentReceived,
@@ -584,7 +585,7 @@ export function createConvexAgendaAdapter(
     input: ReviewAppointmentJustificationInput,
   ): Promise<ReviewAppointmentJustificationResult> {
     try {
-      await client.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+      await client.action(api.presentation.appointments.reviewAppointmentJustification, {
         appointmentId: input.appointmentId,
         review: input.review,
         ...(input.explanation === undefined ? {} : { explanation: input.explanation }),
@@ -604,7 +605,7 @@ export function createConvexAgendaAdapter(
     input: SetOnlineAccessLinkInput,
   ): Promise<SetOnlineAccessLinkResult> {
     try {
-      await client.mutation(api.presentation.appointments.setOnlineAccessLink, {
+      await client.action(api.presentation.appointments.setOnlineAccessLink, {
         appointmentId: input.appointmentId,
         link: input.link,
         version: APPOINTMENT_CONTRACT_VERSION,
@@ -618,10 +619,10 @@ export function createConvexAgendaAdapter(
     }
   }
 
-  /** Acceso a la atención en línea (TI2-142); el enlace solo llega si está disponible. */
+  /** Acceso a la atención en línea (TI2-142, TI2-176); el enlace solo llega si está disponible. */
   async function getOnlineAccess(appointmentId: string): Promise<OnlineAccessResult> {
     try {
-      const view = await client.query(api.presentation.appointments.getOnlineAccess, {
+      const view = await client.action(api.presentation.appointments.getOnlineAccess, {
         appointmentId,
         version: APPOINTMENT_CONTRACT_VERSION,
       });
@@ -663,7 +664,7 @@ export function createConvexAgendaAdapter(
 
   async function saveBlock(input: SaveBlockInput): Promise<SaveBlockResult> {
     try {
-      const { blockId } = await client.mutation(api.presentation.availability.publishBlock, {
+      const { blockId } = await client.action(api.presentation.availability.publishBlock, {
         weekday: input.weekday,
         startMinute: input.startMinute,
         endMinute: input.endMinute,
@@ -694,7 +695,7 @@ export function createConvexAgendaAdapter(
 
   async function updateBlock(input: UpdateBlockInput): Promise<AvailabilityChangeResult> {
     try {
-      await client.mutation(api.presentation.availability.updateBlock, {
+      await client.action(api.presentation.availability.updateBlock, {
         blockId: input.blockId,
         weekday: input.weekday,
         startMinute: input.startMinute,
@@ -712,7 +713,7 @@ export function createConvexAgendaAdapter(
 
   async function setBlockActive(input: SetBlockActiveInput): Promise<AvailabilityChangeResult> {
     try {
-      await client.mutation(api.presentation.availability.setBlockActive, {
+      await client.action(api.presentation.availability.setBlockActive, {
         blockId: input.blockId,
         isActive: input.isActive,
         version: AVAILABILITY_CONTRACT_VERSION,
@@ -725,7 +726,7 @@ export function createConvexAgendaAdapter(
 
   async function removeException(input: RemoveExceptionInput): Promise<AvailabilityChangeResult> {
     try {
-      await client.mutation(api.presentation.availability.removeException, {
+      await client.action(api.presentation.availability.removeException, {
         exceptionId: input.exceptionId,
         version: AVAILABILITY_CONTRACT_VERSION,
       });
@@ -737,16 +738,13 @@ export function createConvexAgendaAdapter(
 
   async function saveException(input: SaveExceptionInput): Promise<SaveExceptionResult> {
     try {
-      const { exceptionId } = await client.mutation(
-        api.presentation.availability.publishException,
-        {
-          date: input.date,
-          kind: input.kind,
-          ...(input.blockId === undefined ? {} : { blockId: input.blockId }),
-          ...(input.windows === undefined ? {} : { windows: [...input.windows] }),
-          version: AVAILABILITY_CONTRACT_VERSION,
-        },
-      );
+      const { exceptionId } = await client.action(api.presentation.availability.publishException, {
+        date: input.date,
+        kind: input.kind,
+        ...(input.blockId === undefined ? {} : { blockId: input.blockId }),
+        ...(input.windows === undefined ? {} : { windows: [...input.windows] }),
+        version: AVAILABILITY_CONTRACT_VERSION,
+      });
       // Confirmada por la mutación, igual que el bloque (TI4-70).
       return { status: "saved", exceptionId };
     } catch (error) {
@@ -1047,8 +1045,8 @@ export function createConvexAgendaAdapter(
       };
       const managed =
         input.id === undefined
-          ? await client.mutation(api.presentation.spaces.createSpace, fields)
-          : await client.mutation(api.presentation.spaces.updateSpace, {
+          ? await client.action(api.presentation.spaces.createSpace, fields)
+          : await client.action(api.presentation.spaces.updateSpace, {
               spaceId: input.id,
               ...fields,
             });
@@ -1068,7 +1066,7 @@ export function createConvexAgendaAdapter(
    */
   async function setSpaceActive(input: SetSpaceActiveInput): Promise<SetSpaceActiveResult> {
     try {
-      const managed = await client.mutation(api.presentation.spaces.setSpaceActive, {
+      const managed = await client.action(api.presentation.spaces.setSpaceActive, {
         spaceId: input.spaceId,
         isActive: input.isActive,
         version: SPACE_CATALOG_CONTRACT_VERSION,

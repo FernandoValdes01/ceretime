@@ -16,6 +16,7 @@ import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
 import { ACCESS_DENIED_MESSAGE, DeniedState, LoadingState } from "../shared/view-states.tsx";
 import { GESTION_FOCUS_VISIBLE } from "./assigned-accompaniments-list.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { useFollowUpRecord, useSaveFollowUpRecord } from "../shared/follow-up/follow-up-data.ts";
 import {
   FollowUpRecordContent,
@@ -116,7 +117,13 @@ export function AppointmentFollowUpSection({
       <div className="student-portal__section-head">
         <h2 id="follow-up-title">Seguimiento de la atención</h2>
       </div>
-      <FollowUpBody appointmentId={appointmentId} appointmentStatus={appointmentStatus} />
+      <AuditedAccessGate
+        target={{ kind: "follow_up", appointmentId }}
+        loadingLabel="Cargando el seguimiento…"
+        deniedTitle="No tienes acceso al seguimiento de esta atención."
+      >
+        <FollowUpBody appointmentId={appointmentId} appointmentStatus={appointmentStatus} />
+      </AuditedAccessGate>
     </section>
   );
 }
