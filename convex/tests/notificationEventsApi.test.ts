@@ -275,20 +275,20 @@ test(
       supportingDocumentReceived: true,
       version: "v1" as const,
     };
-    await asStudent.mutation(
+    await asStudent.action(
       api.presentation.appointments.submitAppointmentJustification,
       justification,
     );
     expect(
       await publicError(
-        asStudent.mutation(
+        asStudent.action(
           api.presentation.appointments.submitAppointmentJustification,
           justification,
         ),
       ),
     ).toStrictEqual(CONFLICT);
 
-    await asResponsible.mutation(api.presentation.appointments.reviewAppointmentJustification, {
+    await asResponsible.action(api.presentation.appointments.reviewAppointmentJustification, {
       appointmentId,
       review: "accepted",
       version: "v1",
@@ -325,7 +325,7 @@ test(
     const booked = (await notices(t)).length;
 
     // Quien cierra no se avisa a sí mismo; el adicional pierde la atención y se entera.
-    await asResponsible.mutation(api.presentation.accompaniments.closeAccompaniment, {
+    await asResponsible.action(api.presentation.accompaniments.closeAccompaniment, {
       accompanimentId: seeded.accompanimentId,
       reason: SENSITIVE,
     });
@@ -385,14 +385,14 @@ test(
       requestId,
       response: SENSITIVE,
     });
-    await asProfessional.mutation(requests.closeRequestWithoutAccompaniment, {
+    await asProfessional.action(requests.closeRequestWithoutAccompaniment, {
       requestId,
       reason: SENSITIVE,
     });
     // Cerrar otra vez se rechaza y no deja otro aviso.
     expect(
       await publicError(
-        asProfessional.mutation(requests.closeRequestWithoutAccompaniment, {
+        asProfessional.action(requests.closeRequestWithoutAccompaniment, {
           requestId,
           reason: SENSITIVE,
         }),
@@ -429,7 +429,7 @@ test(
 
     const toRefer = await create();
     await asProfessional.mutation(requests.takeRequest, { requestId: toRefer });
-    await asProfessional.mutation(requests.referRequest, {
+    await asProfessional.action(requests.referRequest, {
       requestId: toRefer,
       destinationUnit: "Unidad ficticia",
       reason: SENSITIVE,
@@ -478,14 +478,14 @@ test(
     const { student, asProfessional } = await seedRequestActors(t);
     const official = { ...SUBMISSION, studentEmail: "ti150-sol-est@uct.cl" };
 
-    const first = await asProfessional.mutation(
+    const first = await asProfessional.action(
       api.presentation.requests.registerOfficialRequest,
       official,
     );
     // Sin clave de envío (TI2-165), otro registro es otra solicitud, con su
     // propio aviso, y no repite el de la primera.
     vi.setSystemTime(NOW + 60_000);
-    const second = await asProfessional.mutation(
+    const second = await asProfessional.action(
       api.presentation.requests.registerOfficialRequest,
       official,
     );

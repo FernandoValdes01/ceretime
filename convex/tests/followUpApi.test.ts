@@ -182,7 +182,7 @@ function save(
   appointmentId: string,
   content: ReturnType<typeof followUpContent>,
 ) {
-  return scenario.as[caller].mutation(api.presentation.follow_up.saveFollowUpRecord, {
+  return scenario.as[caller].action(api.presentation.follow_up.saveFollowUpRecord, {
     appointmentId,
     ...content,
   });
@@ -389,7 +389,7 @@ describe("TI2-146 API: guardar y confirmar", () => {
     for (const content of [withoutNote, withoutDate]) {
       expect(
         await publicErrorData(
-          scenario.as.professional.mutation(api.presentation.follow_up.saveFollowUpRecord, {
+          scenario.as.professional.action(api.presentation.follow_up.saveFollowUpRecord, {
             appointmentId,
             ...content,
           }),
@@ -651,7 +651,7 @@ describe("TI2-146 API: denegaciones y estados de la atención", () => {
 
     for (const forged of [{ version: "v2" }, { authorId: scenario.student }]) {
       await expect(
-        scenario.as.professional.mutation(api.presentation.follow_up.saveFollowUpRecord, {
+        scenario.as.professional.action(api.presentation.follow_up.saveFollowUpRecord, {
           appointmentId,
           ...followUpContent(),
           ...forged,
@@ -730,7 +730,7 @@ describe("TI2-146 API: lectura por atención", () => {
       suggestedNextAppointmentDate: _date,
       ...content
     } = followUpContent();
-    await scenario.as.professional.mutation(api.presentation.follow_up.saveFollowUpRecord, {
+    await scenario.as.professional.action(api.presentation.follow_up.saveFollowUpRecord, {
       appointmentId,
       ...content,
     });

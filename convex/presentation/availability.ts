@@ -1,32 +1,25 @@
 import { v } from "convex/values";
+import { internal } from "../_generated/api";
 import {
   listBookableProfessionals as listBookableProfessionalsUseCase,
   listOwnAvailability as listOwnAvailabilityUseCase,
-  publishAvailabilityBlock,
-  publishAvailabilityException,
-  removeAvailabilityException,
   searchAvailabilitySlots,
-  setAvailabilityBlockActive,
-  updateAvailabilityBlock,
 } from "../application/availability/availability";
 import { searchAccompanimentSlots as searchAccompanimentSlotsUseCase } from "../application/availability/accompaniment_slots";
-import { mutation, query } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import {
   AGENDA_TIME_ZONE,
   AVAILABILITY_CONTRACT_VERSION,
 } from "../domain/availability/availability";
 import {
-  accompanimentNeedsAtDateReader,
   accompanimentNeedsReader,
   bookableProfessionalSource,
 } from "../infrastructure/accompaniments/repository";
 import {
-  futureAppointmentsReader,
   professionalLoadReader,
   slotOccupancyReader,
 } from "../infrastructure/appointments/repository";
-import { availabilityReader, availabilityWriter } from "../infrastructure/availability/repository";
-import { notificationEventRecorder } from "../infrastructure/notifications/repository";
+import { availabilityReader } from "../infrastructure/availability/repository";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import {
   availabilityExceptionKindUnion,
@@ -35,6 +28,7 @@ import {
   officialChannelValidator,
   spaceFieldsShape,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult as unwrap } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -68,65 +62,63 @@ const blockFields = { ...windowFields, weekday: v.number() };
 const version = v.literal(AVAILABILITY_CONTRACT_VERSION);
 
 /** Publica un bloque semanal propio. Solo un Profesional con cuenta vigente. */
-export const publishBlock = mutation({
+export const publishBlock = action({
   args: { ...blockFields, version },
   returns: v.object({ blockId: v.string() }),
-  handler: async (ctx, { version: _version, ...block }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
-      await publishAvailabilityBlock(
-        privacyAwareAuthorizationReader(ctx),
-        availabilityWriter(ctx),
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          block,
-        },
-      ),
-    );
+  handler: async (ctx, { version: _version, ...block }): Promise<{ blockId: string }> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.availability.publishBlock, {
+      tokenIdentifier,
+      ...block,
+      version: AVAILABILITY_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "availability:block_created",
+      resourceType: "availability",
+    });
   },
 });
 
 /** Reemplaza la ventana de un bloque propio sin cambiar a su dueño. */
-export const updateBlock = mutation({
+export const updateBlock = action({
   args: { blockId: v.string(), ...blockFields, version },
   returns: v.null(),
-  handler: async (ctx, { blockId, version: _version, ...block }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
-      await updateAvailabilityBlock(
-        privacyAwareAuthorizationReader(ctx),
-        { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, blockId, block },
-        {
-          future: futureAppointmentsReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
+  handler: async (ctx, { blockId, version: _version, ...block }): Promise<null> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.availability.updateBlock, {
+      tokenIdentifier,
+      blockId,
+      ...block,
+      version: AVAILABILITY_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "availability:block_updated",
+      resourceType: "availability",
+      resourceId: blockId,
+    });
   },
 });
 
 /** Retira o reactiva un bloque propio sin borrarlo. */
-export const setBlockActive = mutation({
+export const setBlockActive = action({
   args: { blockId: v.string(), isActive: v.boolean(), version },
   returns: v.null(),
-  handler: async (ctx, { blockId, isActive }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
-      await setAvailabilityBlockActive(
-        privacyAwareAuthorizationReader(ctx),
-        { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, blockId, isActive },
-        {
-          future: futureAppointmentsReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
+  handler: async (ctx, { blockId, isActive, version: _version }): Promise<null> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.availability.setBlockActive, {
+      tokenIdentifier,
+      blockId,
+      isActive,
+      version: AVAILABILITY_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "availability:block_status_changed",
+      resourceType: "availability",
+      resourceId: blockId,
+    });
   },
 });
 
@@ -134,7 +126,7 @@ export const setBlockActive = mutation({
  * Publica una excepción propia: cancela el día o un bloque, o agrega una
  * ventana. No recibe motivo, porque el MER no lo guarda.
  */
-export const publishException = mutation({
+export const publishException = action({
   args: {
     date: v.string(),
     kind: availabilityExceptionKindUnion,
@@ -143,46 +135,37 @@ export const publishException = mutation({
     version,
   },
   returns: v.object({ exceptionId: v.string() }),
-  handler: async (ctx, { version: _version, ...exception }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
-      await publishAvailabilityException(
-        privacyAwareAuthorizationReader(ctx),
-        { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
-        {
-          tokenIdentifier: identity?.tokenIdentifier ?? null,
-          exception,
-        },
-        {
-          future: futureAppointmentsReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
+  handler: async (ctx, { version: _version, ...exception }): Promise<{ exceptionId: string }> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.availability.publishException, {
+      tokenIdentifier,
+      ...exception,
+      version: AVAILABILITY_CONTRACT_VERSION,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "availability:exception_created",
+      resourceType: "availability",
+    });
   },
 });
 
-/** Retira una excepción propia. */
-export const removeException = mutation({
+/** Retira una excepción propia y audita tanto la eliminación como rechazos. */
+export const removeException = action({
   args: { exceptionId: v.string(), version },
   returns: v.null(),
-  handler: async (ctx, { exceptionId }) => {
+  handler: async (ctx, { exceptionId }): Promise<null> => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrap(
-      await removeAvailabilityException(
-        privacyAwareAuthorizationReader(ctx),
-        { ...availabilityReader(ctx), ...availabilityWriter(ctx) },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, exceptionId },
-        {
-          future: futureAppointmentsReader(ctx),
-          needs: accompanimentNeedsAtDateReader(ctx),
-          compatibility: compatibilitySpaceSource(ctx),
-          notifications: notificationEventRecorder(ctx),
-        },
-      ),
-    );
+    const tokenIdentifier = identity?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.availability.removeException, {
+      tokenIdentifier,
+      exceptionId,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "availability:exception_deleted",
+      resourceType: "availability",
+    });
   },
 });
 

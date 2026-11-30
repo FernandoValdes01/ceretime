@@ -310,13 +310,13 @@ test("el Administrador de prueba no habilita a un practicante ni a un profesiona
   const admin = t.withIdentity(identityOf("admin"));
 
   await expect(
-    admin.mutation(api.presentation.accounts.enableIntern, { userId: internId }),
+    admin.action(api.presentation.accounts.enableIntern, { userId: internId }),
   ).rejects.toThrow("No autorizado");
   await expect(
     admin.mutation(internal.operations.accounts.enableIntern, { userId: internId }),
   ).rejects.toThrow("No autorizado");
   await expect(
-    admin.mutation(api.presentation.accounts.enableTestProfessional, {
+    admin.action(api.presentation.accounts.enableTestProfessional, {
       userId: testProfessionalId,
     }),
   ).rejects.toThrow("No autorizado");

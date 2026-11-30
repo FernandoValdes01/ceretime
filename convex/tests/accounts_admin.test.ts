@@ -281,7 +281,7 @@ test("administrar no concede acompañamientos ni notas", async () => {
     asAdmin.query(api.presentation.accompaniments.getAccompaniment, { accompanimentId }),
   ).rejects.toThrow("No autorizado");
   await expect(
-    asAdmin.query(api.presentation.accompaniments.getInternalNotes, {
+    asAdmin.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: { numItems: 10, cursor: null },
     }),

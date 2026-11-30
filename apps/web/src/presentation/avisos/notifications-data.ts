@@ -48,11 +48,11 @@ export function useOwnPushStatus() {
 }
 
 export function useActivatePushSubscription() {
-  return useMutation(api.presentation.notifications.activatePushSubscription);
+  return useAction(api.presentation.notifications.activatePushSubscription);
 }
 
 export function useDeactivatePushSubscription() {
-  return useMutation(api.presentation.notifications.deactivatePushSubscription);
+  return useAction(api.presentation.notifications.deactivatePushSubscription);
 }
 
 /** Estado del vínculo propio con Google Calendar. */
@@ -62,7 +62,7 @@ export function useCalendarLinkStatus() {
 
 /** Registra el vínculo al volver de la autorización de Google. */
 export function useConfirmCalendarLink() {
-  return useMutation(api.presentation.calendar.confirmCalendarLink);
+  return useAction(api.presentation.calendar.confirmCalendarLink);
 }
 
 /** Revoca el permiso en Google y elimina el vínculo propio. */

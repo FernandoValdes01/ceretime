@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -56,32 +56,32 @@ export function useAcceptRequest() {
 
 /** Mutación para cerrar sin acompañamiento con una razón (TI2-157). */
 export function useCloseRequestWithoutAccompaniment() {
-  return useMutation(api.presentation.requests.closeRequestWithoutAccompaniment);
+  return useAction(api.presentation.requests.closeRequestWithoutAccompaniment);
 }
 
 /** Registro de una solicitud recibida por canal oficial (TI2-158). */
 export function useRegisterOfficialRequest() {
-  return useMutation(api.presentation.requests.registerOfficialRequest);
+  return useAction(api.presentation.requests.registerOfficialRequest);
 }
 
 /** Registro del contacto con el estudiante por una derivación de entrada (TI2-158). */
 export function useRecordReferralContact() {
-  return useMutation(api.presentation.requests.recordReferralContact);
+  return useAction(api.presentation.requests.recordReferralContact);
 }
 
 /** Registro de la aceptación del estudiante de una derivación de entrada (TI2-158). */
 export function useRecordReferralAcceptance() {
-  return useMutation(api.presentation.requests.recordReferralAcceptance);
+  return useAction(api.presentation.requests.recordReferralAcceptance);
 }
 
 /** Derivación de salida a otra unidad (TI2-158), sin destinatarios ni antecedentes. */
 export function useReferRequest() {
-  return useMutation(api.presentation.requests.referRequest);
+  return useAction(api.presentation.requests.referRequest);
 }
 
 /** Libera la solicitud tomada: vuelve a la bandeja de triage (TI4-84). */
 export function useReleaseRequest() {
-  return useMutation(api.presentation.requests.releaseRequest);
+  return useAction(api.presentation.requests.releaseRequest);
 }
 
 /** Página de bandeja o tomadas, derivada del contrato generado (sin duplicar formas). */

@@ -61,6 +61,7 @@ export const API_ERROR_CODE_VALUES = [
   "appointment_fields_invalid",
   "account_fields_invalid",
   "report_filters_invalid",
+  "audit_filters_invalid",
 ] as const;
 
 /** Código estable de un error público del contrato común. */
@@ -112,6 +113,9 @@ export const ACCOUNT_FIELDS_INVALID_ERROR_CODE = "account_fields_invalid" as con
 /** Filtros o umbral de reporte agregado inválidos (TI2-175). */
 export const REPORT_FILTERS_INVALID_ERROR_CODE = "report_filters_invalid" as const;
 
+/** Filtros o paginado de la consulta de auditoría inválidos (TI2-176). */
+export const AUDIT_FILTERS_INVALID_ERROR_CODE = "audit_filters_invalid" as const;
+
 /** Conflicto con el estado actual, sin filtrar la existencia del recurso. */
 export const CONFLICT_ERROR_CODE = "conflict" as const;
 
@@ -156,6 +160,10 @@ export const ACCOUNT_FIELDS_INVALID_ERROR_MESSAGE = "Los datos de la cuenta no s
 export const REPORT_FILTERS_INVALID_ERROR_MESSAGE =
   "Los parámetros del reporte agregado no son válidos.";
 
+/** Mensaje genérico para filtros de consulta de auditoría inválidos. */
+export const AUDIT_FILTERS_INVALID_ERROR_MESSAGE =
+  "Los parámetros de consulta de auditoría no son válidos.";
+
 /** Mensaje comprensible para conflicto, sin detalles sensibles. */
 export const CONFLICT_ERROR_MESSAGE = "La solicitud entra en conflicto con el estado actual.";
 
@@ -183,6 +191,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   appointment_fields_invalid: APPOINTMENT_FIELDS_INVALID_ERROR_MESSAGE,
   account_fields_invalid: ACCOUNT_FIELDS_INVALID_ERROR_MESSAGE,
   report_filters_invalid: REPORT_FILTERS_INVALID_ERROR_MESSAGE,
+  audit_filters_invalid: AUDIT_FILTERS_INVALID_ERROR_MESSAGE,
 };
 
 /** Verdadero cuando el código pertenece al contrato público estable. */

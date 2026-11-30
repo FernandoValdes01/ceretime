@@ -1,6 +1,6 @@
 ---
 created: 2026-11-09T00:00
-updated: 2026-11-09T00:00
+updated: 2026-11-29T00:00
 ---
 
 # Rutas web por rol y navegación común
@@ -31,7 +31,7 @@ Cada área define su árbol en un archivo propio. `router.tsx` solo compone la r
 | `student-routes.ts` | Estudiante | `/estudiante`, `/estudiante/solicitudes`, `/estudiante/solicitudes/$requestId`, `/estudiante/horarios`, `/estudiante/reservar`, `/estudiante/atenciones`, `/estudiante/atenciones/$appointmentId`, `/estudiante/acompanamientos/$accompanimentId`, `/estudiante/avisos`, `/estudiante/privacidad` y `/estudiante/privacidad/$requestId` |
 | `professional-routes.ts` | Profesional | `/profesional`, `/profesional/solicitudes`, `/profesional/solicitudes/$requestId`, `/profesional/solicitudes/registrar`, `/profesional/disponibilidad`, `/profesional/agenda`, `/profesional/agenda/$appointmentId` y `/profesional/avisos` |
 | `practitioner-routes.ts` | Practicante | `/practicante`, `/practicante/acompanamientos` y `/practicante/acompanamientos/$accompanimentId` |
-| `admin-routes.ts` | Administrador | `/administrador`, `/administrador/cuentas`, `/administrador/espacios`, `/administrador/privacidad`, `/administrador/privacidad/$requestId` y `/administrador/reportes` |
+| `admin-routes.ts` | Administrador | `/administrador`, `/administrador/cuentas`, `/administrador/espacios`, `/administrador/privacidad`, `/administrador/privacidad/$requestId`, `/administrador/reportes` y `/administrador/auditoria` |
 
 Las URL y las guardias vigentes no cambian: cada layout conserva su `RequireStudent` o `RequireStaffRole`, y las páginas siguen resolviendo sus parámetros con `getRouteApi` sobre la misma ruta.
 
@@ -44,7 +44,7 @@ Las URL y las guardias vigentes no cambian: cada layout conserva su `RequireStud
 | Estudiante | Inicio, Solicitudes, Horarios, Atenciones, Avisos y Privacidad |
 | Profesional | Inicio, Solicitudes, Acompañamientos, Agenda, Disponibilidad y Avisos |
 | Practicante | Inicio y Acompañamientos |
-| Administrador | Inicio, Cuentas, Espacios, Privacidad y Reportes |
+| Administrador | Inicio, Cuentas, Espacios, Privacidad, Reportes y Auditoría |
 
 El encabezado común vive en `app-shell.tsx` y `app-shell.css`. Marca la sección actual con `aria-current="page"`, distingue el elemento activo con fondo y subrayado (no solo color) y mantiene objetivos táctiles de 44 × 44 px. El portal de Administración usa el mismo encabezado convertido en menú lateral: misma marca, navegación, accesibilidad y cierre de sesión, con el botón abajo a la izquierda y el contenido a ancho completo. El botón «Cerrar sesión» llama a `authClient.signOut()`, espera la invalidación de la sesión y vuelve al índice. Se retiró el enlace «Sesión» que apuntaba a `/login` porque no cerraba la sesión.
 

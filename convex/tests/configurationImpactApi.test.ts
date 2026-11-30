@@ -94,7 +94,7 @@ async function seedBlock(
   spaceId: Id<"spaces">,
 ): Promise<string> {
   const asPro = t.withIdentity(identityFor(professionalSubject));
-  const result = await asPro.mutation(api.presentation.availability.publishBlock, {
+  const result = await asPro.action(api.presentation.availability.publishBlock, {
     weekday: 1,
     startMinute: 540,
     endMinute: 720,
@@ -185,7 +185,7 @@ test("desactivar el bloque conserva la atención y avisa a la futura, sin tocar 
   const { blockId, futureId, pastId } = await seedAgenda(t);
   const asPro = t.withIdentity(identityFor("ti156-pro"));
 
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId,
     isActive: false,
     version: "v1",
@@ -209,7 +209,7 @@ test("retirar la sala conserva la atención y avisa a la futura", async () => {
   const { spaceId, futureId, pastId } = await seedAgenda(t);
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
 
-  await asAdmin.mutation(api.presentation.spaces.setSpaceActive, {
+  await asAdmin.action(api.presentation.spaces.setSpaceActive, {
     spaceId,
     isActive: false,
     version: "v1",
@@ -228,7 +228,7 @@ test("actualizar necesidades avisa a futuras incompatibles sin alterar anteriore
   const { accompanimentId, futureId, pastId } = await seedAgenda(t);
   const asStudent = t.withIdentity(identityFor("ti156-est"));
 
-  await asStudent.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+  await asStudent.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
     accompanimentId,
     accessNeeds: "Sala silenciosa\nIntérprete de lengua de señas",
   });
@@ -252,7 +252,7 @@ test("administración lista salas retiradas para reactivarlas", async () => {
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
   const asStudent = t.withIdentity(identityFor("ti156-est"));
 
-  await asAdmin.mutation(api.presentation.spaces.setSpaceActive, {
+  await asAdmin.action(api.presentation.spaces.setSpaceActive, {
     spaceId,
     isActive: false,
     version: "v1",
@@ -273,7 +273,7 @@ test("un cambio que no afecta no vuelve a avisar ni toca lo ya roto", async () =
   const { blockId, futureId } = await seedAgenda(t);
   const asPro = t.withIdentity(identityFor("ti156-pro"));
 
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId,
     isActive: false,
     version: "v1",
@@ -281,7 +281,7 @@ test("un cambio que no afecta no vuelve a avisar ni toca lo ya roto", async () =
   expect(await notificationKindsFor(t, futureId)).toHaveLength(1);
 
   // Publica y retira otro bloque de otro día: no toca la atención del lunes.
-  const other = await asPro.mutation(api.presentation.availability.publishBlock, {
+  const other = await asPro.action(api.presentation.availability.publishBlock, {
     weekday: 2,
     startMinute: 540,
     endMinute: 720,
@@ -292,7 +292,7 @@ test("un cambio que no afecta no vuelve a avisar ni toca lo ya roto", async () =
   const blocks = await t.run(async (ctx) => ctx.db.query("availabilityBlocks").take(20));
   const tuesday = blocks.find((row) => row.weekday === 2);
   expect(tuesday).toBeDefined();
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId: other.blockId,
     isActive: false,
     version: "v1",
@@ -300,7 +300,7 @@ test("un cambio que no afecta no vuelve a avisar ni toca lo ya roto", async () =
   expect(await notificationKindsFor(t, futureId)).toHaveLength(1);
 
   // Reactivar solo agrega disponibilidad: no avisa de nuevo.
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId,
     isActive: true,
     version: "v1",
@@ -348,7 +348,7 @@ test("el profesional adicional recibe aviso cuando su agenda deja de cubrir", as
   });
 
   const asAdditional = t.withIdentity(identityFor("ti156-add2"));
-  await asAdditional.mutation(api.presentation.availability.setBlockActive, {
+  await asAdditional.action(api.presentation.availability.setBlockActive, {
     blockId: additionalBlock,
     isActive: false,
     version: "v1",
@@ -363,7 +363,7 @@ test("cambiar la ubicación avisa a todas aunque sigan compatibles", async () =>
   const { spaceId, futureId } = await seedAgenda(t);
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
 
-  await asAdmin.mutation(api.presentation.spaces.updateSpace, {
+  await asAdmin.action(api.presentation.spaces.updateSpace, {
     spaceId,
     campus: "Campus Ficticio",
     building: "Edificio Ficticio",
@@ -384,7 +384,7 @@ test("cambiar solo condiciones avisa únicamente a la que deja de ser compatible
   const asAdmin = t.withIdentity(identityFor("ti156-adm"));
 
   // Agrega una condición sin quitar la que cubre: sigue compatible, no avisa.
-  await asAdmin.mutation(api.presentation.spaces.updateSpace, {
+  await asAdmin.action(api.presentation.spaces.updateSpace, {
     spaceId,
     campus: "Campus Ficticio",
     building: "Edificio Ficticio",
@@ -397,7 +397,7 @@ test("cambiar solo condiciones avisa únicamente a la que deja de ser compatible
   expect(await notificationKindsFor(t, futureId)).toEqual([]);
 
   // Quita la que cubre: deja de ser compatible y avisa una sola vez por destinatario.
-  await asAdmin.mutation(api.presentation.spaces.updateSpace, {
+  await asAdmin.action(api.presentation.spaces.updateSpace, {
     spaceId,
     campus: "Campus Ficticio",
     building: "Edificio Ficticio",
@@ -418,7 +418,7 @@ test("actualizar necesidades versiona y la pasada se evalúa con la anterior", a
   const { accompanimentId, futureId, pastId } = await seedAgenda(t);
   const asStudent = t.withIdentity(identityFor("ti156-est"));
 
-  await asStudent.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+  await asStudent.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
     accompanimentId,
     accessNeeds: "Sala silenciosa\nIntérprete de lengua de señas",
   });
@@ -462,7 +462,7 @@ test("otra persona no actualiza necesidades y el cierre responde conflicto", asy
   const { accompanimentId } = await seedAgenda(t);
   const asPro = t.withIdentity(identityFor("ti156-pro"));
   await expect(
-    asPro.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+    asPro.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
       accompanimentId,
       accessNeeds: "Otra necesidad",
     }),
@@ -473,7 +473,7 @@ test("otra persona no actualiza necesidades y el cierre responde conflicto", asy
   });
   const asStudent = t.withIdentity(identityFor("ti156-est"));
   await expect(
-    asStudent.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+    asStudent.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
       accompanimentId,
       accessNeeds: "Otra necesidad",
     }),
@@ -507,7 +507,7 @@ test("el tope por día revierte sin escribir ni avisar", async () => {
 
   const asPro = t.withIdentity(identityFor("ti156-pro-tope"));
   await expect(
-    asPro.mutation(api.presentation.availability.setBlockActive, {
+    asPro.action(api.presentation.availability.setBlockActive, {
       blockId,
       isActive: false,
       version: "v1",
@@ -564,7 +564,7 @@ test("el historial como adicional no bloquea la edición", async () => {
   }
 
   const asPro = t.withIdentity(identityFor("ti156-pro-hist"));
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId,
     isActive: false,
     version: "v1",
@@ -690,7 +690,7 @@ test("la agenda marca con needsCoordination lo que deja de ser reservable", asyn
   expect(beforeFuture.needsCoordination).toBe(false);
   expect(beforePast.needsCoordination).toBe(false);
 
-  await asStudent.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+  await asStudent.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
     accompanimentId,
     accessNeeds: "Sala silenciosa\nIntérprete de lengua de señas",
   });
@@ -723,7 +723,7 @@ test("mover el bloque a otra sala avisa aunque el horario siga cubierto", async 
     });
   });
 
-  await asPro.mutation(api.presentation.availability.updateBlock, {
+  await asPro.action(api.presentation.availability.updateBlock, {
     blockId,
     weekday: 1,
     startMinute: 540,
@@ -748,7 +748,7 @@ test("un profesional ajeno no distingue un acompañamiento cerrado", async () =>
   void otherPro;
   const asOther = t.withIdentity(identityFor("ti156-otro-pro"));
   await expect(
-    asOther.mutation(api.presentation.accompaniments.updateAccompanimentNeeds, {
+    asOther.action(api.presentation.accompaniments.updateAccompanimentNeeds, {
       accompanimentId,
       accessNeeds: "Otra necesidad",
     }),
@@ -795,7 +795,7 @@ test("una atención a más de 92 días también avisa", async () => {
   );
   const ownBlock = blocks[0];
   const asPro = t.withIdentity(identityFor("ti156-pro-lejos"));
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId: ownBlock._id,
     isActive: false,
     version: "v1",
@@ -828,7 +828,7 @@ test("un día lleno en el centro no bloquea a quien no tiene atenciones ese día
     });
   }
   const asPro = t.withIdentity(identityFor("ti156-pro"));
-  await asPro.mutation(api.presentation.availability.setBlockActive, {
+  await asPro.action(api.presentation.availability.setBlockActive, {
     blockId,
     isActive: false,
     version: "v1",

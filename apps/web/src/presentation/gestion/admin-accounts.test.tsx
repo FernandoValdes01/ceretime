@@ -41,6 +41,9 @@ let historial: { results: unknown[]; status: string; loadMore: (n: number) => vo
 };
 const loadMoreHistorialMock = vi.fn();
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
 vi.mock("../session/session-state", () => ({

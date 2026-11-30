@@ -20,6 +20,7 @@ import {
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { formatCivilDateWithYear } from "../shared/date-format.ts";
 import { DeniedState, EmptyState, LoadingState } from "../shared/view-states.tsx";
 import {
@@ -199,7 +200,15 @@ export function AdminPrivacyRequestDetailPage({ requestId }: { requestId: string
         </Link>
       </p>
       <PanelErrorBoundary subject="la solicitud de privacidad" tone="admin">
-        <ReviewBody requestId={requestId} />
+        <AuditedAccessGate
+          target={{ kind: "privacy_request", requestId }}
+          loadingLabel="Cargando la solicitud…"
+          deniedTitle="No tienes acceso a esta solicitud de privacidad."
+          deniedDescription={DENIED_HINT}
+          tone="admin"
+        >
+          <ReviewBody requestId={requestId} />
+        </AuditedAccessGate>
       </PanelErrorBoundary>
     </section>
   );

@@ -126,6 +126,16 @@ TI2-175 publica `api.presentation.reports` y aplica esta matriz en Aplicación c
 
 Los reportes nunca exponen nombres, correos, notas internas ni necesidades de acceso, y consultar reportes agregados no habilita lectura sobre acompañamientos ni atenciones individuales.
 
+## Matriz de auditoría (TI2-176)
+
+TI2-176 extiende la bitácora única (`appointmentAuditEvents`) a accesos relevantes, cambios, exportaciones, eliminaciones y rechazos, y publica su consulta paginada en `api.presentation.audit` con `canReadAuditLog`. La identidad se resuelve en el servidor y cualquier intento de consulta desde un rol sin permiso o cuenta no vigente recibe el rechazo genérico (`unauthorized`) y queda registrado en la bitácora en una transacción propia.
+
+| Caso de uso                      | Estudiante                    | Profesional                   | Practicante                   | Administrador                                                                           |
+| -------------------------------- | ----------------------------- | ----------------------------- | ----------------------------- | --------------------------------------------------------------------------------------- |
+| `audit:read` (`listAuditEvents`) | Denegado y rechazo registrado | Denegado y rechazo registrado | Denegado y rechazo registrado | Permitido con cuenta vigente, solo lectura paginada de metadatos sin contenido sensible |
+
+Ninguna función normal edita ni borra la bitácora. Los registros solo contienen identificadores opacos, rol, fecha, acción, tipo de recurso y resultado; nunca copian notas internas, necesidades de acceso, motivos, correos ni nombres.
+
 ## Qué queda pendiente de validación
 
 La matriz definitiva, su correspondencia con cargos reales y los permisos exactos del Practicante requieren validación de CERETI y UCT (PV-01, PV-16, PV-17). La coordinación de una atención entre varios profesionales (RF-16) se publica en TI2-142 con `canCoordinateAppointment` y el enlace privado con `canUseAppointmentOnlineAccess`; cambiar una atención ya reservada sigue limitado a su responsable: el Profesional solo cambia de horario su propia atención dentro de su propia agenda, y los adicionales no cancelan ni cambian de horario la atención.

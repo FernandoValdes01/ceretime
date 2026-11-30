@@ -8,6 +8,15 @@ import {
 } from "../domain/appointments/appointment";
 import { APPOINTMENT_AUDIT_ACTION_VALUES } from "../domain/appointments/audit";
 import {
+  AUDIT_ACTION_VALUES,
+  AUDIT_ACTOR_ROLE_VALUES,
+  AUDIT_CATEGORY_VALUES,
+  AUDIT_CONTRACT_VERSION,
+  AUDIT_OUTCOME_VALUES,
+  AUDIT_RESOURCE_TYPE_VALUES,
+  AUDIT_RESULT_VALUES,
+} from "../domain/audit/audit";
+import {
   AVAILABILITY_EXCEPTION_KIND_VALUES,
   MODALITY_VALUES,
 } from "../domain/availability/availability";
@@ -277,6 +286,31 @@ export const justificationDecisionUnion = v.union(
 export const appointmentAuditActionUnion = v.union(
   ...APPOINTMENT_AUDIT_ACTION_VALUES.map((value) => v.literal(value)),
 );
+
+/**
+ * Validadores de la bitácora de auditoría extendida (TI2-176), derivados del
+ * dominio puro sin duplicar literales. `auditActionUnion` incluye las cuatro
+ * acciones de agenda de TI2-128 y `auditResultUnion` incluye sus estados.
+ */
+export const auditContractVersionLiteral = v.literal(AUDIT_CONTRACT_VERSION);
+
+export const auditActorRoleUnion = v.union(
+  ...AUDIT_ACTOR_ROLE_VALUES.map((value) => v.literal(value)),
+);
+
+export const auditCategoryUnion = v.union(
+  ...AUDIT_CATEGORY_VALUES.map((value) => v.literal(value)),
+);
+
+export const auditOutcomeUnion = v.union(...AUDIT_OUTCOME_VALUES.map((value) => v.literal(value)));
+
+export const auditResourceTypeUnion = v.union(
+  ...AUDIT_RESOURCE_TYPE_VALUES.map((value) => v.literal(value)),
+);
+
+export const auditActionUnion = v.union(...AUDIT_ACTION_VALUES.map((value) => v.literal(value)));
+
+export const auditResultUnion = v.union(...AUDIT_RESULT_VALUES.map((value) => v.literal(value)));
 
 /**
  * Clases de evento de notificación (TI2-105, persistidas por TI2-118),

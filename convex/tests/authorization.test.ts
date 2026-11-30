@@ -177,7 +177,7 @@ test("profesional asignado lee completo y lee notas internas", async () => {
   });
   expect(result.view).toBe("full");
 
-  const notes = await authed.query(api.presentation.accompaniments.getInternalNotes, {
+  const notes = await authed.action(api.presentation.accompaniments.getInternalNotes, {
     accompanimentId,
     paginationOpts: pageOpts(10),
   });
@@ -240,7 +240,7 @@ test("practicante asignado lee minimizado y no lee notas internas", async () => 
   expect(result).not.toHaveProperty("accessNeeds");
 
   await expect(
-    authed.query(api.presentation.accompaniments.getInternalNotes, {
+    authed.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: pageOpts(10),
     }),
@@ -348,7 +348,7 @@ test("administrador sin acceso general: lectura, listados y notas denegados", as
     asAdmin.query(api.presentation.accompaniments.listAssignedAccompaniments, { limit: 10 }),
   ).rejects.toThrow("No autorizado");
   await expect(
-    asAdmin.query(api.presentation.accompaniments.getInternalNotes, {
+    asAdmin.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: pageOpts(10),
     }),
@@ -498,7 +498,7 @@ test("negativos genéricos: sin identidad, estudiante en notas e inexistente", a
 
   const asStudent = t.withIdentity(identityFor("s2-est-10", "est10@alu.uct.cl"));
   await expect(
-    asStudent.query(api.presentation.accompaniments.getInternalNotes, {
+    asStudent.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: pageOpts(10),
     }),
@@ -913,14 +913,14 @@ test("notas internas se paginan", async () => {
   await seedNote(t, accompanimentId, pro.id);
 
   const asPro = t.withIdentity(identityFor("s2-pro-8", "pro8@uct.cl"));
-  const first = await asPro.query(api.presentation.accompaniments.getInternalNotes, {
+  const first = await asPro.action(api.presentation.accompaniments.getInternalNotes, {
     accompanimentId,
     paginationOpts: pageOpts(2),
   });
   expect(first.page).toHaveLength(2);
   expect(first.isDone).toBe(false);
 
-  const second = await asPro.query(api.presentation.accompaniments.getInternalNotes, {
+  const second = await asPro.action(api.presentation.accompaniments.getInternalNotes, {
     accompanimentId,
     paginationOpts: { numItems: 2, cursor: first.continueCursor },
   });

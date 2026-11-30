@@ -352,7 +352,7 @@ test("acceso directo por ID no asignado se rechaza sin filtrar", async () => {
   expect(detailMessage).not.toContain("Objetivo ficticio");
 
   const notesMessage = await denyMessage(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId: otherId,
       paginationOpts: pageOpts(10),
     }),
@@ -407,7 +407,7 @@ test("vía propia y notas internas denegadas para practicante", async () => {
   ).rejects.toThrow("No autorizado");
 
   await expect(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: pageOpts(10),
     }),

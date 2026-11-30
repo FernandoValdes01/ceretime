@@ -15,6 +15,7 @@ import {
   canManageSpaceCatalog,
   canReadAccount,
   canReadAggregateReports,
+  canReadAuditLog,
   canReadAvailability,
   canReadInternalNote,
   canReadOwnPrivacyRequests,
@@ -830,6 +831,33 @@ describe("canReadAggregateReports / canExportAggregateReports / canConfigureRepo
     expect(canReadAggregateReports(disabledAdmin)).toBe(false);
     expect(canExportAggregateReports(disabledAdmin)).toBe(false);
     expect(canConfigureReportThreshold(disabledAdmin)).toBe(false);
+  });
+});
+
+describe("canReadAuditLog (TI2-176)", () => {
+  test("solo el Administrador con cuenta habilitada y vigente consulta la auditoría", () => {
+    expect(
+      canReadAuditLog({
+        role: "admin",
+        institutionalStatus: "enabled",
+        accountStatus: "active",
+      }),
+    ).toBe(true);
+  });
+
+  test("otros roles o cuentas no vigentes son denegados", () => {
+    for (const role of ["student", "professional", "intern"] as const) {
+      expect(
+        canReadAuditLog({
+          role,
+          institutionalStatus: "enabled",
+          accountStatus: "active",
+        }),
+      ).toBe(false);
+    }
+    for (const account of INACTIVE_ACCOUNTS) {
+      expect(canReadAuditLog({ role: "admin", ...account })).toBe(false);
+    }
   });
 });
 
