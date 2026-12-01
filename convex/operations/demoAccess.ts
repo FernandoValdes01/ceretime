@@ -29,13 +29,15 @@ import {
   requestStore,
 } from "../infrastructure/requests/repository";
 import { roleUnion } from "../infrastructure/validators";
+import { seedShowcase } from "./demoShowcase";
 
 /**
  * Acceso de prueba para la evaluación.
  *
  * `load` deja listas las cuatro cuentas de `DEMO_ACCOUNTS`, marcadas para la
- * entrada directa por rol, y los datos ficticios mínimos para que cada rol
- * complete su recorrido. Se ejecuta a mano con
+ * entrada directa por rol, los datos ficticios mínimos para que cada rol
+ * complete su recorrido y la muestra de `demoShowcase`, con estados distintos
+ * en cada vista. Se ejecuta a mano con
  * `bunx convex run operations/demoAccess:load` y es idempotente: volver a
  * ejecutarla rehabilita los perfiles sin duplicar datos. Exige
  * `DEMO_LOGIN_ENABLED === "true"`. `disable` deshabilita los perfiles al
@@ -66,8 +68,14 @@ function accountOf(role: Role): DemoAccount {
 
 export const load = internalAction({
   args: {},
-  returns: v.object({ accounts: v.number(), datasetLoaded: v.boolean() }),
-  handler: async (ctx): Promise<{ accounts: number; datasetLoaded: boolean }> => {
+  returns: v.object({
+    accounts: v.number(),
+    datasetLoaded: v.boolean(),
+    showcaseLoaded: v.boolean(),
+  }),
+  handler: async (
+    ctx,
+  ): Promise<{ accounts: number; datasetLoaded: boolean; showcaseLoaded: boolean }> => {
     enabledOrThrow();
     const adapter = (await createAuth(ctx).$context).internalAdapter;
 
@@ -101,10 +109,11 @@ export const load = internalAction({
       accounts.push({ role: account.role, tokenIdentifier: `${env.CONVEX_SITE_URL}|${userId}` });
     }
 
-    const datasetLoaded: boolean = await ctx.runMutation(internal.operations.demoAccess.seed, {
-      accounts,
-    });
-    return { accounts: accounts.length, datasetLoaded };
+    const loaded: { datasetLoaded: boolean; showcaseLoaded: boolean } = await ctx.runMutation(
+      internal.operations.demoAccess.seed,
+      { accounts },
+    );
+    return { accounts: accounts.length, ...loaded };
   },
 });
 
@@ -154,6 +163,10 @@ const SUPPORT_STUDENTS = {
   accepted: { email: "demo.apoyo2@alu.uct.cl", fullName: "Estudiante de Apoyo Dos" },
 } as const;
 
+function supportTokenOf(key: keyof typeof SUPPORT_STUDENTS): string {
+  return `${SUPPORT_ISSUER}|${key}`;
+}
+
 function needLabel(id: string): string {
   const option = ACCESS_NEED_OPTIONS.find((candidate) => candidate.id === id);
   if (option === undefined) throw new Error(`No existe la necesidad de acceso ${id}`);
@@ -184,14 +197,8 @@ const SUPPORT_NEEDS = {
   accepted: needLabel("extended-communication-time"),
 } as const satisfies Record<keyof typeof SUPPORT_STUDENTS, string>;
 
-/**
- * Corrige los datos de una carga anterior, cuyas necesidades no coincidían con
- * la sala y dejaban sin cupos al acompañamiento de apoyo. Solo toca la
- * «Sala de Prueba» y las filas de los estudiantes de apoyo; si ya coinciden,
- * no escribe nada.
- */
-async function alignDemoNeeds(ctx: MutationCtx, professionalId: Id<"users">): Promise<void> {
-  const space = await ctx.db
+async function findDemoSpace(ctx: MutationCtx) {
+  return await ctx.db
     .query("spaces")
     .withIndex("by_campus_and_building_and_floor_and_room", (q) =>
       q
@@ -201,6 +208,16 @@ async function alignDemoNeeds(ctx: MutationCtx, professionalId: Id<"users">): Pr
         .eq("room", DEMO_SPACE.room),
     )
     .unique();
+}
+
+/**
+ * Corrige los datos de una carga anterior, cuyas necesidades no coincidían con
+ * la sala y dejaban sin cupos al acompañamiento de apoyo. Solo toca la
+ * «Sala de Prueba» y las filas de los estudiantes de apoyo; si ya coinciden,
+ * no escribe nada.
+ */
+async function alignDemoNeeds(ctx: MutationCtx, professionalId: Id<"users">): Promise<void> {
+  const space = await findDemoSpace(ctx);
   if (space !== null && space.accessConditions !== DEMO_SPACE_CONDITIONS) {
     await ctx.db.patch(space._id, { accessConditions: DEMO_SPACE_CONDITIONS });
   }
@@ -278,7 +295,6 @@ async function seedDataset(
     });
   }
 
-  const supportToken = (key: keyof typeof SUPPORT_STUDENTS) => `${SUPPORT_ISSUER}|${key}`;
   for (const key of ["received", "accepted"] as const) {
     if ((await findUserByEmail(ctx, SUPPORT_STUDENTS[key].email)) !== null) continue;
     await ctx.db.insert("users", {
@@ -286,7 +302,7 @@ async function seedDataset(
       role: "student",
       institutionalStatus: "enabled",
       accountStatus: "active",
-      tokenIdentifier: supportToken(key),
+      tokenIdentifier: supportTokenOf(key),
     });
   }
 
@@ -299,7 +315,7 @@ async function seedDataset(
           notifications: internalNotificationEventRecorder(ctx),
           now: Date.now,
         },
-        { tokenIdentifier: supportToken(key), submission: { accessNeeds: SUPPORT_NEEDS[key] } },
+        { tokenIdentifier: supportTokenOf(key), submission: { accessNeeds: SUPPORT_NEEDS[key] } },
       ),
     );
   const asProfessional = {
@@ -346,9 +362,14 @@ async function seedDataset(
   return true;
 }
 
+const seedResultValidator = v.object({
+  datasetLoaded: v.boolean(),
+  showcaseLoaded: v.boolean(),
+});
+
 export const seed = internalMutation({
   args: { accounts: v.array(v.object({ role: roleUnion, tokenIdentifier: v.string() })) },
-  returns: v.boolean(),
+  returns: seedResultValidator,
   handler: async (ctx, args) => {
     enabledOrThrow();
     const ids = new Map<Role, Id<"users">>();
@@ -360,12 +381,40 @@ export const seed = internalMutation({
     const professionalId = ids.get("professional");
     const internId = ids.get("intern");
     const professionalToken = tokens.get("professional");
-    if (professionalId === undefined || internId === undefined || professionalToken === undefined) {
-      throw new Error("Faltan las cuentas de prueba de Profesional y Practicante");
+    const studentToken = tokens.get("student");
+    const adminToken = tokens.get("admin");
+    if (
+      professionalId === undefined ||
+      internId === undefined ||
+      professionalToken === undefined ||
+      studentToken === undefined ||
+      adminToken === undefined
+    ) {
+      throw new Error("Faltan cuentas de prueba: se esperan las de los cuatro roles");
     }
     const datasetLoaded = await seedDataset(ctx, { professionalId, internId }, professionalToken);
     await alignDemoNeeds(ctx, professionalId);
-    return datasetLoaded;
+    const space = await findDemoSpace(ctx);
+    if (space === null) throw new Error("Falta la «Sala de Prueba» de la carga base");
+    const showcaseLoaded = await seedShowcase(ctx, {
+      tokens: { student: studentToken, professional: professionalToken, admin: adminToken },
+      professionalId,
+      internId,
+      spaceId: space._id,
+      needs: {
+        writtenCommunication: needLabel("written-communication"),
+        extendedTime: needLabel("extended-communication-time"),
+        accessibleRoom: needLabel("physically-accessible-room"),
+        reducedStimulation: needLabel("reduced-stimulation"),
+      },
+      support: {
+        issuer: SUPPORT_ISSUER,
+        receivedToken: supportTokenOf("received"),
+        acceptedStudentEmail: SUPPORT_STUDENTS.accepted.email,
+      },
+      reportHistory: env.TEST_SEEDS_ENABLED === "true",
+    });
+    return { datasetLoaded, showcaseLoaded };
   },
 });
 
