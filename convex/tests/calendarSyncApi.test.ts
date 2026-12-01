@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import schema from "../schema";
@@ -125,7 +125,22 @@ const CREATED_AT = Date.UTC(2026, 10, 1, 12, 0, 0);
 const START_AT = Date.UTC(2026, 11, 1, 16, 0, 0);
 const END_AT = Date.UTC(2026, 11, 1, 17, 0, 0);
 
+/**
+ * Fija solo `Date` en `instant` hasta que termine la prueba: la búsqueda y la
+ * reserva descartan los cupos ya iniciados, y estas fechas fijas quedarían en
+ * el pasado con el reloj real. Los temporizadores siguen reales para no
+ * detener `convex-test`.
+ */
+function fixDateAt(instant: number): void {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(instant);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
 test("TI2-162 API: reservar deja pendiente sin deshacer ante fallo externo", async () => {
+  fixDateAt(CREATED_AT);
   const t = convexTest(schema, modules);
   const agenda = await seedAgenda(t, "pending");
   const asStudent = t.withIdentity(agenda.studentIdentity);
@@ -154,6 +169,7 @@ test("TI2-162 API: reservar deja pendiente sin deshacer ante fallo externo", asy
 }, 20_000);
 
 test("TI2-162 API: reagendar deja pendiente con la última fecha", async () => {
+  fixDateAt(CREATED_AT);
   const t = convexTest(schema, modules);
   const agenda = await seedAgenda(t, "cambio");
   const asStudent = t.withIdentity(agenda.studentIdentity);
