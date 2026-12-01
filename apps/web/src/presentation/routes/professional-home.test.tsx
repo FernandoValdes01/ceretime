@@ -26,11 +26,13 @@ const homeMocks = vi.hoisted(() => {
     requests: undefined as Outcome,
     accompaniments: undefined as Outcome,
     requestCalls: 0,
+    requestArgs: undefined as unknown,
     accompanimentCalls: 0,
     reset() {
       this.requests = undefined;
       this.accompaniments = undefined;
       this.requestCalls = 0;
+      this.requestArgs = undefined;
       this.accompanimentCalls = 0;
     },
   };
@@ -63,10 +65,11 @@ vi.mock("convex/react", async () => {
   }
   return {
     useAction: () => vi.fn(),
-    useQuery: (reference: Parameters<typeof getFunctionName>[0]) => {
+    useQuery: (reference: Parameters<typeof getFunctionName>[0], args?: unknown) => {
       const name = getFunctionName(reference);
       if (name === "presentation/requests:listOpenRequests") {
         homeMocks.requestCalls += 1;
+        homeMocks.requestArgs = args;
         return resolve(homeMocks.requests);
       }
       if (name === "presentation/accompaniments:listAssignedAccompaniments") {
@@ -296,6 +299,10 @@ describe("inicio del Profesional (TI2-177)", () => {
 
     const bandeja = await bloque("Solicitudes por revisar");
     expect(await within(bandeja).findAllByText("Solicitud de acompañamiento")).toHaveLength(3);
+    // La bandeja no recorta filas: el tope se pide al Backend en la página.
+    expect(homeMocks.requestArgs).toEqual({
+      paginationOpts: { numItems: HOME_PREVIEW_LIMIT, cursor: null },
+    });
     expect(within(bandeja).getAllByText("Recibida")).toHaveLength(3);
     expect(
       within(bandeja).getByText(

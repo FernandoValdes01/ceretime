@@ -70,18 +70,7 @@ function StudentAccountUnavailable({ onRetry }: { onRetry: () => void }) {
     <section aria-labelledby="student-unavailable-title" className="student-portal__head">
       <span className="student-portal__badge">Estudiante</span>
       <h1 id="student-unavailable-title">Portal del Estudiante</h1>
-      <p role="alert" className="student-portal__error">
-        No pudimos preparar tu cuenta. Inténtalo de nuevo.
-      </p>
-      <div className="student-portal__cta">
-        <button
-          type="button"
-          className="student-portal__btn student-portal__btn--primary"
-          onClick={onRetry}
-        >
-          Reintentar
-        </button>
-      </div>
+      <ErrorState message="No pudimos preparar tu cuenta. Inténtalo de nuevo." onRetry={onRetry} />
     </section>
   );
 }
@@ -162,18 +151,10 @@ export class StudentPanelErrorBoundary extends Component<
       return (
         <section aria-labelledby="student-panel-error-title" className="student-portal__head">
           <h1 id="student-panel-error-title">Portal del Estudiante</h1>
-          <p role="alert" className="student-portal__error">
-            No pudimos cargar {this.props.subject}. Inténtalo de nuevo.
-          </p>
-          <div className="student-portal__cta">
-            <button
-              type="button"
-              className="student-portal__btn student-portal__btn--primary"
-              onClick={() => this.setState({ hasError: false })}
-            >
-              Reintentar
-            </button>
-          </div>
+          <ErrorState
+            message={`No pudimos cargar ${this.props.subject}. Inténtalo de nuevo.`}
+            onRetry={() => this.setState({ hasError: false })}
+          />
         </section>
       );
     }
@@ -200,9 +181,7 @@ function StudentPanelContent() {
       <section aria-labelledby="student-home-title" className="student-portal__head">
         <span className="student-portal__badge">Estudiante</span>
         <h1 id="student-home-title">Portal del Estudiante</h1>
-        <p role="status" className="student-portal__loading">
-          Cargando tu resumen…
-        </p>
+        <LoadingState label="Cargando tu resumen…" />
       </section>
     );
   }
