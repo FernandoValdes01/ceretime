@@ -169,7 +169,10 @@ test.each([undefined, "", "   ", "not-a-url", "https://mobile-test.convex.site"]
 test("usa el mismo transporte para mutations y actions públicas", async () => {
   const { client, fetchMock } = setup();
   fetchMock.mockResolvedValue(httpResponse({ status: "success", value: null }));
-  await client.mutation(api.presentation.requests.createRequest, { accessNeeds: "Acceso físico" });
+  await client.mutation(api.presentation.appointments.cancelAppointment, {
+    appointmentId: "appointment-1",
+    version: "v1",
+  });
   // Una referencia pública tipada permite probar actions sin inventar un endpoint de CERETI.
   await client.action(makeFunctionReference<"action">("test:publicAction"), {});
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([

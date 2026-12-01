@@ -35,7 +35,7 @@ async function readAcceptedRequest(
 
 /** Bandeja y acciones del Profesional sobre las operaciones públicas de Convex (TI2-141, TI2-181). */
 export function createConvexProfessionalReviewAdapter(
-  client: Pick<MobileConvexClient, "query" | "mutation">,
+  client: Pick<MobileConvexClient, "query" | "action">,
 ): ProfessionalReviewPort {
   return {
     async readProfessionalRequests() {
@@ -56,10 +56,7 @@ export function createConvexProfessionalReviewAdapter(
         case "unsupported":
           throw new UserFacingError(missingDetailMessages[operation.reason]);
         case "takeRequest": {
-          const taken = await client.mutation(
-            api.presentation.requests.takeRequest,
-            operation.args,
-          );
+          const taken = await client.action(api.presentation.requests.takeRequest, operation.args);
           return {
             action,
             request: mapBackendProfessionalRequest(taken),
@@ -67,7 +64,7 @@ export function createConvexProfessionalReviewAdapter(
           };
         }
         case "requestAdditionalInformation": {
-          const updated = await client.mutation(
+          const updated = await client.action(
             api.presentation.requests.requestAdditionalInformation,
             operation.args,
           );
@@ -78,7 +75,7 @@ export function createConvexProfessionalReviewAdapter(
           };
         }
         case "acceptRequest": {
-          const opened = await client.mutation(
+          const opened = await client.action(
             api.presentation.requests.acceptRequest,
             operation.args,
           );

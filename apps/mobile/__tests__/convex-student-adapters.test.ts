@@ -31,17 +31,14 @@ type Handler = (args: Record<string, unknown>) => unknown;
 /** Cliente doble: responde por nombre de función y registra cada llamada. */
 function fakeClient(handlers: Record<string, Handler>) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
-  const run = async (
-    reference: FunctionReference<"query" | "mutation", "public">,
-    args: unknown,
-  ) => {
+  const run = async (reference: FunctionReference<"query" | "action", "public">, args: unknown) => {
     const name = getFunctionName(reference);
     const handler = handlers[name];
     if (!handler) throw new Error(`Sin respuesta para ${name}`);
     calls.push({ name, args: args as Record<string, unknown> });
     return handler(args as Record<string, unknown>);
   };
-  return { calls, client: { query: run, mutation: run } as never };
+  return { calls, client: { query: run, action: run } as never };
 }
 
 const command: SubmitStudentRequestCommand = {
