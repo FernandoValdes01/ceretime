@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import {
   ACCOMPANIMENT_TRANSITIONS,
   UNAUTHORIZED_ERROR_CODE,
@@ -24,15 +24,15 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
  */
 
 export function usePauseAccompaniment() {
-  return useMutation(api.presentation.accompaniments.pauseAccompaniment);
+  return useAction(api.presentation.accompaniments.pauseAccompaniment);
 }
 
 export function useReactivateAccompaniment() {
-  return useMutation(api.presentation.accompaniments.reactivateAccompaniment);
+  return useAction(api.presentation.accompaniments.reactivateAccompaniment);
 }
 
 export function useCloseAccompaniment() {
-  return useMutation(api.presentation.accompaniments.closeAccompaniment);
+  return useAction(api.presentation.accompaniments.closeAccompaniment);
 }
 
 /**
@@ -47,11 +47,11 @@ export function useAccompanimentProfessionals(accompanimentId: Id<"accompaniment
 
 /** Asignar y retirar profesionales usan las operaciones de TI2-140. */
 export function useAssignAccompanimentAccess() {
-  return useMutation(api.presentation.accompaniments.assignAccompanimentAccess);
+  return useAction(api.presentation.accompaniments.assignAccompanimentAccess);
 }
 
 export function useRevokeAccompanimentAccess() {
-  return useMutation(api.presentation.accompaniments.revokeAccompanimentAccess);
+  return useAction(api.presentation.accompaniments.revokeAccompanimentAccess);
 }
 
 /** Profesionales del acompañamiento, derivados del contrato generado. */

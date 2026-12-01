@@ -90,7 +90,7 @@ describe("guard del portal del Estudiante (TI2-6)", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(router.state.location.search).toMatchObject({ redirect: "/estudiante" });
-    const accessHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
     expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
   });
@@ -130,7 +130,7 @@ describe("retorno post-login (TI2-6)", () => {
     mockedSession = SIN_SESION;
     const first = renderAt("/login?redirect=/estudiante");
 
-    const accessHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
 
     // El callback OAuth real vuelve a `/`: el índice consume el retorno.
@@ -148,7 +148,7 @@ describe("retorno post-login (TI2-6)", () => {
     mockedSession = SIN_SESION;
     const first = renderAt("/login?redirect=/estudiante?tab=solicitudes");
 
-    const accessHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
 
     first.unmount();
@@ -175,13 +175,13 @@ describe("sin backend configurado (TI2-6)", () => {
     mockedSession = undefined;
 
     const index = renderAt("/");
-    const indexHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const indexHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(indexHeading).toBeDefined();
     expect(index.router.state.location.pathname).toBe("/");
     index.unmount();
 
     const portal = renderAt("/estudiante");
-    const portalHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const portalHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(portalHeading).toBeDefined();
     expect(portal.router.state.location.pathname).toBe("/estudiante");
     expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
@@ -193,7 +193,7 @@ describe("índice y rutas desconocidas (TI2-6)", () => {
     mockedSession = SIN_SESION;
     const { router } = renderAt("/");
 
-    const indexHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const indexHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(indexHeading).toBeDefined();
     expect(router.state.location.pathname).toBe("/");
   });
@@ -234,7 +234,7 @@ describe("títulos por pantalla (TI2-185)", () => {
     mockedSession = SIN_SESION;
     const { router } = renderAt("/");
 
-    await screen.findByRole("heading", { name: "Acceso institucional" });
+    await screen.findByRole("heading", { name: "Ceretime" });
     expect(document.title).toBe("Acceso institucional · CERETI");
 
     await router.navigate({ to: "/denegado" });

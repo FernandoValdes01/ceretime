@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../../convex/_generated/api";
 import {
@@ -34,11 +34,11 @@ export function useAggregateReport(
 }
 
 export function useExportAggregateReport() {
-  return useMutation(api.presentation.reports.exportAggregateReport);
+  return useAction(api.presentation.reports.exportAggregateReport);
 }
 
 export function useUpdateMinimumGroupSize() {
-  return useMutation(api.presentation.reports.updateMinimumGroupSize);
+  return useAction(api.presentation.reports.updateMinimumGroupSize);
 }
 
 /** Periodo inicial por defecto: mes civil en curso en `America/Santiago`. */

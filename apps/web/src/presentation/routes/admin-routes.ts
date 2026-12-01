@@ -1,6 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
 import {
   AdminAccountsRouteComponent,
+  AdminAuditRouteComponent,
   AdminIndexRouteComponent,
   AdminLayoutRouteComponent,
   AdminPrivacyDetailRouteComponent,
@@ -11,7 +12,7 @@ import {
 import { rootRoute } from "./root-route.ts";
 
 /**
- * Área de Administración (TI2-133, extendido TI2-169, TI2-171 y TI2-175).
+ * Área de Administración (TI2-133, extendido TI2-169, TI2-171, TI2-175 y TI2-176).
  *
  * Conserva las URL y la guardia por rol. Para agregar una pantalla de
  * Administración, define la ruta acá y agrega su enlace en la lista `admin`
@@ -60,6 +61,12 @@ const adminReportsRoute = createRoute({
   component: AdminReportsRouteComponent,
 });
 
+const adminAuditRoute = createRoute({
+  getParentRoute: () => adminLayoutRoute,
+  path: "auditoria",
+  component: AdminAuditRouteComponent,
+});
+
 export const adminRoutes = [
   adminLayoutRoute.addChildren([
     adminIndexRoute,
@@ -68,5 +75,6 @@ export const adminRoutes = [
     adminPrivacyRoute,
     adminPrivacyDetailRoute,
     adminReportsRoute,
+    adminAuditRoute,
   ]),
 ] as const;

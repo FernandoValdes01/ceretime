@@ -170,21 +170,21 @@ La Web del Profesional habilita con `enableIntern`, asigna con `assignAccompanim
 ## Ejemplos TI2-140 para Web
 
 ```ts
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { api } from "./_generated/api";
 
-const enableIntern = useMutation(api.presentation.accounts.enableIntern);
+const enableIntern = useAction(api.presentation.accounts.enableIntern);
 await enableIntern({ userId: internId });
 
-const enableTestProfessional = useMutation(api.presentation.accounts.enableTestProfessional);
+const enableTestProfessional = useAction(api.presentation.accounts.enableTestProfessional);
 await enableTestProfessional({ userId: testProfessionalId });
 
-const assignAccess = useMutation(api.presentation.accompaniments.assignAccompanimentAccess);
+const assignAccess = useAction(api.presentation.accompaniments.assignAccompanimentAccess);
 await assignAccess({ accompanimentId, userId: internId, assignedRole: "intern", validFrom: 1762700000000, validUntil: 1765300000000 });
 
-const updateAccess = useMutation(api.presentation.accompaniments.updateAccompanimentAccess);
+const updateAccess = useAction(api.presentation.accompaniments.updateAccompanimentAccess);
 await updateAccess({ accompanimentId, userId: internId, assignedRole: "intern", validUntil: null });
 
-const revokeAccess = useMutation(api.presentation.accompaniments.revokeAccompanimentAccess);
+const revokeAccess = useAction(api.presentation.accompaniments.revokeAccompanimentAccess);
 await revokeAccess({ accompanimentId, userId: internId, assignedRole: "intern" });
 ```

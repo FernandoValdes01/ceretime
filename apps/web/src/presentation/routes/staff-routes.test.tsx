@@ -112,6 +112,8 @@ vi.mock("convex/react", async () => {
     return outcome;
   }
   return {
+    useAction: () =>
+      vi.fn().mockResolvedValue({ items: [], hasMore: false, nextCursor: null, version: "v1" }),
     useQuery: (
       reference: Parameters<typeof getFunctionName>[0],
       args?: Record<string, unknown>,
@@ -246,7 +248,7 @@ describe.each(PORTALES)("portal $nombre (TI2-20)", (portal) => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(router.state.location.search).toMatchObject({ redirect: portal.ruta });
-    const accessHeading = await screen.findByRole("heading", { name: "Acceso institucional" });
+    const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
     expect(screen.queryByRole("heading", { name: portal.titulo })).toBeNull();
   });
@@ -402,16 +404,18 @@ describe("límites de navegación por rol (TI2-20)", () => {
           href === "/administrador/cuentas" ||
           href === "/administrador/espacios" ||
           href === "/administrador/privacidad" ||
-          href === "/administrador/reportes",
+          href === "/administrador/reportes" ||
+          href === "/administrador/auditoria",
       ).toBe(true);
     }
     // El editor de espacios (TI2-04), las cuentas (TI2-169), las solicitudes
-    // de privacidad (TI2-171) y los reportes agregados (TI2-175) son las
-    // vistas propias del Administrador.
+    // de privacidad (TI2-171), los reportes agregados (TI2-175) y la bitácora
+    // de auditoría (TI2-176) son las vistas propias del Administrador.
     expect(hrefs).toContain("/administrador/espacios");
     expect(hrefs).toContain("/administrador/cuentas");
     expect(hrefs).toContain("/administrador/privacidad");
     expect(hrefs).toContain("/administrador/reportes");
+    expect(hrefs).toContain("/administrador/auditoria");
   });
 
   test("la Administración usa menú lateral con la navegación y el cierre de sesión abajo", async () => {
@@ -431,7 +435,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent?.trim()),
-    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad", "Reportes"]);
+    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad", "Reportes", "Auditoría"]);
     expect(
       within(sidebar as HTMLElement).getByRole("button", { name: "Cerrar sesión" }),
     ).toBeDefined();
@@ -1216,4 +1220,40 @@ describe("pie de página exclusivo del portal del Estudiante (TI2-188)", () => {
       expect(screen.queryByRole("contentinfo")).toBeNull();
     },
   );
+});
+
+describe("ruta administrativa de auditoría (TI2-176)", () => {
+  test("el Administrador abre /administrador/auditoria y ve la bitácora en solo lectura", async () => {
+    sessionMocks.setPair({
+      session: sesionPersonal("admin@uct.cl"),
+      role: rolDe("admin", "admin@uct.cl"),
+    });
+    const { router } = renderAt("/administrador/auditoria");
+
+    expect(await screen.findByRole("heading", { name: "Bitácora de auditoría" })).toBeDefined();
+    expect(router.state.location.pathname).toBe("/administrador/auditoria");
+  });
+
+  test.each([
+    ["professional", "pro@uct.cl"],
+    ["intern", "intern@uct.cl"],
+    ["student", "est@alu.uct.cl"],
+  ] as const)("el rol %s en /administrador/auditoria deriva a denegado", async (rol, email) => {
+    sessionMocks.setPair({
+      session:
+        rol === "student"
+          ? {
+              status: "authenticated",
+              email,
+              name: "Estudiante Ficticio",
+              population: "estudiante",
+            }
+          : sesionPersonal(email),
+      role: rolDe(rol, email),
+    });
+    const { router } = renderAt("/administrador/auditoria");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/denegado"));
+    expect(screen.queryByRole("heading", { name: "Bitácora de auditoría" })).toBeNull();
+  });
 });

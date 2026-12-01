@@ -104,6 +104,9 @@ const FICHA = { selector: ".student-portal__chip" };
 // Mock global de convex/react: solo lo usa AuthScreen (ruta /login) con
 // useQuery directo; las lecturas de gestión se simulan por módulo abajo con
 // valores distintos por recurso, así que este mock no interfiere con ellas.
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
 
 vi.mock("../session/session-state", () => ({

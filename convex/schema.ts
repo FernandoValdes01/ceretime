@@ -4,10 +4,13 @@ import {
   accessNeedSelectionValidator,
   accompanimentStatusUnion,
   accountStatusUnion,
-  appointmentAuditActionUnion,
   appointmentStatusUnion,
   assignmentRoleUnion,
   assignmentStatusUnion,
+  auditActionUnion,
+  auditActorRoleUnion,
+  auditResourceTypeUnion,
+  auditResultUnion,
   availabilityExceptionKindUnion,
   calendarSyncErrorCodeUnion,
   calendarSyncStatusUnion,
@@ -639,25 +642,37 @@ export default defineSchema({
     // Metadatos del vínculo de la persona: una fila basta.
     .index("by_userId", ["userId"]),
 
-  // Tabla 'appointmentAuditEvents': bitácora append-only de cambios de agenda
-  // (TI2-128). Cada fila guarda solo la acción, el actor resuelto desde la
-  // identidad de la sesión, la atención, el estado resultante y el instante
-  // del servidor, en la misma transacción del cambio. No guarda motivos,
-  // notas ni nombres: `requestTransitions` no equivale porque contiene
-  // `reason`. Solo la escribe `convex/infrastructure/audit/repository.ts`, no
-  // existe entrada pública para leerla, editarla ni borrarla y los rechazos
-  // no se registran porque abortan la mutation.
+  // Tabla 'appointmentAuditEvents': única bitácora append-only de auditoría
+  // del sistema (creada en TI2-128 para cambios de agenda y extendida en
+  // TI2-176 a accesos relevantes, cambios, exportaciones, eliminaciones y
+  // rechazos, sin crear una tabla paralela). Conserva los cinco campos
+  // originales de TI2-128 para compatibilidad con filas anteriores y suma
+  // campos opcionales de actor/recurso/resultado acotados. Nunca guarda
+  // motivos, notas internas, necesidades de acceso, correos ni nombres. Solo
+  // la escribe `convex/infrastructure/audit/repository.ts` de forma
+  // append-only y ninguna función normal la edita ni la borra.
   appointmentAuditEvents: defineTable({
-    action: appointmentAuditActionUnion,
-    actorId: v.id("users"),
-    appointmentId: v.id("appointments"),
-    result: appointmentStatusUnion,
+    action: auditActionUnion,
+    actorId: v.optional(v.id("users")),
+    actorRole: v.optional(auditActorRoleUnion),
+    appointmentId: v.optional(v.id("appointments")),
+    resourceType: v.optional(auditResourceTypeUnion),
+    resourceId: v.optional(v.string()),
+    result: auditResultUnion,
     occurredAt: v.number(),
   })
-    // Historial de la atención en orden de ocurrencia.
+    // Historial de la atención en orden de ocurrencia (TI2-128).
     .index("by_appointmentId_and_occurredAt", ["appointmentId", "occurredAt"])
-    // Cambios hechos por un actor en orden de ocurrencia.
-    .index("by_actorId_and_occurredAt", ["actorId", "occurredAt"]),
+    // Eventos hechos por un actor en orden de ocurrencia (TI2-128).
+    .index("by_actorId_and_occurredAt", ["actorId", "occurredAt"])
+    // Consulta cronológica paginada de la bitácora (TI2-176).
+    .index("by_occurredAt", ["occurredAt"])
+    // Consulta filtrada por acción en orden cronológico (TI2-176).
+    .index("by_action_and_occurredAt", ["action", "occurredAt"])
+    // Consulta filtrada por tipo de recurso en orden cronológico (TI2-176).
+    .index("by_resourceType_and_occurredAt", ["resourceType", "occurredAt"])
+    // Consulta filtrada por resultado (incluidos rechazos `denied`) (TI2-176).
+    .index("by_result_and_occurredAt", ["result", "occurredAt"]),
 
   // Tabla 'followUpRecords': registro de seguimiento posterior a una atención
   // (forma de TI2-106, persistida por TI2-118), como máximo uno por atención.
@@ -857,4 +872,18 @@ export default defineSchema({
   })
     .index("by_exportedAt", ["exportedAt"])
     .index("by_actorId_and_exportedAt", ["actorId", "exportedAt"]),
+
+  // Tabla 'personalDataExports': registro append-only de cada exportación de
+  // datos personales del titular (TI2-173). Guarda solo sujeto, formato,
+  // nombre de archivo, contenido estructurado y fecha; el contenido excluye
+  // notas internas y datos de terceros. Protege la descarga por titularidad.
+  personalDataExports: defineTable({
+    subjectId: v.id("users"),
+    format: v.string(),
+    fileName: v.string(),
+    content: v.string(),
+    exportedAt: v.number(),
+  })
+    .index("by_subjectId_and_exportedAt", ["subjectId", "exportedAt"])
+    .index("by_exportedAt", ["exportedAt"]),
 });

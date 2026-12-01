@@ -43,6 +43,8 @@ Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeed
 | `presentation/requests.listAuthorizedRequests` | `paginationOpts` | Página de solicitudes con toma activa o terminada, en cualquier estado | Profesional vigente |
 | `presentation/requests.getRequest` | `requestId` | Detalle (ver abajo) | Estudiante dueño o Profesional con toma activa o terminada |
 
+`getRequest` recibe `requestId` como texto, igual que `getAppointment`: un identificador mal formado, por ejemplo copiado de una URL, responde la misma `unauthorized` que uno inexistente o ajeno, sin un error de validación que revele la diferencia. Un id válido se envía igual que antes.
+
 Los listados conservan los cinco campos de la entidad y ya no omiten las solicitudes canceladas ni las cerradas. La página conserva la forma de `paginate`: `{ page, isDone, continueCursor }`.
 
 El detalle suma campos que no viajan en los listados ni en la bandeja. Tres son opcionales y de texto libre:
@@ -153,7 +155,7 @@ Los dos pasos exigen la toma activa y no cambian `status`. Se pueden registrar m
 No pide destinatarios ni antecedentes, y el validador rechaza cualquier otro campo. El cambio de estado queda en el historial de la solicitud, con actor y fecha, y el Estudiante recibe el aviso `request_referred` (ver «Avisos»); lee la unidad y la razón en `outgoingReferral` del detalle. El envío del aviso por correo o notificación no es parte de esta operación.
 
 ```ts
-const refer = useMutation(api.presentation.requests.referRequest);
+const refer = useAction(api.presentation.requests.referRequest);
 await refer({
   requestId,
   destinationUnit: "Unidad ficticia de destino",

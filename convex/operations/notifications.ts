@@ -15,11 +15,16 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { DataModel } from "../_generated/dataModel";
 import { env, internalAction, internalMutation, internalQuery } from "../_generated/server";
+import { recordOperationAudit } from "../application/audit/recorder";
 import {
   dispatchEmailDelivery as dispatchEmailDeliveryUseCase,
   dispatchPushDelivery as dispatchPushDeliveryUseCase,
   type DeliveryDispatchOutcome,
 } from "../application/notifications/dispatch";
+import {
+  activateOwnPushSubscription as activateOwnPushSubscriptionUseCase,
+  deactivateOwnPushSubscription as deactivateOwnPushSubscriptionUseCase,
+} from "../application/notifications/push";
 import type {
   EmailDeliveryClaim,
   PrivacyDeliveryGate,
@@ -37,13 +42,16 @@ import {
   gmailEmailSender,
   gmailSenderConfigFromEnv,
 } from "../infrastructure/notifications/gmail_sender";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import {
   claimEmailDelivery as claimEmailDeliveryRow,
   claimPushDelivery as claimPushDeliveryRow,
   deleteExpiredPushSubscriptionByEndpoint,
   listDueDeliveries,
+  pushSubscriptionStore,
   recordDeliveryAttempt,
 } from "../infrastructure/notifications/repository";
+import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
 import {
   webPushConfigFromEnv,
   webPushSender,
@@ -426,5 +434,98 @@ export const scheduleDueNotificationDeliveries = internalMutation({
       });
     }
     return { email: dueEmail.length, push: duePush.length };
+  },
+});
+
+/**
+ * Activa la suscripción Web Push propia y audita el alta en la misma
+ * transacción (TI2-160, TI2-176). Devuelve `ApiResult` para que la acción
+ * pública persista los rechazos (`denied`) antes de lanzar `unauthorized`.
+ */
+export const activatePushSubscription = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    expirationTime: v.optional(v.number()),
+  },
+  returns: v.union(
+    v.object({ status: v.literal("ok"), data: v.object({ created: v.boolean() }) }),
+    v.object({
+      status: v.literal("error"),
+      error: v.object({ code: v.string(), message: v.string() }),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const result = await activateOwnPushSubscriptionUseCase(
+      {
+        auth: privacyAwareAuthorizationReader(ctx),
+        subscriptions: pushSubscriptionStore(ctx),
+        now: Date.now,
+      },
+      {
+        tokenIdentifier: args.tokenIdentifier,
+        subscription: {
+          endpoint: args.endpoint,
+          p256dh: args.p256dh,
+          auth: args.auth,
+          ...(args.expirationTime === undefined ? {} : { expirationTime: args.expirationTime }),
+        },
+      },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "push_subscription:activated",
+          resourceType: "push_subscription",
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/**
+ * Desactiva la suscripción Web Push propia y audita la eliminación en la misma
+ * transacción (TI2-160, TI2-176). Devuelve `ApiResult` para que la acción
+ * pública persista los rechazos (`denied`) antes de lanzar `unauthorized`.
+ */
+export const deactivatePushSubscription = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    endpoint: v.string(),
+  },
+  returns: v.union(
+    v.object({ status: v.literal("ok"), data: v.object({ deleted: v.boolean() }) }),
+    v.object({
+      status: v.literal("error"),
+      error: v.object({ code: v.string(), message: v.string() }),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const result = await deactivateOwnPushSubscriptionUseCase(
+      {
+        auth: privacyAwareAuthorizationReader(ctx),
+        subscriptions: pushSubscriptionStore(ctx),
+        now: Date.now,
+      },
+      { tokenIdentifier: args.tokenIdentifier, endpoint: args.endpoint },
+    );
+    if (result.status === "ok" && result.data.deleted) {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "push_subscription:deleted",
+          resourceType: "push_subscription",
+          result: "deleted",
+        },
+      );
+    }
+    return result;
   },
 });

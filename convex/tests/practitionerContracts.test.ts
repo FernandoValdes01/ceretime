@@ -258,7 +258,7 @@ test("acompañamiento no asignado se rechaza sin filtrar información", async ()
   expect(detailMessage).not.toContain("Necesidad de acceso ficticia no asignada");
 
   const notesMessage = await denyMessage(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId: otherId,
       paginationOpts: pageOpts(10),
     }),
@@ -345,7 +345,7 @@ test("modificación y autoasignación del practicante se rechazan", async () => 
   ).toMatch(DENIED);
   expect(
     await denyMessage(
-      asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+      asIntern.action(api.presentation.accompaniments.getInternalNotes, {
         accompanimentId,
         paginationOpts: pageOpts(10),
       }),
@@ -388,7 +388,7 @@ test("revocación inmediata cierra lectura y listado sin filtrar", async () => {
   expect(list.hasMore).toBe(false);
 
   const notesMessage = await denyMessage(
-    asIntern.query(api.presentation.accompaniments.getInternalNotes, {
+    asIntern.action(api.presentation.accompaniments.getInternalNotes, {
       accompanimentId,
       paginationOpts: pageOpts(10),
     }),

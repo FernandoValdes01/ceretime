@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { FOLLOW_UP_CONTRACT_VERSION } from "../../../../../../convex/domain/index.ts";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
@@ -36,7 +36,7 @@ export function useFollowUpRecord(appointmentId: string) {
 }
 
 export function useSaveFollowUpRecord() {
-  return useMutation(api.presentation.follow_up.saveFollowUpRecord);
+  return useAction(api.presentation.follow_up.saveFollowUpRecord);
 }
 
 /** Página del historial, derivada del contrato generado. */

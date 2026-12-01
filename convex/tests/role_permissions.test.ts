@@ -45,7 +45,7 @@ function isExactDenial(error: unknown): boolean {
 
 type Role = "student" | "professional" | "intern" | "admin";
 type TestConvex = ReturnType<typeof convexTest>;
-type Caller = Pick<TestConvex, "query" | "mutation">;
+type Caller = Pick<TestConvex, "query" | "mutation" | "action">;
 
 const ACCOUNTS: Record<Role, { subject: string; email: string; label: string }> = {
   student: { subject: "ti12-est", email: "ti12-est@alu.uct.cl", label: "el Estudiante" },
@@ -277,7 +277,7 @@ describe("acompañamientos por rol (TI2-12)", () => {
       );
       expect(assigned.items.map((item) => item._id)).toEqual([accompanimentId]);
     }
-    const notes = await asRole(t, "professional").query(
+    const notes = await asRole(t, "professional").action(
       api.presentation.accompaniments.getInternalNotes,
       { accompanimentId, paginationOpts: PAGE },
     );
@@ -324,7 +324,7 @@ describe("acompañamientos por rol (TI2-12)", () => {
     const accompanimentId = await seedAccompaniment(t);
 
     await expect(
-      t.query(api.presentation.accompaniments.getInternalNotes, {
+      t.action(api.presentation.accompaniments.getInternalNotes, {
         accompanimentId,
         paginationOpts: PAGE,
       }),

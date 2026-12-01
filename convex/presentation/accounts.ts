@@ -1,23 +1,25 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import {
-  enableInternByProfessional,
   enableStaffAccount,
-  enableTestProfessionalAccount,
   getAccountDetailUseCase,
   listAccountEnablementsUseCase,
   listAccountsUseCase,
   listInternAccountsUseCase,
   revokeStaffAccount,
 } from "../application/accounts/enablement";
-import { mutation, query } from "../_generated/server";
+import { recordOperationAudit } from "../application/audit/recorder";
+import { internal } from "../_generated/api";
+import { action, mutation, query } from "../_generated/server";
 import { accountReader, accountStore } from "../infrastructure/accounts/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { requestStore } from "../infrastructure/requests/repository";
 import {
   accountStatusUnion,
   institutionalStatusUnion,
   roleUnion,
 } from "../infrastructure/validators";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
 
 /**
@@ -105,7 +107,18 @@ export const enableAccount = mutation({
   returns: accountIdValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await enableStaffAccount(accountStore(ctx), identity, args));
+    const enabled = unwrapApiResult(await enableStaffAccount(accountStore(ctx), identity, args));
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "account:enabled",
+        resourceType: "account",
+        resourceId: enabled.userId,
+        result: "succeeded",
+      },
+    );
+    return enabled;
   },
 });
 
@@ -134,9 +147,20 @@ export const revokeAccount = mutation({
   returns: accountIdValidator,
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
+    const revoked = unwrapApiResult(
       await revokeStaffAccount(accountStore(ctx), identity, args, { requests: requestStore(ctx) }),
     );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier: identity?.tokenIdentifier ?? null,
+        action: "account:revoked",
+        resourceType: "account",
+        resourceId: revoked.userId,
+        result: "succeeded",
+      },
+    );
+    return revoked;
   },
 });
 
@@ -148,12 +172,20 @@ export const revokeAccount = mutation({
  * concede acompañamientos: el practicante solo lee lo que el profesional
  * autorizado le asigne después.
  */
-export const enableIntern = mutation({
+export const enableIntern = action({
   args: { userId: v.id("users") },
   returns: accountIdValidator,
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await enableInternByProfessional(accountStore(ctx), identity, args));
+  handler: async (ctx, args): Promise<Infer<typeof accountIdValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.accounts.enableInternAudited, {
+      tokenIdentifier,
+      userId: args.userId,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "account:enabled",
+      resourceType: "account",
+    });
   },
 });
 
@@ -166,12 +198,20 @@ export const enableIntern = mutation({
  * acompañamientos explícitamente asignados y auditados, con cuenta habilitada
  * y asignación vigente.
  */
-export const enableTestProfessional = mutation({
+export const enableTestProfessional = action({
   args: { userId: v.id("users") },
   returns: accountIdValidator,
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(await enableTestProfessionalAccount(accountStore(ctx), identity, args));
+  handler: async (ctx, args): Promise<Infer<typeof accountIdValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.accounts.enableTestProfessionalAudited,
+      { tokenIdentifier, userId: args.userId },
+    );
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "account:enabled",
+      resourceType: "account",
+    });
   },
 });
 

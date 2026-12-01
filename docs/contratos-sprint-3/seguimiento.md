@@ -6,7 +6,7 @@ Superficie pública versionada para que el Profesional guarde y confirme el segu
 
 | Operación                                                         | Argumentos                                                                                                             | Devuelve                                                                            | Quién                                                                                   | Denegación                                                                                                                                                      |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presentation.follow_up.saveFollowUpRecord` (mutation)            | `appointmentId`, `agreements`, `tasks`, `nextSteps`, `suggestedNextAppointmentDate?`, `internalNote?`, `version: "v1"` | `{appointmentId}`                                                                   | Profesional con asignación activa, cuenta vigente y el acompañamiento `active`          | `unauthorized` sin permiso o con una atención ajena, inexistente o de otra tabla; `follow_up_fields_invalid` con datos inválidos; `conflict` con una atención que no admite seguimiento o un registro ya confirmado con otro contenido |
+| `presentation.follow_up.saveFollowUpRecord` (action)              | `appointmentId`, `agreements`, `tasks`, `nextSteps`, `suggestedNextAppointmentDate?`, `internalNote?`, `version: "v1"` | `{appointmentId}`                                                                   | Profesional con asignación activa, cuenta vigente y el acompañamiento `active`          | `unauthorized` sin permiso o con una atención ajena, inexistente o de otra tabla; `follow_up_fields_invalid` con datos inválidos; `conflict` con una atención que no admite seguimiento o un registro ya confirmado con otro contenido |
 | `presentation.follow_up.getFollowUpRecord` (query)                | `appointmentId`, `version: "v1"`                                                                                       | La proyección de la vista del rol, o `null` si la atención aún no tiene seguimiento | Estudiante dueño, Profesional con asignación activa y Practicante con asignación activa | `unauthorized` para el Administrador, sin sesión o con una atención ajena, inexistente o de otra tabla                                                          |
 | `presentation.follow_up.listAccompanimentFollowUpRecords` (query) | `accompanimentId`, `limit`, `cursor?`, `version: "v1"`                                                                 | `{items, hasMore, nextCursor, version}` con la vista del rol en cada elemento       | Los mismos roles que la lectura por atención                                            | `unauthorized` igual que la lectura por atención; `conflict` con un `limit` fuera de 1 a 20 o un `cursor` que Convex rechaza                                                                     |
 
@@ -93,11 +93,11 @@ Los errores usan el contrato común de TI2-88 (`ConvexError({ code, message })`)
 ## Ejemplos para Web y Mobile
 
 ```ts
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "./_generated/api";
 
-const saveFollowUp = useMutation(api.presentation.follow_up.saveFollowUpRecord);
+const saveFollowUp = useAction(api.presentation.follow_up.saveFollowUpRecord);
 
 try {
   await saveFollowUp({
@@ -160,11 +160,11 @@ Superficie pública para que el Profesional pause, reactive y cierre un acompañ
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
-| `presentation.accompaniments.pauseAccompaniment` (mutation) | `accompanimentId` | `{accompanimentId, status: "paused"}` | Profesional con asignación activa y cuenta vigente | `unauthorized` sin permiso o con un acompañamiento ajeno o inexistente; `conflict` si no está `active` |
-| `presentation.accompaniments.reactivateAccompaniment` (mutation) | `accompanimentId` | `{accompanimentId, status: "active"}` | El mismo | `unauthorized` igual; `conflict` si no está `paused` |
+| `presentation.accompaniments.pauseAccompaniment` (action) | `accompanimentId` | `{accompanimentId, status: "paused"}` | Profesional con asignación activa y cuenta vigente | `unauthorized` sin permiso o con un acompañamiento ajeno o inexistente; `conflict` si no está `active` |
+| `presentation.accompaniments.reactivateAccompaniment` (action) | `accompanimentId` | `{accompanimentId, status: "active"}` | El mismo | `unauthorized` igual; `conflict` si no está `paused` |
 | `presentation.accompaniments.getAccompanimentClosurePreview` (query) | `accompanimentId` | `{appointmentsToCancel, unrecordedAppointments}` | El mismo | `unauthorized` igual; `conflict` si ya está `closed` |
-| `presentation.accompaniments.closeAccompaniment` (mutation) | `accompanimentId`, `reason?` | `{accompanimentId, status: "closed", cancelledAppointments}` | El mismo | `unauthorized` igual; `conflict` si ya está `closed`, si `unrecordedAppointments` no es cero o si el motivo supera 500 caracteres |
-| `presentation.accompaniments.updateAccompanimentNeeds` (mutation, TI2-156) | `accompanimentId`, `accessNeeds` (texto no vacío, máx 2000) | `null` | Solo Estudiante dueño con cuenta vigente, acompañamiento `active` o `paused` | `unauthorized` sin permiso o con acompañamiento ajeno/inexistente; `conflict` si está `closed`, si el texto está vacío o supera el tope, o si la lectura de futuras se trunca (sin escribir) |
+| `presentation.accompaniments.closeAccompaniment` (action) | `accompanimentId`, `reason?` | `{accompanimentId, status: "closed", cancelledAppointments}` | El mismo | `unauthorized` igual; `conflict` si ya está `closed`, si `unrecordedAppointments` no es cero o si el motivo supera 500 caracteres |
+| `presentation.accompaniments.updateAccompanimentNeeds` (action, TI2-156) | `accompanimentId`, `accessNeeds` (texto no vacío, máx 2000) | `null` | Solo Estudiante dueño con cuenta vigente, acompañamiento `active` o `paused` | `unauthorized` sin permiso o con acompañamiento ajeno/inexistente; `conflict` si está `closed`, si el texto está vacío o supera el tope, o si la lectura de futuras se trunca (sin escribir) |
 
 Estudiante, Practicante y Administrador reciben `unauthorized` en las cuatro. Solo el cierre recibe motivo, y es opcional: se recorta, y uno en blanco equivale a no enviarlo. Pausar y reactivar no lo reciben, porque el MER no lo guarda. Los `conflict` de estas operaciones traen el mensaje genérico.
 
@@ -175,6 +175,8 @@ Estudiante, Practicante y Administrador reciben `unauthorized` en las cuatro. So
 **Formato que envían los clientes (TI2-166).** `accessNeeds` es texto, pero los clientes lo arman con el formato estructurado de TI2-135: las opciones de `ACCESS_NEED_OPTIONS` elegidas y una necesidad libre aparte (`otherAccessNeed`), convertidas con `toStoredAccessNeeds` del dominio, que deja una línea por opción en el orden de la lista y la necesidad libre al final. Es la misma regla que arma el texto del acompañamiento al aceptar una solicitud. Para editar lo vigente, la Web hace el camino inverso: cada línea igual a la etiqueta de una opción la marca, y las demás forman la necesidad libre. Mobile debe usar la misma función para que las dos superficies guarden lo mismo.
 
 ### Estados que llegan a las lecturas
+
+`getAccompaniment` recibe `accompanimentId` como texto, igual que `getAppointment`: un identificador mal formado responde la misma denegación genérica que uno inexistente o ajeno. Un id válido se envía igual que antes.
 
 `getAccompaniment`, `listOwnedAccompaniments` y `listAssignedAccompaniments` entregan `status` con uno de estos tres valores, sin otros:
 
@@ -235,7 +237,7 @@ El cambio se hace con `assignAccompanimentAccess`, `updateAccompanimentAccess` y
 const preview = useQuery(api.presentation.accompaniments.getAccompanimentClosurePreview, {
   accompanimentId,
 });
-const closeAccompaniment = useMutation(api.presentation.accompaniments.closeAccompaniment);
+const closeAccompaniment = useAction(api.presentation.accompaniments.closeAccompaniment);
 
 // `preview.unrecordedAppointments > 0`: pedir que se registre el resultado antes de cerrar.
 // `preview.appointmentsToCancel`: mostrarlo en la confirmación.

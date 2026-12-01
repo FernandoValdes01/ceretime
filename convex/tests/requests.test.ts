@@ -1056,10 +1056,10 @@ function cancelAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">, 
 }
 
 function closeAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">, reason: string) {
-  return sessionOf(t, identity).mutation(
-    api.presentation.requests.closeRequestWithoutAccompaniment,
-    { requestId, reason },
-  );
+  return sessionOf(t, identity).action(api.presentation.requests.closeRequestWithoutAccompaniment, {
+    requestId,
+    reason,
+  });
 }
 
 const OPEN_FOR_STUDENT = [
@@ -2151,7 +2151,7 @@ function registerOfficialAs(
   studentEmail: string,
   changes: Record<string, unknown> = {},
 ) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.registerOfficialRequest, {
+  return sessionOf(t, identity).action(api.presentation.requests.registerOfficialRequest, {
     ...FULL_SUBMISSION,
     studentEmail,
     ...changes,
@@ -2159,13 +2159,13 @@ function registerOfficialAs(
 }
 
 function contactAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.recordReferralContact, {
+  return sessionOf(t, identity).action(api.presentation.requests.recordReferralContact, {
     requestId,
   });
 }
 
 function referralAcceptanceAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.recordReferralAcceptance, {
+  return sessionOf(t, identity).action(api.presentation.requests.recordReferralAcceptance, {
     requestId,
   });
 }
@@ -2177,7 +2177,7 @@ function referAs(
   destinationUnit = "Unidad ficticia de destino",
   reason = "La necesidad corresponde a otra unidad",
 ) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.referRequest, {
+  return sessionOf(t, identity).action(api.presentation.requests.referRequest, {
     requestId,
     destinationUnit,
     reason,
@@ -2635,7 +2635,7 @@ test("TI2-143: derivar exige un estado con revisión en curso, la unidad y la ra
 
   // Los argumentos no admiten destinatarios ni antecedentes
   await expect(
-    sessionOf(t, pro).mutation(api.presentation.requests.referRequest, {
+    sessionOf(t, pro).action(api.presentation.requests.referRequest, {
       requestId,
       destinationUnit: "Unidad ficticia",
       reason: "Razón ficticia",

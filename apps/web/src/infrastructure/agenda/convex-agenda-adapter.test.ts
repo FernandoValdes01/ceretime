@@ -43,7 +43,7 @@ const NOW = Date.UTC(2026, 9, 31, 12, 0);
 
 type Call = {
   readonly name: string;
-  readonly kind: "query" | "mutation";
+  readonly kind: "query" | "mutation" | "action";
   readonly args: Record<string, unknown>;
 };
 
@@ -57,6 +57,7 @@ function flush(): Promise<void> {
 type FakeOptions = {
   readonly query?: Readonly<Record<string, Handler>>;
   readonly mutation?: Readonly<Record<string, Handler>>;
+  readonly action?: Readonly<Record<string, Handler>>;
   readonly watches?: () => Readonly<Record<string, unknown>>;
   /** Resultado local por función y argumentos: distingue páginas por cursor. */
   readonly watchResult?: (name: string, args: Record<string, unknown>) => unknown;
@@ -67,8 +68,8 @@ function createFakeClient(options: FakeOptions = {}) {
   const updates: Array<() => void> = [];
 
   const run = (
-    kind: "query" | "mutation",
-    ref: FunctionReference<"query"> | FunctionReference<"mutation">,
+    kind: "query" | "mutation" | "action",
+    ref: FunctionReference<"query"> | FunctionReference<"mutation"> | FunctionReference<"action">,
     args: Record<string, unknown>,
     handlers: Readonly<Record<string, Handler>> | undefined,
   ): Promise<unknown> => {
@@ -86,6 +87,12 @@ function createFakeClient(options: FakeOptions = {}) {
       run("query", ref, args, options.query),
     mutation: (ref: FunctionReference<"mutation">, args: Record<string, unknown> = {}) =>
       run("mutation", ref, args, options.mutation),
+    action: (ref: FunctionReference<"action">, args: Record<string, unknown> = {}) =>
+      run("action", ref, args, {
+        ...options.query,
+        ...options.mutation,
+        ...options.action,
+      }),
     ...(options.watches === undefined && options.watchResult === undefined
       ? {}
       : {
@@ -228,9 +235,9 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     });
   });
 
-  test("TI4-70: guardar un bloque se confirma con la mutación, aunque una lectura posterior fallara", async () => {
+  test("TI4-70: guardar un bloque se confirma con la acción, aunque una lectura posterior fallara", async () => {
     const fake = createFakeClient({
-      mutation: { [PUBLISH_BLOCK]: () => ({ blockId: "bloque-9" }) },
+      action: { [PUBLISH_BLOCK]: () => ({ blockId: "bloque-9" }) },
       query: {
         [LIST_AVAILABILITY]: () => {
           throw new Error("Lectura caída");
@@ -261,9 +268,9 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     });
   });
 
-  test("TI4-70: guardar una excepción se confirma con la mutación", async () => {
+  test("TI4-70: guardar una excepción se confirma con la acción", async () => {
     const fake = createFakeClient({
-      mutation: { [PUBLISH_EXCEPTION]: () => ({ exceptionId: "excepcion-9" }) },
+      action: { [PUBLISH_EXCEPTION]: () => ({ exceptionId: "excepcion-9" }) },
     });
 
     const result = await fake.adapter().saveException({
@@ -276,11 +283,13 @@ describe("disponibilidad contra la API (TI2-125)", () => {
     expect(fake.calls[0].args).toEqual({ date: "2026-12-24", kind: "cancelled", version: "v1" });
   });
 
-  test("TI4-70: editar, desactivar y retirar llaman a sus mutaciones con el contrato vigente", async () => {
+  test("TI4-70: editar, desactivar y retirar llaman a sus acciones con el contrato vigente", async () => {
     const fake = createFakeClient({
-      mutation: {
+      action: {
         [UPDATE_BLOCK]: () => null,
         [SET_BLOCK_ACTIVE]: () => null,
+      },
+      mutation: {
         [REMOVE_EXCEPTION]: () => null,
       },
     });
@@ -325,10 +334,12 @@ describe("disponibilidad contra la API (TI2-125)", () => {
 
   test("TI4-70: un cambio rechazado conserva su código y la denegación no se vuelve éxito", async () => {
     const fake = createFakeClient({
-      mutation: {
+      action: {
         [SET_BLOCK_ACTIVE]: () => {
           throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
         },
+      },
+      mutation: {
         [REMOVE_EXCEPTION]: () => {
           throw new ConvexError({ code: "conflict", message: "La excepción ya no existe." });
         },
@@ -346,7 +357,7 @@ describe("disponibilidad contra la API (TI2-125)", () => {
 
   test("un guardado denegado no se convierte en éxito", async () => {
     const fake = createFakeClient({
-      mutation: {
+      action: {
         [PUBLISH_BLOCK]: () => {
           throw new ConvexError({ code: "unauthorized", message: "No autorizado" });
         },
@@ -1109,7 +1120,7 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
 
   test("la justificación envía la explicación y la recepción del respaldo (TI2-163)", async () => {
     const fake = createFakeClient({
-      mutation: { [SUBMIT_JUSTIFICATION]: () => ({ appointmentId: "aten-9" }) },
+      action: { [SUBMIT_JUSTIFICATION]: () => ({ appointmentId: "aten-9" }) },
     });
 
     const result = await fake.adapter().submitAppointmentJustification({
@@ -1129,7 +1140,7 @@ describe("búsqueda y reserva del Estudiante contra la API (TI2-123)", () => {
 
   test("una justificación fuera de plazo conserva el error público (TI2-163)", async () => {
     const fake = createFakeClient({
-      mutation: { [SUBMIT_JUSTIFICATION]: publicError("conflict", "Conflicto público") },
+      action: { [SUBMIT_JUSTIFICATION]: publicError("conflict", "Conflicto público") },
     });
 
     await expect(
@@ -1284,7 +1295,7 @@ describe("escritura real del catálogo (TI2-169)", () => {
     expect(result).toEqual({ status: "saved", space: MANAGED.space });
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]).toMatchObject({
-      kind: "mutation",
+      kind: "action",
       args: { ...SPACE_FIELDS, version: "v1" },
     });
   });
@@ -1351,7 +1362,7 @@ describe("revisión de la justificación y enlace en línea del Profesional (TI2
 
   test("rechazar envía la explicación y aceptar no la envía", async () => {
     const fake = createFakeClient({
-      mutation: { [REVIEW_JUSTIFICATION]: () => ({ appointmentId: "aten-1" }) },
+      action: { [REVIEW_JUSTIFICATION]: () => ({ appointmentId: "aten-1" }) },
     });
     const adapter = fake.adapter();
 
@@ -1399,7 +1410,7 @@ describe("revisión de la justificación y enlace en línea del Profesional (TI2
       },
     ],
   ])("la revisión traduce %s", async (_name, handler, expected) => {
-    const fake = createFakeClient({ mutation: { [REVIEW_JUSTIFICATION]: handler } });
+    const fake = createFakeClient({ action: { [REVIEW_JUSTIFICATION]: handler } });
 
     await expect(
       fake
@@ -1410,7 +1421,7 @@ describe("revisión de la justificación y enlace en línea del Profesional (TI2
 
   test("guarda el enlace de Meet con la versión del contrato", async () => {
     const fake = createFakeClient({
-      mutation: { [SET_ONLINE_ACCESS_LINK]: () => ({ appointmentId: "aten-1" }) },
+      action: { [SET_ONLINE_ACCESS_LINK]: () => ({ appointmentId: "aten-1" }) },
     });
 
     await expect(
@@ -1421,7 +1432,7 @@ describe("revisión de la justificación y enlace en línea del Profesional (TI2
     ).resolves.toEqual({ status: "saved" });
     expect(fake.calls[0]).toEqual({
       name: SET_ONLINE_ACCESS_LINK,
-      kind: "mutation",
+      kind: "action",
       args: {
         appointmentId: "aten-1",
         link: "https://meet.google.com/abc-defg-hij",
@@ -1432,12 +1443,12 @@ describe("revisión de la justificación y enlace en línea del Profesional (TI2
 
   test("un enlace inválido conserva el mensaje público y un fallo técnico usa uno propio", async () => {
     const invalid = createFakeClient({
-      mutation: {
+      action: {
         [SET_ONLINE_ACCESS_LINK]: publicError("conflict", "El enlace debe ser de Google Meet."),
       },
     });
     const broken = createFakeClient({
-      mutation: {
+      action: {
         [SET_ONLINE_ACCESS_LINK]: () => {
           throw new Error("detalle interno");
         },
