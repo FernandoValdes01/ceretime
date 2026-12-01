@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { AccompanimentSlots } from "@/presentation/estudiante/student-availability-screen";
-import { StudentAction } from "@/presentation/estudiante/student-screen";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -130,19 +127,6 @@ function ProfessionalAccompanimentDetailRouteContent() {
     accompanimentId,
   );
   const onBack = () => router.back();
-  const [coordinating, setCoordinating] = useState(false);
-  const coordination = state.data?.coordination;
-
-  if (coordinating && accompanimentId && coordination) {
-    return (
-      <AccompanimentSlots
-        port={mobileDependencies.studentAvailabilityPort}
-        accompanimentId={accompanimentId}
-        coordination={coordination}
-        onBack={() => setCoordinating(false)}
-      />
-    );
-  }
 
   return (
     <StudentFonts>
@@ -155,9 +139,6 @@ function ProfessionalAccompanimentDetailRouteContent() {
             </StudentText>
           </View>
           <ProfessionalAccompanimentDetailContent {...state} onBack={onBack} />
-          {coordination && (
-            <StudentAction label="Coordinar atención" onPress={() => setCoordinating(true)} />
-          )}
         </ScrollView>
       </SafeAreaView>
     </StudentFonts>

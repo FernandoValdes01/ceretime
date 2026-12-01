@@ -1,5 +1,3 @@
-import { mobileDependencies } from "@/composition/mobile-dependencies";
-import { ProfessionalAppointmentFollowUp } from "./professional-appointment-follow-up";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -54,17 +52,8 @@ export function ProfessionalAgendaDetailScreen() {
                 label="Modalidad"
                 value={appointment.modality === "online" ? "En línea" : "Presencial"}
               />
-              {appointment.location && <DetailRow label="Lugar" value={appointment.location} />}
-              {appointment.summary && (
-                <StudentText style={styles.summary}>{appointment.summary}</StudentText>
-              )}
-              {appointment.status && (
-                <ProfessionalAppointmentFollowUp
-                  key={appointment.id}
-                  appointment={appointment}
-                  port={mobileDependencies.professionalAgendaReader}
-                />
-              )}
+              <DetailRow label="Lugar" value={appointment.location} />
+              <StudentText style={styles.summary}>{appointment.summary}</StudentText>
             </View>
           ) : status === "loading" ? null : (
             <StudentText style={styles.message}>No encontramos esta actividad.</StudentText>

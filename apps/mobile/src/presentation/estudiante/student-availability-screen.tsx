@@ -1,22 +1,16 @@
-import { useFocusEffect } from "expo-router";
-import { MAX_APPOINTMENT_PROFESSIONALS } from "../../../../../convex/domain/appointments/participants";
-import type { ProfessionalAccompaniment } from "@/domain/professional-accompaniment-models";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, Pressable, View } from "react-native";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { isMobileAccessDenied } from "@/application/access-denied";
 import type {
   AvailableSlot,
-  StudentAppointment,
   StudentAvailabilityPort,
 } from "@/application/student-availability-port";
-import { useAsyncResource } from "@/presentation/hooks/use-async-resource";
 import { useStudentAvailability } from "@/presentation/hooks/use-student-availability";
 import { OperationAnnouncement } from "../accessibility/operation-announcement";
 import { AppIcon } from "../components/app-icon";
 import { useStudentAreaContext } from "./student-area-provider";
 import {
-  civilDate,
   formatSlotDay,
   formatSlotModality,
   formatSlotPlace,
@@ -89,6 +83,9 @@ function SelectionNotice({ slot }: { readonly slot: AvailableSlot }) {
           {formatSpaceLocation(slot.space)}. {slot.space.arrivalInstructions}
         </StudentText>
       ) : null}
+      <StudentText className="text-student-secondary text-sm leading-[21px]">
+        La confirmación de la reserva llegará en una próxima versión de la app.
+      </StudentText>
     </View>
   );
 }
@@ -117,63 +114,15 @@ function groupByDay(slots: readonly AvailableSlot[]) {
   return [...days];
 }
 
-function RefreshOnFocus({ refresh }: { readonly refresh: () => void }) {
-  const hasFocused = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (hasFocused.current) refresh();
-      hasFocused.current = true;
-    }, [refresh]),
-  );
-  return null;
-}
-
-export function AccompanimentSlots({
+function AccompanimentSlots({
   port,
   accompanimentId,
-  coordination,
-  onBack,
-  refreshWhenFocused,
 }: {
   readonly port: StudentAvailabilityPort;
   readonly accompanimentId: string;
-  readonly coordination?: NonNullable<ProfessionalAccompaniment["coordination"]>;
-  readonly onBack?: () => void;
-  readonly refreshWhenFocused?: boolean;
 }) {
-  const professionalId = coordination?.professionalId;
-  const [additionalProfessionalIds, setAdditionalProfessionalIds] = useState<readonly string[]>([]);
-  const availability = useStudentAvailability(port, accompanimentId, professionalId);
+  const availability = useStudentAvailability(port, accompanimentId);
   // La elección vive aquí, no en el recurso: sobrevive a recargar y a pedir más horarios.
-  const readAppointments = useCallback(() => {
-    const now = Date.now();
-    return (
-      port.readAppointments?.(accompanimentId, civilDate(now), civilDate(now, 89)) ??
-      Promise.resolve([])
-    );
-  }, [port, accompanimentId]);
-  const appointments = useAsyncResource(
-    readAppointments,
-    Boolean(port.readAppointments && !professionalId),
-  );
-  const reloadSlots = availability.reload;
-  const reloadAppointments = appointments.reload;
-  const refresh = useCallback(() => {
-    reloadSlots();
-    reloadAppointments();
-  }, [reloadSlots, reloadAppointments]);
-  useEffect(() => {
-    if (!port.readAppointments) return;
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  }, [port, refresh]);
-  const [rescheduling, setRescheduling] = useState<string | null>(null);
-  const [cancelling, setCancelling] = useState<string | null>(null);
-  const bookingInFlight = useRef(false);
-  const [booking, setBooking] = useState(false);
-  const [bookingMessage, setBookingMessage] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const slots = availability.status === "available" ? availability.slots : [];
   const selected = slots.find((slot) => slot.id === selectedId);
@@ -181,124 +130,6 @@ export function AccompanimentSlots({
   const settled =
     availability.status === "available" || availability.status === "no_compatible_slot";
   const selectionLost = selectedId !== null && settled && !selected && !mayBeOnNextPage;
-
-  async function performAppointmentChange(
-    change: () => Promise<void>,
-    success: string,
-    failure = "No pudimos actualizar la atención. Revisa los horarios e intenta nuevamente.",
-  ) {
-    if (bookingInFlight.current) return;
-    bookingInFlight.current = true;
-    setBooking(true);
-    setBookingMessage(null);
-    try {
-      await change();
-      setRescheduling(null);
-      setCancelling(null);
-      setBookingMessage(success);
-    } catch {
-      setBookingMessage(failure);
-    } finally {
-      setSelectedId(null);
-      bookingInFlight.current = false;
-      setBooking(false);
-      refresh();
-    }
-  }
-
-  async function confirmBooking() {
-    if (!selected) return;
-    if (rescheduling && port.rescheduleAppointment) {
-      const change = port.rescheduleAppointment;
-      await performAppointmentChange(() => change(rescheduling, selected), "Atención reagendada.");
-    } else if (!rescheduling && port.bookSlot) {
-      const book = port.bookSlot;
-      await performAppointmentChange(
-        () => book(accompanimentId, selected, additionalProfessionalIds),
-        "Atención reservada.",
-      );
-    }
-  }
-
-  function appointmentActions(appointment: StudentAppointment) {
-    const cancel = port.cancelAppointment;
-    const addToCalendar = port.addToGoogleCalendar;
-    const download = port.downloadCalendarFile;
-    return (
-      <View key={appointment.id} className="gap-2">
-        <StudentText>
-          {formatSlotDay(appointment.startAt)} · {formatSlotTimes(appointment)} ·{" "}
-          {formatSlotModality(appointment.modality)}
-        </StudentText>
-        {port.rescheduleAppointment && (
-          <StudentAction
-            label="Reagendar"
-            secondary
-            disabled={booking}
-            onPress={() => {
-              setSelectedId(null);
-              setCancelling(null);
-              setBookingMessage("Elige un nuevo horario para tu atención.");
-              setRescheduling(appointment.id);
-            }}
-          />
-        )}
-        {addToCalendar && (
-          <StudentAction
-            label="Añadir a Google Calendar"
-            secondary
-            disabled={booking}
-            onPress={() => {
-              void performAppointmentChange(
-                async () => {
-                  if (!(await addToCalendar(appointment.id))) {
-                    throw new Error("calendar_unavailable");
-                  }
-                },
-                "Atención guardada en Google Calendar.",
-                "No pudimos conectar Google Calendar. Revisa el vínculo de tu cuenta en CERETI Web.",
-              );
-            }}
-          />
-        )}
-        {download && Platform.OS === "android" && (
-          <StudentAction
-            label="Descargar archivo de calendario"
-            secondary
-            disabled={booking}
-            onPress={() => {
-              void performAppointmentChange(
-                async () => {
-                  if (!(await download(appointment.id))) {
-                    throw new Error("calendar_folder_not_selected");
-                  }
-                },
-                "Archivo de calendario guardado.",
-                "No se guardó el archivo. Elige una carpeta para descargarlo.",
-              );
-            }}
-          />
-        )}
-        {cancel && (
-          <StudentAction
-            label={cancelling === appointment.id ? "Confirmar cancelación" : "Cancelar atención"}
-            secondary
-            disabled={booking}
-            onPress={() => {
-              if (cancelling === appointment.id) {
-                void performAppointmentChange(() => cancel(appointment.id), "Atención cancelada.");
-                return;
-              }
-              setRescheduling(null);
-              setSelectedId(null);
-              setCancelling(appointment.id);
-              setBookingMessage("Confirma si quieres cancelar la atención.");
-            }}
-          />
-        )}
-      </View>
-    );
-  }
 
   const denied = availability.status === "error" && isMobileAccessDenied(availability.error);
   const announcement =
@@ -318,13 +149,7 @@ export function AccompanimentSlots({
 
   return (
     <StudentScreen
-      {...(professionalId
-        ? {
-            title: "Coordinar atención",
-            description: "Elige un horario compatible con el acompañamiento.",
-          }
-        : introduction)}
-      onBack={onBack}
+      {...introduction}
       notice={
         selected ? (
           <SelectionNotice slot={selected} />
@@ -333,70 +158,7 @@ export function AccompanimentSlots({
         ) : null
       }
     >
-      {refreshWhenFocused && <RefreshOnFocus refresh={refresh} />}
-      <OperationAnnouncement message={bookingMessage ?? announcement} />
-      {bookingMessage && <StudentText>{bookingMessage}</StudentText>}
-      {port.readAppointments && !professionalId && (
-        <StateMessage title="Mis próximas atenciones">
-          {appointments.status === "loading" && <StudentText>Cargando atenciones…</StudentText>}
-          {appointments.status === "error" && (
-            <StudentAction label="Reintentar carga de atenciones" onPress={appointments.reload} />
-          )}
-          {appointments.status === "success" && appointments.data.length === 0 && (
-            <StudentText>Aún no tienes atenciones programadas.</StudentText>
-          )}
-          {appointments.data?.map(appointmentActions)}
-          {rescheduling && (
-            <StudentAction
-              label="Volver a reservar"
-              secondary
-              disabled={booking}
-              onPress={() => {
-                setRescheduling(null);
-                setSelectedId(null);
-                setBookingMessage(null);
-              }}
-            />
-          )}
-        </StateMessage>
-      )}
-      {!!coordination?.colleagues.length && (
-        <StateMessage title="Profesionales adicionales">
-          {coordination.colleagues.map(({ id, fullName }) => {
-            const included = additionalProfessionalIds.includes(id);
-            return (
-              <StudentAction
-                key={id}
-                label={included ? `Retirar a ${fullName}` : `Añadir a ${fullName}`}
-                secondary
-                disabled={
-                  booking ||
-                  (!included &&
-                    additionalProfessionalIds.length >= MAX_APPOINTMENT_PROFESSIONALS - 1)
-                }
-                onPress={() =>
-                  setAdditionalProfessionalIds((current) =>
-                    included ? current.filter((candidate) => candidate !== id) : [...current, id],
-                  )
-                }
-              />
-            );
-          })}
-        </StateMessage>
-      )}
-      {selected && port.bookSlot && (
-        <StudentAction
-          label={
-            booking
-              ? "Guardando…"
-              : rescheduling
-                ? "Confirmar cambio de horario"
-                : "Confirmar reserva"
-          }
-          disabled={booking}
-          onPress={() => void confirmBooking()}
-        />
-      )}
+      <OperationAnnouncement message={announcement} />
       {availability.status === "loading" ? <StateMessage title="Cargando horarios…" /> : null}
 
       {denied ? (
@@ -431,15 +193,12 @@ export function AccompanimentSlots({
               </StudentText>
             </View>
           ))}
-          <StudentAction label="Actualizar horarios" secondary onPress={refresh} />
+          <StudentAction label="Actualizar horarios" secondary onPress={availability.reload} />
         </StateMessage>
       ) : null}
 
       {availability.status === "available" ? (
         <View accessibilityRole="radiogroup" className="gap-6">
-          {availability.slots.length === 0 && !availability.hasMore && (
-            <StudentText>No quedan horarios disponibles para este período.</StudentText>
-          )}
           {groupByDay(availability.slots).map(([day, daySlots]) => (
             <View key={day} className="gap-3">
               <StudentText
@@ -454,11 +213,7 @@ export function AccompanimentSlots({
                   key={slot.id}
                   slot={slot}
                   selected={slot.id === selectedId}
-                  onSelect={() => {
-                    if (bookingInFlight.current) return;
-                    setBookingMessage(null);
-                    setSelectedId(slot.id);
-                  }}
+                  onSelect={() => setSelectedId(slot.id)}
                 />
               ))}
             </View>
@@ -476,7 +231,7 @@ export function AccompanimentSlots({
               onPress={() => void availability.loadMore()}
             />
           ) : null}
-          <StudentAction label="Actualizar horarios" secondary onPress={refresh} />
+          <StudentAction label="Actualizar horarios" secondary onPress={availability.reload} />
         </View>
       ) : null}
     </StudentScreen>
@@ -486,29 +241,14 @@ export function AccompanimentSlots({
 /** Horarios del acompañamiento activo del Estudiante; sin uno, explica por qué no hay qué elegir. */
 export default function StudentAvailabilityScreen({
   port,
-  accompanimentId,
-  refreshWhenFocused,
 }: {
   readonly port: StudentAvailabilityPort;
-  readonly accompanimentId?: string;
-  readonly refreshWhenFocused?: boolean;
 }) {
   const { accompaniments } = useStudentAreaContext();
-  const active = accompaniments.data.find(
-    (accompaniment) =>
-      accompaniment.status === "active" &&
-      (!accompanimentId || accompaniment.id === accompanimentId),
-  );
+  const active = accompaniments.data.find((accompaniment) => accompaniment.status === "active");
 
   if (accompaniments.status === "success" && active) {
-    return (
-      <AccompanimentSlots
-        key={active.id}
-        port={port}
-        accompanimentId={active.id}
-        refreshWhenFocused={refreshWhenFocused}
-      />
-    );
+    return <AccompanimentSlots port={port} accompanimentId={active.id} />;
   }
   return (
     <StudentScreen {...introduction}>

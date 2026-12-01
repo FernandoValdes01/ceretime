@@ -238,18 +238,9 @@ describe("acompañamientos del Profesional", () => {
 
   test("el detalle usa getAccompaniment y propaga la denegación del servidor", async () => {
     const { query, accompaniments } = setup();
-    query.mockResolvedValueOnce(fullAccompaniment).mockResolvedValueOnce({
-      assigned: [
-        { userId: "users:1", fullName: "Profesional a cargo", isCaller: true },
-        { userId: "users:2", fullName: "Profesional de apoyo", isCaller: false },
-      ],
-    });
+    query.mockResolvedValueOnce(fullAccompaniment);
     await expect(accompaniments.readAccompaniment("accompaniments:1")).resolves.toMatchObject({
       id: "accompaniments:1",
-      coordination: {
-        professionalId: "users:1",
-        colleagues: [{ id: "users:2", fullName: "Profesional de apoyo" }],
-      },
     });
 
     const denied = Object.assign(new Error("No autorizado"), { data: { code: "unauthorized" } });
