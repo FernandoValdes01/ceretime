@@ -17,7 +17,7 @@ import type {
 } from "../../application/agenda/agenda-port.ts";
 import { Icon } from "../shared/icon.tsx";
 import { useNow } from "../shared/use-now.ts";
-import { ErrorState } from "../shared/view-states.tsx";
+import { EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import {
   appointmentStatusLabel,
   formatAppointmentDateTime,
@@ -307,34 +307,16 @@ function ReservationFormArea({
           {pageTitle}
         </h1>
 
-        {state.status === "loading" && (
-          <p role="status" className="student-portal__loading">
-            Cargando el cupo…
-          </p>
-        )}
+        {state.status === "loading" && <LoadingState label="Cargando el cupo…" />}
 
         {state.status === "read-error" && (
-          <div>
-            <p role="alert" className="student-portal__error">
-              No pudimos cargar el cupo. Inténtalo de nuevo.
-            </p>
-            <div className="student-portal__cta">
-              <button
-                type="button"
-                className="student-portal__btn student-portal__btn--primary"
-                onClick={retry}
-              >
-                Reintentar
-              </button>
-            </div>
-          </div>
+          <ErrorState message="No pudimos cargar el cupo. Inténtalo de nuevo." onRetry={retry} />
         )}
 
         {state.status === "missing" && (
-          <div className="student-portal__empty">
-            <p className="student-portal__empty-title">Cupo no disponible.</p>
+          <EmptyState title="Cupo no disponible.">
             <p>El cupo elegido ya no está publicado o el enlace es inválido.</p>
-          </div>
+          </EmptyState>
         )}
 
         {slot !== null && state.status === "ready" && (
@@ -559,11 +541,7 @@ function RescheduleTargetNotice({
   onRetry: () => void;
 }) {
   if (target.status === "loading") {
-    return (
-      <p role="status" className="student-portal__loading">
-        Cargando tu atención…
-      </p>
-    );
+    return <LoadingState label="Cargando tu atención…" />;
   }
   if (target.status === "error") {
     return (

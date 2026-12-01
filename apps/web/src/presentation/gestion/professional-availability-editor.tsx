@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
+import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import "../routes/student-portal.css";
 import {
   exceptionKindLabel,
@@ -191,34 +192,16 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
 
   if (loaded === null) {
     if (result === undefined) {
-      return (
-        <p role="status" className="student-portal__loading">
-          Cargando la disponibilidad…
-        </p>
-      );
+      return <LoadingState label="Cargando la disponibilidad…" />;
     }
     if (result.status === "denied") {
-      return (
-        <p role="alert" className="student-portal__error">
-          No autorizado. Pide acceso por el canal oficial si corresponde.
-        </p>
-      );
+      return <DeniedState />;
     }
     return (
-      <div>
-        <p role="alert" className="student-portal__error">
-          No pudimos cargar la disponibilidad. Inténtalo de nuevo.
-        </p>
-        <div className="student-portal__cta">
-          <button
-            type="button"
-            className="student-portal__btn student-portal__btn--primary"
-            onClick={onRetry}
-          >
-            Reintentar
-          </button>
-        </div>
-      </div>
+      <ErrorState
+        message="No pudimos cargar la disponibilidad. Inténtalo de nuevo."
+        onRetry={onRetry}
+      />
     );
   }
 
@@ -283,10 +266,9 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
         </div>
       ) : null}
       {loaded.status === "empty" ? (
-        <div className="student-portal__empty">
-          <p className="student-portal__empty-title">Sin bloques ni excepciones.</p>
+        <EmptyState title="Sin bloques ni excepciones.">
           <p>Cuando registres un bloque recurrente, aparecerá aquí.</p>
-        </div>
+        </EmptyState>
       ) : null}
       <section aria-labelledby="availability-blocks-title" className="student-portal__section">
         <div className="student-portal__section-head">
