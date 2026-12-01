@@ -38,7 +38,25 @@ export function createConvexProfessionalAccompanimentReader(
       const view = await client.query(api.presentation.accompaniments.getAccompaniment, {
         accompanimentId,
       });
-      return mapAccompaniment(view);
+      const accompaniment = mapAccompaniment(view);
+      if (view.status !== "active" || view.view !== "full") return accompaniment;
+      const { assigned } = await client.query(
+        api.presentation.accompaniments.listAccompanimentProfessionals,
+        {
+          accompanimentId: view._id,
+        },
+      );
+      const caller = assigned.find(({ isCaller }) => isCaller);
+      if (!caller) return accompaniment;
+      return {
+        ...accompaniment,
+        coordination: {
+          professionalId: caller.userId,
+          colleagues: assigned
+            .filter(({ isCaller }) => !isCaller)
+            .map(({ userId, fullName }) => ({ id: userId, fullName })),
+        },
+      };
     },
   };
 }

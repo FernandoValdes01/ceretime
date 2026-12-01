@@ -150,14 +150,17 @@ describe("composición con ingreso institucional", () => {
     );
   });
 
-  test("la agenda del Profesional sigue siendo demostración local y no consulta Convex", async () => {
+  test("la agenda del Profesional consulta Convex en modo institucional", async () => {
     const { composition, query, mutation } = loadInstitutionalComposition();
 
+    query.mockResolvedValue({ items: [], hasMore: false, nextCursor: null });
     const agenda =
       await composition.mobileDependencies.professionalAgendaReader.readProfessionalAgenda();
 
-    expect(agenda).toBeDefined();
-    expect(query).not.toHaveBeenCalled();
+    expect(agenda.appointments).toEqual([]);
+    expect(getFunctionName(query.mock.calls[0]![0])).toBe(
+      getFunctionName(api.presentation.appointments.listAppointments),
+    );
     expect(mutation).not.toHaveBeenCalled();
   });
 

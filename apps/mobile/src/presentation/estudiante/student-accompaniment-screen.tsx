@@ -1,3 +1,7 @@
+import { useCallback } from "react";
+import { mobileDependencies } from "@/composition/mobile-dependencies";
+import { SharedFollowUpSection } from "@/presentation/components/shared-follow-up-section";
+import { useAsyncResource } from "@/presentation/hooks/use-async-resource";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 
@@ -24,6 +28,21 @@ function DetailField({ label, value }: { label: string; value: string }) {
       </StudentText>
     </View>
   );
+}
+
+function StudentFollowUp({ accompanimentId }: { readonly accompanimentId: string }) {
+  const reader = mobileDependencies.studentAvailabilityPort.readFollowUp;
+  const read = useCallback(
+    () => reader?.(accompanimentId) ?? Promise.resolve([]),
+    [reader, accompanimentId],
+  );
+  const resource = useAsyncResource(read, Boolean(reader));
+  if (!reader) return null;
+  if (resource.status === "loading") return <StudentText>Cargando seguimiento…</StudentText>;
+  if (resource.status === "error") {
+    return <StudentAction label="Reintentar carga del seguimiento" onPress={resource.reload} />;
+  }
+  return <SharedFollowUpSection records={resource.data} />;
 }
 
 export default function StudentAccompanimentScreen() {
@@ -132,9 +151,21 @@ export default function StudentAccompanimentScreen() {
               value={formatRequestDate(accompaniment.createdAt)}
             />
           ) : null}
+          {accompaniment.status === "active" && (
+            <StudentAction
+              label="Ver horarios y atenciones"
+              onPress={() =>
+                router.push({
+                  pathname: "/estudiante/horarios",
+                  params: { accompanimentId: accompaniment.id },
+                })
+              }
+            />
+          )}
           <StudentAction label="Volver a la solicitud" secondary onPress={() => router.back()} />
         </View>
       ) : null}
+      {accompaniment && <StudentFollowUp accompanimentId={accompaniment.id} />}
     </StudentScreen>
   );
 }

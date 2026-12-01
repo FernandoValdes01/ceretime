@@ -1,3 +1,4 @@
+import type { SharedFollowUp } from "../domain/intern-accompaniment-models";
 // Puerto con que el Estudiante consulta los horarios que calcula el backend. La app no aplica reglas
 // de disponibilidad: muestra los cupos o la coordinación por canal oficial que el servidor responde.
 import type {
@@ -10,6 +11,7 @@ import type { ModalityPreference } from "../domain/request-models";
 /** Rango civil inclusivo (`YYYY-MM-DD`) y página; el cursor es opaco y lo entrega el servidor. */
 export interface SlotSearch {
   readonly accompanimentId: string;
+  readonly professionalId?: string;
   readonly from: string;
   readonly to: string;
   readonly limit: number;
@@ -22,6 +24,8 @@ export interface AvailableSlot {
   readonly startAt: number;
   readonly endAt: number;
   readonly modality: ModalityPreference;
+  readonly professionalId?: string;
+  readonly spaceId?: string;
   readonly space?: SpaceFields;
 }
 
@@ -40,6 +44,29 @@ export type SlotSearchResult =
       readonly channels: readonly OfficialChannel[];
     };
 
+export interface StudentAppointment {
+  readonly id: string;
+  readonly startAt: number;
+  readonly endAt: number;
+  readonly modality: ModalityPreference;
+  readonly status: "scheduled" | "rescheduled";
+}
+
 export interface StudentAvailabilityPort {
+  readFollowUp?(accompanimentId: string): Promise<readonly SharedFollowUp[]>;
+  downloadCalendarFile?(appointmentId: string): Promise<boolean>;
+  addToGoogleCalendar?(appointmentId: string): Promise<boolean>;
+  readAppointments?(
+    accompanimentId: string,
+    from: string,
+    to: string,
+  ): Promise<readonly StudentAppointment[]>;
+  cancelAppointment?(appointmentId: string): Promise<void>;
+  rescheduleAppointment?(appointmentId: string, slot: AvailableSlot): Promise<void>;
+  bookSlot?(
+    accompanimentId: string,
+    slot: AvailableSlot,
+    additionalProfessionalIds?: readonly string[],
+  ): Promise<void>;
   searchSlots(search: SlotSearch): Promise<SlotSearchResult>;
 }
