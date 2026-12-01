@@ -163,6 +163,10 @@ const SUPPORT_STUDENTS = {
   accepted: { email: "demo.apoyo2@alu.uct.cl", fullName: "Estudiante de Apoyo Dos" },
 } as const;
 
+function supportTokenOf(key: keyof typeof SUPPORT_STUDENTS): string {
+  return `${SUPPORT_ISSUER}|${key}`;
+}
+
 function needLabel(id: string): string {
   const option = ACCESS_NEED_OPTIONS.find((candidate) => candidate.id === id);
   if (option === undefined) throw new Error(`No existe la necesidad de acceso ${id}`);
@@ -291,7 +295,6 @@ async function seedDataset(
     });
   }
 
-  const supportToken = (key: keyof typeof SUPPORT_STUDENTS) => `${SUPPORT_ISSUER}|${key}`;
   for (const key of ["received", "accepted"] as const) {
     if ((await findUserByEmail(ctx, SUPPORT_STUDENTS[key].email)) !== null) continue;
     await ctx.db.insert("users", {
@@ -299,7 +302,7 @@ async function seedDataset(
       role: "student",
       institutionalStatus: "enabled",
       accountStatus: "active",
-      tokenIdentifier: supportToken(key),
+      tokenIdentifier: supportTokenOf(key),
     });
   }
 
@@ -312,7 +315,7 @@ async function seedDataset(
           notifications: internalNotificationEventRecorder(ctx),
           now: Date.now,
         },
-        { tokenIdentifier: supportToken(key), submission: { accessNeeds: SUPPORT_NEEDS[key] } },
+        { tokenIdentifier: supportTokenOf(key), submission: { accessNeeds: SUPPORT_NEEDS[key] } },
       ),
     );
   const asProfessional = {
@@ -403,6 +406,11 @@ export const seed = internalMutation({
         extendedTime: needLabel("extended-communication-time"),
         accessibleRoom: needLabel("physically-accessible-room"),
         reducedStimulation: needLabel("reduced-stimulation"),
+      },
+      support: {
+        issuer: SUPPORT_ISSUER,
+        receivedToken: supportTokenOf("received"),
+        acceptedStudentEmail: SUPPORT_STUDENTS.accepted.email,
       },
     });
     return { datasetLoaded, showcaseLoaded };

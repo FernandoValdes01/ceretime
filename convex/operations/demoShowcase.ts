@@ -24,7 +24,13 @@ import {
   takeRequest,
 } from "../application/requests/commands";
 import type { AuditAction, AuditResourceType } from "../domain/audit/audit";
-import { AGENDA_TIME_ZONE, civilRangeToInstantRange } from "../domain/availability/availability";
+import { AGENDA_TIME_ZONE } from "../domain/availability/availability";
+import {
+  addCivilDays,
+  civilDateOfInstant,
+  civilWeekday,
+  midnightToEpochMs,
+} from "../domain/calendar/civil_days";
 import type { PrivacyRequestKind } from "../domain/privacy/privacy_request";
 import {
   accompanimentAssignmentStore,
@@ -94,11 +100,16 @@ export type ShowcaseAccounts = {
     readonly accessibleRoom: string;
     readonly reducedStimulation: string;
   };
+  /** Estudiantes de apoyo de la carga base, que la muestra reutiliza. */
+  readonly support: {
+    /** Emisor inventado: ningún inicio de sesión coincide con estas cuentas. */
+    readonly issuer: string;
+    /** Identidad del estudiante con la solicitud recibida. */
+    readonly receivedToken: string;
+    /** Estudiante con el acompañamiento asignado al Practicante. */
+    readonly acceptedStudentEmail: string;
+  };
 };
-
-// Mismo emisor inventado de los estudiantes de apoyo de la carga base: ningún
-// inicio de sesión coincide con estas cuentas.
-const SUPPORT_ISSUER = "demo-ficticio";
 
 const SHOWCASE_PEOPLE = {
   review: {
@@ -143,10 +154,6 @@ const SHOWCASE_PEOPLE = {
 
 type ShowcaseKey = keyof typeof SHOWCASE_PEOPLE;
 
-const supportToken = (key: ShowcaseKey) => `${SUPPORT_ISSUER}|${key}`;
-const ACCEPTED_SUPPORT_EMAIL = "demo.apoyo2@alu.uct.cl";
-const RECEIVED_SUPPORT_TOKEN = `${SUPPORT_ISSUER}|received`;
-
 /** Los casos de uso devuelven sus rechazos: aquí son una muestra rota. */
 function succeeded<T>(
   result: { status: "ok"; data: T } | { status: "error"; error: { message: string } },
@@ -167,43 +174,29 @@ function identityOf(tokenIdentifier: string): UserIdentity {
 // --- Calendario civil de la agenda -----------------------------------------
 
 const DAY_MS = 86_400_000;
-const civilDateFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: AGENDA_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
 
-function civilToday(now: number): string {
-  const parts = civilDateFormatter.formatToParts(now);
-  const part = (type: string) => parts.find((candidate) => candidate.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
+function civilDayOf(instant: number): string {
+  return civilDateOfInstant(instant, AGENDA_TIME_ZONE);
 }
 
-function shiftCivilDay(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-function isBusinessDay(day: string): boolean {
-  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return weekday !== 0 && weekday !== 6;
-}
-
-/** Día hábil número `count` antes (negativo) o después (positivo) de `day`. */
+/**
+ * Día de lunes a viernes número `count` antes (negativo) o después (positivo)
+ * de `day`. Sin feriados: la reserva salta al siguiente si alguno no se ofrece.
+ */
 function businessDay(day: string, count: number): string {
   const step = count < 0 ? -1 : 1;
   let cursor = day;
   for (let found = 0; found < Math.abs(count);) {
-    cursor = shiftCivilDay(cursor, step);
-    if (isBusinessDay(cursor)) found += 1;
+    cursor = addCivilDays(cursor, step);
+    const weekday = civilWeekday(cursor);
+    if (weekday !== 0 && weekday !== 6) found += 1;
   }
   return cursor;
 }
 
 /** Instante de una fecha y minuto civiles en la zona de la agenda. */
 function agendaInstant(day: string, minuteOfDay: number): number {
-  const { startAt } = civilRangeToInstantRange({ from: day, to: day, timeZone: AGENDA_TIME_ZONE });
-  return startAt + minuteOfDay * 60_000;
+  return midnightToEpochMs(day, AGENDA_TIME_ZONE) + minuteOfDay * 60_000;
 }
 
 // Cupos presenciales de la Profesional de prueba: 14:00, 15:00 y 16:00.
@@ -278,6 +271,7 @@ function showcaseDeps(ctx: MutationCtx) {
  */
 export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts): Promise<boolean> {
   if ((await findUserByEmail(ctx, SHOWCASE_PEOPLE.review.email)) !== null) return false;
+  const supportToken = (key: ShowcaseKey) => `${accounts.support.issuer}|${key}`;
 
   const insertPerson = async (key: ShowcaseKey) =>
     await ctx.db.insert("users", {
@@ -295,8 +289,8 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   await insertPerson("pendingIntern");
 
   const deps = showcaseDeps(ctx);
-  const { tokens, needs } = accounts;
-  const today = civilToday(Date.now());
+  const { tokens, needs, support } = accounts;
+  const today = civilDayOf(Date.now());
 
   /** Cada cambio deja en la bitácora el mismo registro que su operación real. */
   const audited = async (
@@ -427,13 +421,9 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   // Las atenciones pasadas ocurrieron antes de la carga: la versión de
   // necesidades se antedata para que la agenda las evalúe con ella.
   const firstPast = businessDay(today, -10);
-  await backdateNeeds(
-    ctx,
-    studentAccompaniment._id,
-    agendaInstant(shiftCivilDay(firstPast, -7), 0),
-  );
+  await backdateNeeds(ctx, studentAccompaniment._id, agendaInstant(addCivilDays(firstPast, -7), 0));
 
-  const acceptedSupport = await findUserByEmail(ctx, ACCEPTED_SUPPORT_EMAIL);
+  const acceptedSupport = await findUserByEmail(ctx, support.acceptedStudentEmail);
   const supportAccompaniment =
     acceptedSupport === null
       ? null
@@ -444,11 +434,7 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   if (acceptedSupport === null || supportAccompaniment === null) {
     throw new Error("Falta el acompañamiento de apoyo de la carga base");
   }
-  await backdateNeeds(
-    ctx,
-    supportAccompaniment._id,
-    agendaInstant(shiftCivilDay(firstPast, -7), 0),
-  );
+  await backdateNeeds(ctx, supportAccompaniment._id, agendaInstant(addCivilDays(firstPast, -7), 0));
 
   const insertPast = async (
     accompaniment: { _id: Id<"accompaniments">; studentId: Id<"users"> },
@@ -542,7 +528,7 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
         },
       ],
       nextSteps: "Revisar en la próxima atención la respuesta de los docentes.",
-      suggestedNextAppointmentDate: civilToday(nextAppointment.startsAt),
+      suggestedNextAppointmentDate: civilDayOf(nextAppointment.startsAt),
       internalNote: "Prefiere que los acuerdos le lleguen por correo.",
     }),
   );
@@ -600,7 +586,7 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
     }),
   );
   await audited(tokens.admin, "privacy_request:resolved", "privacy_request", access.id);
-  const rectification = await submitPrivacy(RECEIVED_SUPPORT_TOKEN, "rectification");
+  const rectification = await submitPrivacy(support.receivedToken, "rectification");
   await review(rectification.id);
   await submitPrivacy(supportToken("review"), "objection");
 
