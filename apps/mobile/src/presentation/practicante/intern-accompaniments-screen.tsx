@@ -10,6 +10,7 @@ import { StudentText } from "../estudiante/student-text";
 import { useInternAccompaniments } from "../hooks/use-intern-accompaniments";
 import { InternAssignmentGuard } from "../navigation/intern-assignment-guard";
 import { useNavigationSession } from "../navigation/session";
+import { InternAccessDeniedNotice } from "./intern-access-denied-notice";
 import { InternAccompanimentStatusBadge } from "./intern-accompaniment-status-badge";
 import { internAccompanimentStatusLabels } from "./intern-accompaniment-formatters";
 
@@ -84,6 +85,15 @@ export function InternAccompanimentsContent({
       <StateMessage title="Cargando acompañamientos asignados">
         <ActivityIndicator accessible={false} color="#00695B" />
       </StateMessage>
+    );
+  }
+
+  if (status === "access-denied") {
+    return (
+      <InternAccessDeniedNotice
+        backLabel="Ir a mi perfil"
+        onBack={() => router.replace("/practicante/perfil")}
+      />
     );
   }
 

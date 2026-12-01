@@ -1,9 +1,4 @@
-import {
-  createConvexDataDependencies,
-  createDemoDataDependencies,
-  getMobileConvexClient,
-  mobileDependencies,
-} from "../composition/mobile-dependencies";
+import { getMobileConvexClient, mobileDependencies } from "../composition/mobile-dependencies";
 import { API_ERROR_MESSAGES, type ApiErrorCode } from "../../../../convex/domain/errors/api_error";
 import { makeFunctionReference } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
@@ -183,33 +178,14 @@ test("usa el mismo transporte para mutations y actions públicas", async () => {
   ]);
 });
 
-test("la composición valida la variable y comparte el cliente entre fábricas por rol sin cambiar la demostración", () => {
+test("la composición valida la variable y reutiliza el cliente sin cambiar la demostración", () => {
   const previousUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
   const demoReader = mobileDependencies.studentAreaReader;
   try {
     delete process.env.EXPO_PUBLIC_CONVEX_URL;
     expect(() => getMobileConvexClient()).toThrow("EXPO_PUBLIC_CONVEX_URL");
     process.env.EXPO_PUBLIC_CONVEX_URL = deploymentUrl;
-    const ports = createDemoDataDependencies();
-    const factories = {
-      student: jest.fn(() => ({
-        studentAreaReader: ports.studentAreaReader,
-        studentRequestSubmitter: ports.studentRequestSubmitter,
-      })),
-      professional: jest.fn(() => ({
-        professionalAgendaReader: ports.professionalAgendaReader,
-        professionalAccompanimentReader: ports.professionalAccompanimentReader,
-        professionalReviewPort: ports.professionalReviewPort,
-      })),
-      intern: jest.fn(() => ({ internAccompanimentReader: ports.internAccompanimentReader })),
-      administrator: jest.fn(() => ({
-        administratorAccountsPort: ports.administratorAccountsPort,
-      })),
-    };
-    expect(createConvexDataDependencies(factories)).toEqual(ports);
-    for (const factory of Object.values(factories)) {
-      expect(factory).toHaveBeenCalledWith(getMobileConvexClient());
-    }
+    expect(getMobileConvexClient()).toBe(getMobileConvexClient());
     expect(mobileDependencies.studentAreaReader).toBe(demoReader);
   } finally {
     if (previousUrl === undefined) delete process.env.EXPO_PUBLIC_CONVEX_URL;

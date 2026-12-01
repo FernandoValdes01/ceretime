@@ -12,15 +12,25 @@ interface ResourceLoad<T> {
 }
 
 /** El callback estable identifica el recurso. Reemplazarlo oculta y descarta la lectura anterior. */
-export function useAsyncResource<T>(read: () => Promise<T>, enabled = true) {
-  const [version, setVersion] = useState(0);
+export function useAsyncResource<T>(
+  read: () => Promise<T>,
+  enabled = true,
+  retainOnRefreshError?: (error: unknown) => boolean,
+) {
+  const [{ version, background }, setRequest] = useState({ version: 0, background: false });
   const [load, setLoad] = useState<ResourceLoad<T> | null>(null);
   const requestId = useRef(0);
   const reload = useCallback(() => {
     // Invalidar de inmediato también protege una recarga anterior al próximo efecto.
     requestId.current += 1;
-    setVersion((current) => current + 1);
+    setRequest((current) => ({ version: current.version + 1, background: false }));
   }, []);
+
+  const refresh = useCallback(() => {
+    if (load?.read !== read || load.version !== version) return;
+    requestId.current += 1;
+    setRequest((current) => ({ version: current.version + 1, background: true }));
+  }, [load, read, version]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -28,7 +38,18 @@ export function useAsyncResource<T>(read: () => Promise<T>, enabled = true) {
     const currentRequest = ++requestId.current;
     const publish = (result: ResourceResult<T>) => {
       if (!disposed && requestId.current === currentRequest) {
-        setLoad({ read, version, result });
+        setLoad((previous) => ({
+          read,
+          version,
+          result:
+            background &&
+            previous?.read === read &&
+            previous.result.status === "success" &&
+            result.status === "error" &&
+            retainOnRefreshError?.(result.error)
+              ? previous.result
+              : result,
+        }));
       }
     };
     try {
@@ -42,11 +63,11 @@ export function useAsyncResource<T>(read: () => Promise<T>, enabled = true) {
     return () => {
       disposed = true;
     };
-  }, [read, enabled, version]);
+  }, [read, enabled, version, background, retainOnRefreshError]);
 
   const result: ResourceResult<T> =
-    enabled && load?.read === read && load.version === version
+    enabled && load?.read === read && (load.version === version || background)
       ? load.result
       : { status: "loading", data: null, error: null };
-  return { ...result, reload };
+  return { ...result, reload, refresh };
 }

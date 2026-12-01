@@ -48,7 +48,7 @@ export function createMobileConvexClient(
         clearTimeout(timer);
       }
       if (response.status === 401 || response.status === 403) {
-        throw Object.assign(new Error("No autorizado"), { code: "unauthorized" });
+        throw mobileUnauthorizedError();
       }
       return response;
     },
@@ -88,3 +88,7 @@ export function createMobileConvexClient(
 }
 
 export type MobileConvexClient = ReturnType<typeof createMobileConvexClient>;
+
+export function mobileUnauthorizedError() {
+  return Object.assign(new Error("No autorizado"), { code: "unauthorized" });
+}
