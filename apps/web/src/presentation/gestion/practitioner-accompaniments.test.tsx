@@ -16,6 +16,7 @@ import { UNAUTHORIZED_ERROR_MESSAGE } from "../../../../../convex/domain/index.t
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
+import type { FollowUpHistoryPage } from "../shared/follow-up/follow-up-data.ts";
 import type { AssignedAccompanimentsPage } from "./practitioner-accompaniments-data.ts";
 
 /**
@@ -40,6 +41,7 @@ const store = vi.hoisted(() => {
   return {
     pages: new Map<string, unknown>(),
     details: new Map<string, unknown>(),
+    followUps: new Map<string, unknown>(),
     afterCalls: [] as Array<string | undefined>,
     queries: [] as Array<{ name: string; args: unknown }>,
     subscribe: (listener: () => void) => {
@@ -56,6 +58,7 @@ const store = vi.hoisted(() => {
     reset() {
       this.pages.clear();
       this.details.clear();
+      this.followUps.clear();
       this.afterCalls.length = 0;
       this.queries.length = 0;
       listeners.clear();
@@ -104,6 +107,22 @@ vi.mock("./practitioner-accompaniments-data.ts", async (importOriginal) => {
       useSyncExternalStore(store.subscribe, store.getVersion);
       return resolve(store.details.get(accompanimentId) as Outcome<AccompanimentView>);
     },
+  };
+});
+
+// El historial de seguimiento lee su propia query: sin registro configurado
+// llega vacío, como un acompañamiento sin atenciones con seguimiento.
+vi.mock("../shared/follow-up/follow-up-data.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../shared/follow-up/follow-up-data.ts")>();
+  return {
+    ...original,
+    useFollowUpHistory: (accompanimentId: string) =>
+      store.followUps.get(accompanimentId) ?? {
+        items: [],
+        hasMore: false,
+        nextCursor: null,
+        version: "v1",
+      },
   };
 });
 
@@ -331,6 +350,49 @@ describe("detalle minimizado del Practicante (TI2-116)", () => {
     expect(
       screen.getByRole("link", { name: "Volver a acompañamientos" }).getAttribute("href"),
     ).toBe("/practicante/acompanamientos");
+  });
+
+  test("muestra acuerdos, tareas y próximos pasos del seguimiento, sin nota interna", async () => {
+    setDetail("acc-1", minimizado("acc-1", OBJETIVO_1));
+    const seguimiento: FollowUpHistoryPage = {
+      items: [
+        {
+          appointmentId: "app-1",
+          appointmentStatus: "completed",
+          appointmentStartsAt: Date.UTC(2026, 10, 2, 13),
+          agreements: [{ description: "Acuerdo ficticio compartido" }],
+          tasks: [{ description: "Tarea ficticia", responsible: "student", status: "pending" }],
+          nextSteps: "Próximo paso ficticio",
+          version: "v1",
+          view: "minimized",
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+      version: "v1",
+    };
+    store.followUps.set("acc-1", seguimiento);
+    renderAt("/practicante/acompanamientos/acc-1");
+
+    expect(await screen.findByRole("heading", { name: "Historial de seguimiento" })).toBeDefined();
+    expect(screen.getByText("Acuerdo ficticio compartido")).toBeDefined();
+    expect(screen.getByText("Tarea ficticia")).toBeDefined();
+    expect(screen.getByText("Próximo paso ficticio")).toBeDefined();
+    expect(document.body.textContent).not.toContain("Nota interna");
+    expect(document.body.textContent).not.toContain("Se comparte con el estudiante");
+    expect(screen.queryByRole("link", { name: "Ver la atención" })).toBeNull();
+  });
+
+  test("sin seguimientos explica que los registra el Profesional a cargo", async () => {
+    setDetail("acc-1", minimizado("acc-1", OBJETIVO_1));
+    renderAt("/practicante/acompanamientos/acc-1");
+
+    expect(
+      await screen.findByText("Este acompañamiento todavía no tiene seguimientos."),
+    ).toBeDefined();
+    expect(
+      screen.getByText("El Profesional a cargo registra el seguimiento después de cada atención."),
+    ).toBeDefined();
   });
 
   test("otra cuenta o un acompañamiento inexistente reciben la misma denegación", async () => {
