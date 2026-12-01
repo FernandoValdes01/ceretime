@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-login.ts";
 import { authClient } from "../../infrastructure/auth/auth-client.ts";
 import { AccessibilityMenu } from "../accessibility/AccessibilityMenu.tsx";
@@ -77,8 +77,20 @@ function ShellNav({
   navigation: (typeof PORTAL_NAVIGATION)[PortalArea];
   sidebar?: boolean;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+  const pathname = useLocation({ select: (location) => location.pathname });
+
+  // En móvil la navegación se desliza en una fila (TI2-177): al cambiar de
+  // sección, la actual se desplaza a la vista para que no quede oculta.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
+
   return (
     <nav
+      ref={navRef}
       aria-label={navigation.title}
       className={sidebar ? "app-shell__nav app-shell__nav--sidebar" : "app-shell__nav"}
     >

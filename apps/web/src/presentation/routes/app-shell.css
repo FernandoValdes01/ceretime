@@ -355,11 +355,6 @@ html {
     width: 100%;
   }
 
-  .app-shell__nav--sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
   .app-shell__sidebar-foot {
     flex-direction: row;
     flex-wrap: wrap;
@@ -399,5 +394,31 @@ html {
 
   .app-shell__header {
     position: static;
+  }
+
+  /* Navegación en una sola fila que se desliza (TI2-177): apilada ocupaba
+     hasta cuatro filas, casi media pantalla. La barra queda visible y el
+     enlace cortado en el borde indica que hay más; con teclado, cada enlace
+     enfocado se desplaza a la vista, y la sección actual se muestra al cargar. */
+  .app-shell__nav,
+  .app-shell__nav--sidebar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding-bottom: 0.375rem;
+  }
+
+  .app-shell__nav a {
+    flex-shrink: 0;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+
+  /* Sobre el lateral teal, la barra en blanco translúcido para que se vea. */
+  .app-shell__nav--sidebar {
+    scrollbar-color: rgb(255 255 255 / 0.6) transparent;
   }
 }

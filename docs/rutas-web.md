@@ -98,7 +98,7 @@ Los dos casos de la revisión TI4-91 (inicios que anunciaban como futuras seccio
 
 La referencia presenta dos barreras que se corrigieron en la implementación:
 
-- **Foco oculto por el encabezado fijo (WCAG 2.2, 2.4.11):** al navegar con teclado, el encabezado podía tapar el elemento enfocado. La Web reserva la altura del encabezado con `scroll-padding-top` en `html`: 8,5 rem en escritorio, donde el encabezado tiene dos filas desde TI2-177. En pantallas de hasta 40 rem el encabezado deja de ser fijo, porque la navegación ocupa varias filas y taparía más de un cuarto de la pantalla.
+- **Foco oculto por el encabezado fijo (WCAG 2.2, 2.4.11):** al navegar con teclado, el encabezado podía tapar el elemento enfocado. La Web reserva la altura del encabezado con `scroll-padding-top` en `html`: 8,5 rem en escritorio, donde el encabezado tiene dos filas desde TI2-177. En pantallas de hasta 40 rem el encabezado deja de ser fijo y la navegación pasa a una sola fila que se desliza en horizontal: apilada ocupaba hasta cuatro filas, casi media pantalla. Cada enlace enfocado con teclado se desplaza a la vista y, al cambiar de sección, la actual queda visible.
 - **Contraste del encabezado translúcido:** la referencia usa un fondo semitransparente con desenfoque, que puede bajar el contraste según el contenido detrás. La Web usa el fondo opaco de `--ct-card`.
 
 Además, el enlace de salto es el primer elemento que recibe el foco y apunta a `<main id="contenido" tabindex="-1">`, de modo que el foco se mueve al contenido. Los controles conservan foco visible, nombres accesibles y estados que no dependen solo del color.
