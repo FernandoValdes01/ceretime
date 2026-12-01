@@ -1224,6 +1224,28 @@ describe("revisión completa del Profesional (TI2-157)", () => {
     return await screen.findByRole("dialog", { name: "Aceptar y abrir acompañamiento" });
   }
 
+  test("el detalle muestra la descripción de la necesidad y el resultado esperado, y los omite si faltan", async () => {
+    comoProfesional();
+    mockedDetail = {
+      ...DETALLE,
+      needSummary: "Necesito apoyo ficticio para seguir las clases",
+      expectedOutcome: "Acordar ajustes ficticios con mis docentes",
+    };
+    const { unmount } = renderAt("/profesional/solicitudes/req-9");
+
+    expect(await screen.findByText("Descripción de la necesidad")).toBeDefined();
+    expect(screen.getByText("Necesito apoyo ficticio para seguir las clases")).toBeDefined();
+    expect(screen.getByText("Resultado esperado")).toBeDefined();
+    expect(screen.getByText("Acordar ajustes ficticios con mis docentes")).toBeDefined();
+    unmount();
+
+    mockedDetail = DETALLE;
+    renderAt("/profesional/solicitudes/req-9");
+    expect(await screen.findByText("Necesidades de acceso")).toBeDefined();
+    expect(screen.queryByText("Descripción de la necesidad")).toBeNull();
+    expect(screen.queryByText("Resultado esperado")).toBeNull();
+  });
+
   test("la aceptación muestra necesidades y profesional asignado y exige objetivo", async () => {
     comoProfesional();
     mockedDetail = DETALLE;

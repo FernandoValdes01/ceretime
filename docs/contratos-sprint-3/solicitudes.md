@@ -47,8 +47,10 @@ Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeed
 
 Los listados conservan los cinco campos de la entidad y ya no omiten las solicitudes canceladas ni las cerradas. La página conserva la forma de `paginate`: `{ page, isDone, continueCursor }`.
 
-El detalle suma campos que no viajan en los listados ni en la bandeja. Tres son opcionales y de texto libre:
+El detalle suma campos que no viajan en los listados ni en la bandeja. Cinco son opcionales y de texto libre:
 
+- `needSummary`: la descripción de la necesidad que escribió el Estudiante en el envío completo. El Profesional la lee para decidir; no está en las solicitudes anteriores a TI2-141.
+- `expectedOutcome`: el resultado que el Estudiante espera lograr, con la misma condición que `needSummary`.
 - `informationRequest`: lo que pidió el Profesional. Solo está mientras la solicitud espera respuesta.
 - `informationResponse`: la respuesta del Estudiante al último pedido. Si el Profesional vuelve a pedir información, la respuesta anterior deja de venir hasta que llegue la nueva, así una pregunta pendiente nunca aparece junto a una respuesta vieja.
 - `closureReason`: la razón de cierre, legible para el Estudiante. Solo aparece en una solicitud `closed_without_accompaniment` y sale del registro del cierre en `requestTransitions`, como `motivo?` de TRANSICIONES_SOLICITUD en el MER (TI2-165).
@@ -59,7 +61,7 @@ Desde TI2-143 suma además la procedencia y las derivaciones, sin identificadore
 - `incomingReferral`, opcional: `{ originUnit, referredAt, contactedAt?, acceptedAt? }`. Está cuando otra unidad derivó al estudiante a CERETI. `contactedAt` y `acceptedAt` aparecen cuando se registran.
 - `outgoingReferral`, opcional: `{ destinationUnit, referredAt, reason }`. Está cuando la solicitud quedó `referred`. Es lo que el Estudiante lee: a qué unidad y por qué.
 
-Las fechas son milisegundos de época. Los tres campos son opcionales en el tipo, así que Web y Mobile compilan sin cambios.
+Las fechas son milisegundos de época. Todos estos campos son opcionales en el tipo, así que Web y Mobile compilan sin cambios.
 
 ```json
 {
@@ -68,6 +70,8 @@ Las fechas son milisegundos de época. Los tres campos son opcionales en el tipo
   "status": "closed_without_accompaniment",
   "accessNeeds": "Comunicación escrita\nMás tiempo para comunicarme",
   "createdAt": 1762900000000,
+  "needSummary": "Necesito apoyo para seguir las clases en línea",
+  "expectedOutcome": "Acordar ajustes de comunicación con mis docentes",
   "informationResponse": "Puedo asistir los martes por la tarde",
   "closureReason": "La necesidad corresponde a otra unidad de la universidad",
   "provenanceChannel": "student"

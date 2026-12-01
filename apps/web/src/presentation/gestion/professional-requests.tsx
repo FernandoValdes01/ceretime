@@ -742,6 +742,12 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
         </DetailRow>
         <DetailRow label={responsible.term}>{responsible.value}</DetailRow>
         <DetailRow label="Registrada">{formatAgendaShortDate(request.createdAt)}</DetailRow>
+        {request.needSummary === undefined ? null : (
+          <DetailRow label="Descripción de la necesidad">{request.needSummary}</DetailRow>
+        )}
+        {request.expectedOutcome === undefined ? null : (
+          <DetailRow label="Resultado esperado">{request.expectedOutcome}</DetailRow>
+        )}
         <DetailRow label="Necesidades de acceso">{request.accessNeeds}</DetailRow>
         {request.informationRequest === undefined ? null : (
           <DetailRow label="Información pedida al estudiante">

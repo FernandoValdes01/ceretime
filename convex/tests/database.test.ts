@@ -3845,7 +3845,7 @@ test("TI2-135: una solicitud anterior sin campos nuevos se lee sin error", async
   expect(own.map((request) => request._id)).toEqual([legacyId]);
 });
 
-test("TI2-135: una solicitud completa conserva todos sus campos y la API vigente no los entrega", async () => {
+test("TI2-135: una solicitud completa conserva todos sus campos y el detalle entrega la necesidad y el resultado esperado", async () => {
   const t = convexTest(schema, modules);
   const student = await seedUser(t, {
     subject: "ti135-full-est",
@@ -3910,19 +3910,25 @@ test("TI2-135: una solicitud completa conserva todos sus campos y la API vigente
 
   // El detalle suma, desde TI2-143, el canal y las derivaciones sin
   // identificadores de personal; la razón de cierre solo aparece en una
-  // solicitud cerrada (TI2-141, TI2-165). El contenido no viaja.
+  // solicitud cerrada (TI2-141, TI2-165). Del contenido viajan la descripción
+  // de la necesidad y el resultado esperado, que el Profesional lee para
+  // decidir; el resto del contenido no viaja.
   const asStudent = t.withIdentity(identityFor("ti135-full-est", "ti135full@alu.uct.cl"));
   const detail = await asStudent.query(api.presentation.requests.getRequest, { requestId });
   expect(Object.keys(detail).sort()).toEqual([
     "_id",
     "accessNeeds",
     "createdAt",
+    "expectedOutcome",
     "incomingReferral",
+    "needSummary",
     "outgoingReferral",
     "provenanceChannel",
     "status",
     "studentId",
   ]);
+  expect(detail.needSummary).toBe(content.needSummary);
+  expect(detail.expectedOutcome).toBe(content.expectedOutcome);
   expect(detail.provenanceChannel).toBe("official_channel");
   expect(detail.incomingReferral).toEqual({
     originUnit: incomingReferral.originUnit,

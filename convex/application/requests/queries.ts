@@ -193,8 +193,9 @@ export interface GetRequestDetailDeps<
 }
 
 /**
- * Detalle público: la entidad más los textos del intercambio, la razón de
- * cierre, el canal de procedencia y las derivaciones (TI2-143). De las
+ * Detalle público: la entidad más la descripción de la necesidad y el
+ * resultado esperado que escribió el Estudiante, los textos del intercambio,
+ * la razón de cierre, el canal de procedencia y las derivaciones (TI2-143). De las
  * derivaciones no viaja quién contactó ni quién derivó: el detalle no entrega
  * identificadores de personal. Una solicitud aceptada suma el
  * `accompanimentId` que abrió (TI2-183), para enlazar ambos.
@@ -204,6 +205,8 @@ type RequestDetail<
   UserId extends string,
   AccompanimentId extends string,
 > = RequestEntity<RequestId, UserId> & {
+  readonly needSummary?: string;
+  readonly expectedOutcome?: string;
   readonly informationRequest?: string;
   readonly informationResponse?: string;
   readonly closureReason?: string;
@@ -242,9 +245,11 @@ async function toRequestDetail<
   const entity = toEntity(request);
   const changes = await deps.requests.listRecentTransitions(request._id);
   const accompanimentId = await deps.accompaniments.findAccompanimentIdForRequest(request._id);
-  const { incomingReferral, outgoingReferral } = request;
+  const { incomingReferral, outgoingReferral, needSummary, expectedOutcome } = request;
   return {
     ...entity,
+    ...(needSummary === undefined ? {} : { needSummary }),
+    ...(expectedOutcome === undefined ? {} : { expectedOutcome }),
     ...toRequestExchange(entity.status, changes),
     provenanceChannel: requestProvenanceChannelOf(request),
     ...(incomingReferral === undefined

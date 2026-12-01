@@ -41,6 +41,13 @@ export type StoredRequestRow<RequestId extends string, UserId extends string> = 
   readonly status: RequestState;
   readonly accessNeeds: string;
   readonly createdAt: number;
+  /**
+   * Descripción de la necesidad y resultado esperado del envío completo
+   * (TI2-141); ausentes en las solicitudes anteriores y en las del canal
+   * oficial registradas sin ellos.
+   */
+  readonly needSummary?: string;
+  readonly expectedOutcome?: string;
   /** Profesional que la tomó para revisión; recibe los avisos del Estudiante (TI2-150). */
   readonly takenBy?: UserId;
   /**

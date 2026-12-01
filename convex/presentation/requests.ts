@@ -87,7 +87,8 @@ const requestValidator = v.object({
 
 const minimizedRequestValidator = v.object(requestBaseFields);
 
-// Detalle (TI2-141): suma los textos del intercambio y la razón de cierre.
+// Detalle (TI2-141): suma la descripción de la necesidad, el resultado
+// esperado, los textos del intercambio y la razón de cierre.
 // Solo lo entrega `getRequest`, a quien ya puede leer la solicitud. TI2-143
 // suma el canal de procedencia y las derivaciones, sin identificadores de
 // personal. El canal siempre viaja, pero se declara opcional: Mobile reutiliza
@@ -96,6 +97,8 @@ const minimizedRequestValidator = v.object(requestBaseFields);
 const requestDetailValidator = v.object({
   ...requestBaseFields,
   accessNeeds: v.string(),
+  needSummary: v.optional(v.string()),
+  expectedOutcome: v.optional(v.string()),
   informationRequest: v.optional(v.string()),
   informationResponse: v.optional(v.string()),
   closureReason: v.optional(v.string()),
