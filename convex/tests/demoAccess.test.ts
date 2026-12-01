@@ -39,6 +39,14 @@ function enableDemo() {
   vi.stubEnv("DEMO_LOGIN_ENABLED", "true");
   vi.stubEnv("DEMO_ALLOWED_EMAILS", OPERATOR_EMAIL);
   vi.stubEnv("CONVEX_SITE_URL", SITE);
+  // Como producción: sin semillas de prueba, la muestra no escribe la historia.
+  vi.stubEnv("TEST_SEEDS_ENABLED", "");
+}
+
+/** Desarrollo: con semillas de prueba, la muestra suma la historia de reportes. */
+function enableDemoWithHistory() {
+  enableDemo();
+  vi.stubEnv("TEST_SEEDS_ENABLED", "true");
 }
 
 test("sin DEMO_LOGIN_ENABLED la carga se rechaza y no hay acceso de prueba", async () => {
@@ -423,7 +431,7 @@ test("el Estudiante de prueba tiene solicitudes, atenciones, avisos y privacidad
 });
 
 test("el Administrador ve privacidad en tres estados, salas y reportes sin suprimir todo", async () => {
-  enableDemo();
+  enableDemoWithHistory();
   const t = convexTest(schema, modules);
   await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
   const admin = t.withIdentity(identityOf("admin"));
@@ -445,6 +453,89 @@ test("el Administrador ve privacidad en tres estados, salas y reportes sin supri
   const accepted = report.requests.rows.find((row) => row.status === "accepted");
   expect(accepted?.cell).toMatchObject({ suppressed: false });
   expect(report.requests.rows.some((row) => row.cell.suppressed)).toBe(true);
+});
+
+test("sin TEST_SEEDS_ENABLED la muestra no escribe historia en los reportes", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+
+  const historyPeople = await t.run(async (ctx) =>
+    (await ctx.db.query("users").collect()).filter((user) =>
+      ["demo.historial@alu.uct.cl", "demo.profesional2@uct.cl"].includes(user.email),
+    ),
+  );
+  expect(historyPeople).toEqual([]);
+  const report = await t
+    .withIdentity(identityOf("admin"))
+    .query(api.presentation.reports.getAggregateReport, { from: civilDay(-70), to: civilDay(0) });
+  // Sin la historia, ningún grupo con solicitudes alcanza el tamaño mínimo.
+  expect(report.requests.rows.filter((row) => !row.cell.suppressed && row.cell.count > 0)).toEqual(
+    [],
+  );
+});
+
+test("la historia de los reportes no entra en la agenda ni las bandejas de la Profesional de prueba", async () => {
+  enableDemoWithHistory();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const professional = t.withIdentity(identityOf("professional"));
+
+  const agenda = await professional.query(api.presentation.appointments.listAppointments, {
+    from: civilDay(-70),
+    to: civilDay(21),
+    limit: 50,
+    version: "v1",
+  });
+  expect(agenda.items).toHaveLength(6);
+  const requests = await professional.query(api.presentation.requests.listAuthorizedRequests, {
+    paginationOpts: PAGE,
+  });
+  expect(requests.page.map((request) => request.status)).not.toContain("cancelled");
+
+  // La historia pertenece al profesional de apoyo, no a la Profesional de prueba.
+  const owners = await t.run(async (ctx) => {
+    const users = await ctx.db.query("users").collect();
+    const historyStudent = users.find((user) => user.email === "demo.historial@alu.uct.cl");
+    const appointments = await ctx.db.query("appointments").collect();
+    return {
+      demoProfessional: users.find(
+        (user) => user.tokenIdentifier === identityOf("professional").tokenIdentifier,
+      )?._id,
+      history: appointments
+        .filter((appointment) => appointment.studentId === historyStudent?._id)
+        .map((appointment) => appointment.professionalId),
+    };
+  });
+  expect(owners.history).toHaveLength(15);
+  expect(owners.history).not.toContain(owners.demoProfessional);
+});
+
+test("las necesidades de cada atención pasada de la muestra rigen desde antes de su inicio", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+
+  const uncovered = await t.run(async (ctx) => {
+    const past = (await ctx.db.query("appointments").collect()).filter(
+      (appointment) => appointment.startsAt < Date.now(),
+    );
+    const missing = [];
+    for (const appointment of past) {
+      const versions = await ctx.db
+        .query("accompanimentNeeds")
+        .withIndex("by_accompanimentId_and_validFrom", (q) =>
+          q.eq("accompanimentId", appointment.accompanimentId),
+        )
+        .collect();
+      if (!versions.some((version) => version.validFrom <= appointment.startsAt)) {
+        missing.push(appointment._id);
+      }
+    }
+    return { past: past.length, missing };
+  });
+  expect(uncovered.past).toBeGreaterThan(0);
+  expect(uncovered.missing).toEqual([]);
 });
 
 test("la muestra se carga una sola vez y no encola correos", async () => {
@@ -476,14 +567,22 @@ test("cada cambio de la muestra queda en la bitácora con su actor", async () =>
       .filter((event) => event.actorRole !== undefined)
       .map((event) => event.action),
   );
-  for (const action of [
-    "request:closed",
-    "request:info_requested",
-    "accompaniment:status_changed",
-    "follow_up:saved",
-    "appointment:justification_submitted",
-    "privacy_request:resolved",
-  ]) {
-    expect(actions).toContain(action);
-  }
+  const counts: Record<string, number> = {};
+  for (const action of actions) counts[action] = (counts[action] ?? 0) + 1;
+  // Una entrada por cada registro de `seedShowcase`: quitar uno rompe la prueba.
+  expect(counts).toEqual({
+    "request:created": 6,
+    "request:taken": 6,
+    "request:accepted": 3,
+    "request:closed": 1,
+    "request:info_requested": 1,
+    "assignment:granted": 1,
+    // La pausa y el cierre.
+    "accompaniment:status_changed": 2,
+    "follow_up:saved": 1,
+    "appointment:justification_submitted": 1,
+    "privacy_request:submitted": 3,
+    "privacy_request:review_started": 2,
+    "privacy_request:resolved": 1,
+  });
 });

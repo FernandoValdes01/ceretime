@@ -412,6 +412,7 @@ export const seed = internalMutation({
         receivedToken: supportTokenOf("received"),
         acceptedStudentEmail: SUPPORT_STUDENTS.accepted.email,
       },
+      reportHistory: env.TEST_SEEDS_ENABLED === "true",
     });
     return { datasetLoaded, showcaseLoaded };
   },

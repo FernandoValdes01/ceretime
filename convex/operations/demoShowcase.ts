@@ -69,14 +69,15 @@ import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthoriz
  *
  * La carga base (`demoAccess.seed`) deja lo mínimo para el recorrido. Esta
  * parte suma, una sola vez por deployment, solicitudes, acompañamientos,
- * atenciones, seguimientos, privacidad y una historia para los reportes, sin
- * llenar ninguna lista. Todo pasa por los casos de uso reales con las
- * identidades de prueba, salvo lo que ocurrió en el pasado: las atenciones
- * pasadas se insertan con la forma de la reserva y luego reciben su registro
- * por el caso de uso, y la historia de los reportes se inserta directo, como
- * `fictitiousData.loadReportSamples`. Cada cambio deja su registro en la
- * bitácora, como la operación real. Los avisos usan el registro interno, así
- * ninguna carga envía correos a las direcciones ficticias `demo.*`.
+ * atenciones, seguimientos y privacidad, sin llenar ninguna lista. La historia
+ * para los reportes se suma solo con `TEST_SEEDS_ENABLED`. Todo pasa por los
+ * casos de uso reales con las identidades de prueba, salvo lo que ocurrió en
+ * el pasado: las atenciones pasadas se insertan con la forma de la reserva y
+ * luego reciben su registro por el caso de uso, y la historia de los reportes
+ * se inserta directo, como `fictitiousData.loadReportSamples`. Cada cambio
+ * deja su registro en la bitácora, como la operación real. Los avisos usan el
+ * registro interno, así ninguna carga envía correos a las direcciones
+ * ficticias `demo.*`.
  *
  * Las fechas se calculan desde el día de la carga, en días hábiles de la zona
  * de la agenda: las atenciones futuras caen dentro de las dos semanas
@@ -109,6 +110,12 @@ export type ShowcaseAccounts = {
     /** Estudiante con el acompañamiento asignado al Practicante. */
     readonly acceptedStudentEmail: string;
   };
+  /**
+   * Si escribe las ocho semanas de historia para los reportes. Solo con
+   * `TEST_SEEDS_ENABLED`: en producción esas filas ficticias quedarían para
+   * siempre en los reportes reales del Administrador.
+   */
+  readonly reportHistory: boolean;
 };
 
 const SHOWCASE_PEOPLE = {
@@ -284,8 +291,6 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   for (const key of ["review", "closedRequest", "paused", "closedAccompaniment"] as const) {
     await insertPerson(key);
   }
-  const historyStudentId = await insertPerson("history");
-  const historyProfessionalId = await insertPerson("historyProfessional");
   await insertPerson("pendingIntern");
 
   const deps = showcaseDeps(ctx);
@@ -418,10 +423,10 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
 
   // --- Agenda: atenciones pasadas y futuras -------------------------------
 
-  // Las atenciones pasadas ocurrieron antes de la carga: la versión de
-  // necesidades se antedata para que la agenda las evalúe con ella.
+  // Las atenciones pasadas ocurrieron antes de la carga. La primera versión de
+  // necesidades de un acompañamiento rige desde siempre (`validFrom: 1`), así
+  // que la agenda también las evalúa con ella.
   const firstPast = businessDay(today, -10);
-  await backdateNeeds(ctx, studentAccompaniment._id, agendaInstant(addCivilDays(firstPast, -7), 0));
 
   const acceptedSupport = await findUserByEmail(ctx, support.acceptedStudentEmail);
   const supportAccompaniment =
@@ -434,7 +439,6 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   if (acceptedSupport === null || supportAccompaniment === null) {
     throw new Error("Falta el acompañamiento de apoyo de la carga base");
   }
-  await backdateNeeds(ctx, supportAccompaniment._id, agendaInstant(addCivilDays(firstPast, -7), 0));
 
   const insertPast = async (
     accompaniment: { _id: Id<"accompaniments">; studentId: Id<"users"> },
@@ -611,29 +615,15 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
     isActive: false,
   });
 
-  await seedReportHistory(ctx, {
-    studentId: historyStudentId,
-    professionalId: historyProfessionalId,
-    spaceId: supportSpaceId,
-    today,
-  });
-  return true;
-}
-
-/** Corre al pasado el inicio de la versión vigente de las necesidades. */
-async function backdateNeeds(
-  ctx: MutationCtx,
-  accompanimentId: Id<"accompaniments">,
-  validFrom: number,
-): Promise<void> {
-  const versions = await ctx.db
-    .query("accompanimentNeeds")
-    .withIndex("by_accompanimentId_and_validFrom", (q) => q.eq("accompanimentId", accompanimentId))
-    .take(10);
-  const earliest = versions[0];
-  if (earliest !== undefined && earliest.validFrom > validFrom) {
-    await ctx.db.patch(earliest._id, { validFrom });
+  if (accounts.reportHistory) {
+    await seedReportHistory(ctx, {
+      studentId: await insertPerson("history"),
+      professionalId: await insertPerson("historyProfessional"),
+      spaceId: supportSpaceId,
+      today,
+    });
   }
+  return true;
 }
 
 /**
