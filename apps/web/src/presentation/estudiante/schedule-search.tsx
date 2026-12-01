@@ -18,7 +18,10 @@ import {
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { LoadMoreSlots } from "../shared/load-more-slots.tsx";
 import type { PagedSlotSearch } from "../shared/use-paged-slot-search.ts";
-import { SECONDARY_BUTTON_CLASS } from "./student-page-classes.ts";
+import { Icon } from "../shared/icon.tsx";
+import { ErrorState } from "../shared/view-states.tsx";
+import { BookingSteps } from "./booking-steps.tsx";
+import { FOCUS_CLASS, SECONDARY_BUTTON_CLASS } from "./student-page-classes.ts";
 import "../routes/student-portal.css";
 
 /**
@@ -52,7 +55,16 @@ export function ScheduleSearchPage() {
   }, []);
 
   return (
-    <section aria-labelledby="schedule-search-title">
+    <section aria-labelledby="schedule-search-title" className="text-left">
+      {rescheduleAppointmentId === undefined ? (
+        <p className="m-0 mb-4">
+          <Link to="/estudiante" className={BACK_LINK_CLASS}>
+            <Icon name="arrow-left" />
+            Volver al inicio
+          </Link>
+        </p>
+      ) : null}
+      <BookingSteps current={1} />
       <h1 id="schedule-search-title" ref={headingRef} tabIndex={-1}>
         {rescheduleAppointmentId === undefined ? "Buscar horarios" : "Elegir un nuevo horario"}
       </h1>
@@ -191,33 +203,20 @@ function SlotSearchResult({
   onRetry: () => void;
 }) {
   const { result } = search;
+  // El desenlace ya se anuncia en la región viva de arriba: carga, vacío
+  // y denegación usan el aspecto compartido de view-states sin repetir el anuncio.
   if (result === undefined) {
-    return <p className="student-portal__loading">Cargando horarios…</p>;
+    return <p className="view-state view-state--loading">Cargando horarios…</p>;
   }
 
   if (result.status === "error") {
-    return (
-      <div>
-        <p role="alert" className="student-portal__error">
-          {result.message}
-        </p>
-        <div className="student-portal__cta">
-          <button
-            type="button"
-            className="student-portal__btn student-portal__btn--primary"
-            onClick={onRetry}
-          >
-            Reintentar
-          </button>
-        </div>
-      </div>
-    );
+    return <ErrorState message={result.message} onRetry={onRetry} />;
   }
 
   if (result.status === "empty") {
     return (
-      <div className="student-portal__empty">
-        <p className="student-portal__empty-title">No hay horarios para esta modalidad.</p>
+      <div className="view-state view-state--empty">
+        <p className="view-state__title">No hay horarios para esta modalidad.</p>
         <p>Prueba con otra modalidad.</p>
       </div>
     );
@@ -231,8 +230,8 @@ function SlotSearchResult({
 
   if (result.status === "denied") {
     return (
-      <div className="student-portal__empty">
-        <p className="student-portal__empty-title">No tienes acceso a estos horarios.</p>
+      <div className="view-state view-state--denied">
+        <p className="view-state__title">No tienes acceso a estos horarios.</p>
       </div>
     );
   }
@@ -248,10 +247,8 @@ function SlotSearchResult({
   // Sin cupos de esta modalidad entre los cargados, pero quedan páginas (TI4-70).
   if (result.slots.length === 0) {
     return (
-      <div className="student-portal__empty">
-        <p className="student-portal__empty-title">
-          No hay horarios de esta modalidad entre los cargados.
-        </p>
+      <div className="view-state view-state--empty">
+        <p className="view-state__title">No hay horarios de esta modalidad entre los cargados.</p>
         {loadMore}
       </div>
     );
@@ -306,36 +303,48 @@ function SlotWeeks({
   }
 
   return (
-    <section aria-labelledby="slot-week-title" className="student-portal__weeks">
-      <h2 id="slot-week-title" ref={headingRef} tabIndex={-1}>
-        Semana del {week.label}
-      </h2>
-      <div className="student-portal__week-nav">
+    <section
+      aria-labelledby="slot-week-title"
+      className="flex flex-col gap-5 rounded-xl border border-border-low bg-surface-container-lowest p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="slot-week-title"
+          ref={headingRef}
+          tabIndex={-1}
+          className="m-0 flex w-full items-center gap-2 text-xl"
+        >
+          <Icon name="calendar" className="text-primary" />
+          Semana del {week.label}
+        </h2>
         <button
           type="button"
-          className="student-portal__btn student-portal__btn--ghost"
+          className={WEEK_BUTTON_CLASS}
           disabled={index === 0}
           onClick={() => goTo(index - 1)}
         >
+          <Icon name="chevron-left" />
           Semana anterior
         </button>
         <button
           type="button"
-          className="student-portal__btn student-portal__btn--ghost"
+          className={WEEK_BUTTON_CLASS}
           disabled={index === weeks.length - 1}
           onClick={() => goTo(index + 1)}
         >
           Semana siguiente
+          <Icon name="chevron-right" />
         </button>
       </div>
       {week.days.map((day) => (
         <section key={day.date} aria-labelledby={`slot-day-${day.date}`}>
-          <h3 id={`slot-day-${day.date}`} className="student-portal__day-title">
+          <h3 id={`slot-day-${day.date}`} className="m-0 flex items-center gap-2 text-lg">
+            <Icon name="clock" className="text-primary" />
             {day.label}
           </h3>
-          <ul className="student-portal__list">
+          <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {day.slots.map((slot) => (
-              <li key={slot.id} className="student-portal__item">
+              <li key={slot.id}>
                 <Link
                   to="/estudiante/reservar"
                   search={{
@@ -344,13 +353,21 @@ function SlotWeeks({
                     modality: carried.modality === "all" ? undefined : carried.modality,
                     rescheduleAppointmentId: carried.rescheduleAppointmentId,
                   }}
-                  className="student-portal__item-link student-portal__slot-link"
+                  className={SLOT_LINK_CLASS}
                 >
                   <span className="sr-only">{day.label}, </span>
-                  <span>{formatSlotTimeRange(slot.startAt, slot.endAt)}</span>
-                  <span className="student-portal__chip">{modalityLabel(slot.modality)}</span>
+                  <span className="text-lg font-semibold">
+                    {formatSlotTimeRange(slot.startAt, slot.endAt)}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-sm text-on-surface-variant">
+                    <Icon
+                      name={slot.modality === "online" ? "video" : "map-pin"}
+                      className="size-4"
+                    />
+                    {modalityLabel(slot.modality)}
+                  </span>
                   {slot.spaceLabel && (
-                    <span className="student-portal__item-meta">{slot.spaceLabel}</span>
+                    <span className="text-sm text-on-surface-variant">{slot.spaceLabel}</span>
                   )}
                 </Link>
               </li>
@@ -361,3 +378,11 @@ function SlotWeeks({
     </section>
   );
 }
+
+/* Estilo de la búsqueda (TI2-177): selector de horas del mockup sobre DESIGN.md. */
+const BACK_LINK_CLASS = `inline-flex min-h-11 items-center gap-2 rounded-[0.5rem] font-semibold text-primary no-underline hover:underline ${FOCUS_CLASS}`;
+
+const WEEK_BUTTON_CLASS = `inline-flex min-h-11 items-center gap-2 rounded-[0.5rem] border border-border-low bg-surface-container-lowest px-3 py-2 font-semibold text-primary disabled:cursor-not-allowed disabled:text-on-surface-variant disabled:opacity-60 not-disabled:hover:bg-surface-container-low ${FOCUS_CLASS}`;
+
+/** Cada cupo es una tarjeta enlace completa: hora destacada y modalidad debajo. */
+const SLOT_LINK_CLASS = `flex min-h-12 flex-col items-start gap-1 rounded-[0.75rem] border border-outline-variant bg-surface-container-lowest px-4 py-3 text-on-surface no-underline hover:border-primary hover:bg-surface-container-low ${FOCUS_CLASS}`;
