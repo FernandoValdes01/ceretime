@@ -26,6 +26,7 @@ import type * as application_appointments_impact from "../application/appointmen
 import type * as application_appointments_occupancy from "../application/appointments/occupancy.js";
 import type * as application_appointments_online_access from "../application/appointments/online_access.js";
 import type * as application_appointments_queries from "../application/appointments/queries.js";
+import type * as application_appointments_reminders from "../application/appointments/reminders.js";
 import type * as application_audit_identity from "../application/audit/identity.js";
 import type * as application_audit_ports from "../application/audit/ports.js";
 import type * as application_audit_recorder from "../application/audit/recorder.js";
@@ -50,6 +51,7 @@ import type * as application_privacy_export from "../application/privacy/export.
 import type * as application_privacy_ports from "../application/privacy/ports.js";
 import type * as application_privacy_projection from "../application/privacy/projection.js";
 import type * as application_privacy_queries from "../application/privacy/queries.js";
+import type * as application_privacy_retention from "../application/privacy/retention.js";
 import type * as application_reports_ports from "../application/reports/ports.js";
 import type * as application_reports_use_cases from "../application/reports/use_cases.js";
 import type * as application_requests_commands from "../application/requests/commands.js";
@@ -190,6 +192,7 @@ declare const fullApi: ApiFromModules<{
   "application/appointments/occupancy": typeof application_appointments_occupancy;
   "application/appointments/online_access": typeof application_appointments_online_access;
   "application/appointments/queries": typeof application_appointments_queries;
+  "application/appointments/reminders": typeof application_appointments_reminders;
   "application/audit/identity": typeof application_audit_identity;
   "application/audit/ports": typeof application_audit_ports;
   "application/audit/recorder": typeof application_audit_recorder;
@@ -214,6 +217,7 @@ declare const fullApi: ApiFromModules<{
   "application/privacy/ports": typeof application_privacy_ports;
   "application/privacy/projection": typeof application_privacy_projection;
   "application/privacy/queries": typeof application_privacy_queries;
+  "application/privacy/retention": typeof application_privacy_retention;
   "application/reports/ports": typeof application_reports_ports;
   "application/reports/use_cases": typeof application_reports_use_cases;
   "application/requests/commands": typeof application_requests_commands;

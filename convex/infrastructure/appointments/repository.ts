@@ -821,6 +821,48 @@ export function pendingJustificationsReader(ctx: DbReader) {
 }
 
 /**
+ * Atenciones de un estado que empiezan en el intervalo `(after, until]`,
+ * paginadas por inicio con `by_status_and_startsAt`, para el recordatorio.
+ */
+export function upcomingAppointmentsReader(ctx: DbReader) {
+  return {
+    listUpcomingAppointments: async ({
+      status,
+      after,
+      until,
+      cursor,
+      limit,
+    }: {
+      readonly status: Doc<"appointments">["status"];
+      readonly after: number;
+      readonly until: number;
+      readonly cursor: string | null;
+      readonly limit: number;
+    }) => {
+      const page = await ctx.db
+        .query("appointments")
+        .withIndex("by_status_and_startsAt", (q) =>
+          q.eq("status", status).gt("startsAt", after).lte("startsAt", until),
+        )
+        .paginate({ numItems: limit, cursor });
+      const rows = [];
+      for (const row of page.page) {
+        const additionalProfessionalIds = await additionalProfessionalIdsOf(ctx, row);
+        rows.push({
+          id: row._id as string,
+          studentId: row.studentId as string,
+          professionalId: row.professionalId as string,
+          status: row.status,
+          startAt: row.startsAt,
+          ...(additionalProfessionalIds.length === 0 ? {} : { additionalProfessionalIds }),
+        });
+      }
+      return { rows, cursor: page.continueCursor, isDone: page.isDone };
+    },
+  };
+}
+
+/**
  * Profesionales de la atención distintos del responsable, en el orden del
  * índice. Una atención sin filas de participante (anterior a la migración) no
  * tiene adicionales.

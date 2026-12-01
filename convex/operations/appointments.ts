@@ -11,6 +11,7 @@ import {
   getOnlineAccess as getOnlineAccessUseCase,
   setOnlineAccessLink as setOnlineAccessLinkUseCase,
 } from "../application/appointments/online_access";
+import { sendDueAppointmentReminders as sendDueAppointmentRemindersUseCase } from "../application/appointments/reminders";
 import { APPOINTMENT_CONTRACT_VERSION } from "../domain/appointments/appointment";
 import {
   appointmentChangeReader,
@@ -18,6 +19,7 @@ import {
   onlineAccessReader,
   onlineAccessStore,
   pendingJustificationsReader,
+  upcomingAppointmentsReader,
 } from "../infrastructure/appointments/repository";
 import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
@@ -65,6 +67,39 @@ export const expireOverdueJustifications = internalMutation({
       );
     }
     return { expired: result.expired, cursor: result.cursor, isDone: result.isDone };
+  },
+});
+
+/** Tope de atenciones por lote del recordatorio, acotado por los límites de la mutation. */
+const REMINDER_SWEEP_LIMIT = 50;
+
+/**
+ * Despacho del recordatorio de atenciones vigentes. Función interna: la
+ * ejecuta `crons.ts` desde el primer estado y continúa por lotes hasta
+ * recorrerlos todos. La decisión vive en Aplicación (`reminders.ts`).
+ */
+export const sendDueAppointmentReminders = internalMutation({
+  args: {
+    statusIndex: v.number(),
+    cursor: v.union(v.string(), v.null()),
+  },
+  returns: v.object({ reminded: v.number(), isDone: v.boolean() }),
+  handler: async (ctx, args) => {
+    const result = await sendDueAppointmentRemindersUseCase(
+      {
+        appointments: upcomingAppointmentsReader(ctx),
+        notifications: notificationEventRecorder(ctx),
+      },
+      { statusIndex: args.statusIndex, cursor: args.cursor, limit: REMINDER_SWEEP_LIMIT },
+    );
+    if (result.next !== null) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.operations.appointments.sendDueAppointmentReminders,
+        result.next,
+      );
+    }
+    return { reminded: result.reminded, isDone: result.next === null };
   },
 });
 

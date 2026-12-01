@@ -17,6 +17,7 @@
 
 import {
   findAppointmentTransition,
+  isCalendarActionableStatus,
   type AppointmentStateChange,
   type AppointmentStatus,
 } from "../appointments/appointment";
@@ -462,6 +463,47 @@ export function notificationEventsForOnlineAccess(
   occurredAt: number,
 ): readonly NotificationEvent[] {
   return eventsFor("appointment_online_access_ready", subject, [subject.studentId], occurredAt);
+}
+
+/** Anticipación del recordatorio de una atención: un día antes de su inicio. */
+export const APPOINTMENT_REMINDER_LEAD_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Si en `now` corresponde recordar la atención: sigue vigente (programada o
+ * reagendada, `isCalendarActionableStatus`) y empieza dentro de la
+ * anticipación. Una atención cancelada, realizada o ya iniciada no se
+ * recuerda.
+ */
+export function isAppointmentReminderDue(
+  appointment: { readonly status: AppointmentStatus; readonly startAt: number },
+  now: number,
+): boolean {
+  return (
+    isCalendarActionableStatus(appointment.status) &&
+    appointment.startAt > now &&
+    appointment.startAt <= now + APPOINTMENT_REMINDER_LEAD_MS
+  );
+}
+
+/**
+ * Recordatorio de la atención para el Estudiante.
+ *
+ * `occurredAt` es el instante en que toca recordar ese horario (inicio menos
+ * la anticipación), no el del barrido que lo detecta: la clave del aviso
+ * queda fija para cada horario, así un barrido repetido no lo duplica y un
+ * reagendamiento produce el recordatorio del horario nuevo. Si la atención se
+ * reservó con menos anticipación, ese instante es anterior a la reserva.
+ */
+export function notificationEventsForReminder(
+  subject: NotificationSubject,
+  startAt: number,
+): readonly NotificationEvent[] {
+  return eventsFor(
+    "appointment_reminder",
+    subject,
+    [subject.studentId],
+    startAt - APPOINTMENT_REMINDER_LEAD_MS,
+  );
 }
 
 /**
