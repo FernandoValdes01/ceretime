@@ -15,8 +15,18 @@ import {
 const NOW = Date.UTC(2026, 9, 26, 12);
 const HOUR = 60 * 60 * 1000;
 
+/** Horario fijado una semana antes del barrido, salvo que la prueba diga otra cosa. */
+const SCHEDULED_WEEK_BEFORE = NOW - 7 * APPOINTMENT_REMINDER_LEAD_MS;
+
 function row(id: string, status: AppointmentStatus, startAt: number): UpcomingAppointmentRow {
-  return { id, studentId: `student-${id}`, professionalId: "pro-1", status, startAt };
+  return {
+    id,
+    studentId: `student-${id}`,
+    professionalId: "pro-1",
+    status,
+    startAt,
+    scheduledAt: SCHEDULED_WEEK_BEFORE,
+  };
 }
 
 /** Lector que filtra como el índice: estado e intervalo `(after, until]`, en lotes. */
@@ -103,6 +113,15 @@ describe("recordatorio de atenciones vigentes", () => {
     expect(first?.occurredAt).toBe(original.startAt - APPOINTMENT_REMINDER_LEAD_MS);
     expect(repeated).toEqual(first);
     expect(moved?.occurredAt).toBe(NOW + 5 * HOUR - APPOINTMENT_REMINDER_LEAD_MS);
+  });
+
+  test("un horario fijado con menos de un día recuerda desde que se fijó, no antes", async () => {
+    const bookedLate = { ...row("a", "scheduled", NOW + 3 * HOUR), scheduledAt: NOW - HOUR };
+    const [reminder] = await sweepAll(fakeReader([bookedLate]));
+    const [repeated] = await sweepAll(fakeReader([bookedLate]), NOW + HOUR);
+
+    expect(reminder?.occurredAt).toBe(NOW - HOUR);
+    expect(repeated).toEqual(reminder);
   });
 
   test("recorre todos los lotes de cada estado antes de terminar", async () => {

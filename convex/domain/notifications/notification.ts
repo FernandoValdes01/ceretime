@@ -488,21 +488,23 @@ export function isAppointmentReminderDue(
 /**
  * Recordatorio de la atención para el Estudiante.
  *
- * `occurredAt` es el instante en que toca recordar ese horario (inicio menos
- * la anticipación), no el del barrido que lo detecta: la clave del aviso
- * queda fija para cada horario, así un barrido repetido no lo duplica y un
- * reagendamiento produce el recordatorio del horario nuevo. Si la atención se
- * reservó con menos anticipación, ese instante es anterior a la reserva.
+ * `scheduledAt` es cuándo se fijó el horario vigente (la reserva o el último
+ * reagendamiento). `occurredAt` es el instante en que toca recordar ese
+ * horario: la anticipación antes del inicio o, si el horario se fijó después,
+ * el momento en que se fijó, para que el recordatorio no quede antes de la
+ * confirmación en la bandeja. No depende del barrido que lo detecta: la clave
+ * del aviso queda fija para cada horario, así un barrido repetido no lo
+ * duplica y un reagendamiento produce el recordatorio del horario nuevo.
  */
 export function notificationEventsForReminder(
   subject: NotificationSubject,
-  startAt: number,
+  schedule: { readonly startAt: number; readonly scheduledAt: number },
 ): readonly NotificationEvent[] {
   return eventsFor(
     "appointment_reminder",
     subject,
     [subject.studentId],
-    startAt - APPOINTMENT_REMINDER_LEAD_MS,
+    Math.max(schedule.startAt - APPOINTMENT_REMINDER_LEAD_MS, schedule.scheduledAt),
   );
 }
 

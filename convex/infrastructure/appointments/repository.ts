@@ -823,6 +823,8 @@ export function pendingJustificationsReader(ctx: DbReader) {
 /**
  * Atenciones de un estado que empiezan en el intervalo `(after, until]`,
  * paginadas por inicio con `by_status_and_startsAt`, para el recordatorio.
+ * `scheduledAt` sale de la bitácora: el último `booked` o `rescheduled` de la
+ * atención, o su creación si no tiene (atenciones cargadas sin reserva).
  */
 export function upcomingAppointmentsReader(ctx: DbReader) {
   return {
@@ -854,12 +856,25 @@ export function upcomingAppointmentsReader(ctx: DbReader) {
           professionalId: row.professionalId as string,
           status: row.status,
           startAt: row.startsAt,
+          scheduledAt: await lastScheduleChangeAt(ctx, row),
           ...(additionalProfessionalIds.length === 0 ? {} : { additionalProfessionalIds }),
         });
       }
       return { rows, cursor: page.continueCursor, isDone: page.isDone };
     },
   };
+}
+
+/** Instante de la última reserva o reagendamiento auditado de la atención. */
+async function lastScheduleChangeAt(ctx: DbReader, doc: Doc<"appointments">): Promise<number> {
+  const events = ctx.db
+    .query("appointmentAuditEvents")
+    .withIndex("by_appointmentId_and_occurredAt", (q) => q.eq("appointmentId", doc._id))
+    .order("desc");
+  for await (const event of events) {
+    if (event.action === "booked" || event.action === "rescheduled") return event.occurredAt;
+  }
+  return doc.createdAt;
 }
 
 /**

@@ -136,7 +136,9 @@ test(
       { recipientId: agenda.student, occurredAt: START_AT - APPOINTMENT_REMINDER_LEAD_MS },
     ]);
 
-    // Al reagendar, el horario nuevo tiene su propio recordatorio.
+    // Al reagendar, el horario nuevo tiene su propio recordatorio. Como se fijó
+    // con menos de un día de anticipación, queda en la bandeja desde ese momento.
+    const rescheduledAt = START_AT - 3 * HOUR;
     const newStart = START_AT + 4 * HOUR;
     await agenda.asStudent.mutation(api.presentation.appointments.rescheduleAppointment, {
       appointmentId: agenda.appointmentId,
@@ -149,7 +151,7 @@ test(
     await sweep(t);
     expect(await remindersOf(t, agenda.appointmentId)).toEqual([
       { recipientId: agenda.student, occurredAt: START_AT - APPOINTMENT_REMINDER_LEAD_MS },
-      { recipientId: agenda.student, occurredAt: newStart - APPOINTMENT_REMINDER_LEAD_MS },
+      { recipientId: agenda.student, occurredAt: rescheduledAt },
     ]);
   },
   API_TEST_TIMEOUT_MS,

@@ -32,6 +32,8 @@ export interface UpcomingAppointmentRow {
   readonly additionalProfessionalIds?: readonly string[];
   readonly status: AppointmentStatus;
   readonly startAt: number;
+  /** Cuándo se fijó el horario vigente: la reserva o el último reagendamiento. */
+  readonly scheduledAt: number;
 }
 
 export interface UpcomingAppointmentsReader {
@@ -102,7 +104,7 @@ export async function sendDueAppointmentReminders(
             ? {}
             : { additionalProfessionalIds: row.additionalProfessionalIds }),
         },
-        row.startAt,
+        row,
       ),
     );
     reminded += 1;
