@@ -25,6 +25,8 @@ const ACCOUNTS = DEMO_ACCOUNTS.map(({ role }) => ({
   tokenIdentifier: identityOf(role).tokenIdentifier,
 }));
 
+const NOTHING_NEW = { datasetLoaded: false, showcaseLoaded: false };
+
 const OPERATOR_EMAIL = "operadora.demo@alu.uct.cl";
 const OPERATOR_IDENTITY = {
   issuer: SITE,
@@ -73,7 +75,10 @@ test("a quien está en DEMO_ALLOWED_EMAILS se le ofrecen las cuatro cuentas", as
 test("cada cuenta de prueba entra con su propio rol", async () => {
   enableDemo();
   const t = convexTest(schema, modules);
-  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toBe(true);
+  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toEqual({
+    datasetLoaded: true,
+    showcaseLoaded: true,
+  });
 
   for (const { role, email } of DEMO_ACCOUNTS) {
     const session = await t
@@ -83,7 +88,7 @@ test("cada cuenta de prueba entra con su propio rol", async () => {
   }
 });
 
-test("el Practicante ve el acompañamiento asignado y la Profesional tiene agenda", async () => {
+test("el Practicante ve sus acompañamientos asignados y la Profesional tiene agenda", async () => {
   enableDemo();
   const t = convexTest(schema, modules);
   await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
@@ -91,7 +96,7 @@ test("el Practicante ve el acompañamiento asignado y la Profesional tiene agend
   const assigned = await t
     .withIdentity(identityOf("intern"))
     .query(api.presentation.accompaniments.listAssignedAccompaniments, { limit: 10 });
-  expect(assigned.items).toHaveLength(1);
+  expect(assigned.items.map((item) => item.status).sort()).toEqual(["active", "paused"]);
 
   const blocks = await t.run(async (ctx) => await ctx.db.query("availabilityBlocks").collect());
   expect(blocks).toHaveLength(10);
@@ -186,7 +191,9 @@ test("repetir la carga corrige las necesidades de una carga anterior sin cupos",
   });
   expect((await searchSeededAccompaniment(t)).status).toBe("no_compatible_slot");
 
-  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toBe(false);
+  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toEqual(
+    NOTHING_NEW,
+  );
   expect((await searchSeededAccompaniment(t)).status).toBe("available");
   const after = await t.run(async (ctx) => {
     const received = await ctx.db
@@ -237,14 +244,19 @@ test("repetir la carga rehabilita los perfiles sin duplicar datos", async () => 
     users: (await ctx.db.query("users").collect()).length,
     requests: (await ctx.db.query("requests").collect()).length,
   }));
-  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toBe(false);
+  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toEqual(
+    NOTHING_NEW,
+  );
   const after = await t.run(async (ctx) => ({
     users: await ctx.db.query("users").collect(),
     requests: (await ctx.db.query("requests").collect()).length,
   }));
   expect(after.users).toHaveLength(before.users);
   expect(after.requests).toBe(before.requests);
-  expect(after.users.every((user) => user.institutionalStatus === "enabled")).toBe(true);
+  const demoEmails = new Set(DEMO_ACCOUNTS.map(({ email }) => email));
+  const demoProfiles = after.users.filter((user) => demoEmails.has(user.email));
+  expect(demoProfiles).toHaveLength(DEMO_ACCOUNTS.length);
+  expect(demoProfiles.every((user) => user.institutionalStatus === "enabled")).toBe(true);
 });
 
 test("disable deja sin acceso a las cuentas de prueba aunque tengan sesión", async () => {
@@ -323,5 +335,155 @@ test("el Administrador de prueba no habilita a un practicante ni a un profesiona
   for (const id of [internId, testProfessionalId]) {
     const profile = await t.run(async (ctx) => await ctx.db.get(id));
     expect(profile?.institutionalStatus).toBe("pending");
+  }
+});
+
+const PAGE = { numItems: 50, cursor: null };
+
+/** Fecha civil a `days` días de hoy, en el formato de las consultas por rango. */
+function civilDay(days: number) {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+test("la muestra deja estados distintos en las vistas de la Profesional", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const professional = t.withIdentity(identityOf("professional"));
+
+  const requests = await professional.query(api.presentation.requests.listAuthorizedRequests, {
+    paginationOpts: PAGE,
+  });
+  expect(new Set(requests.page.map((request) => request.status))).toEqual(
+    new Set([
+      "under_review",
+      "awaiting_information_or_acceptance",
+      "accepted",
+      "closed_without_accompaniment",
+    ]),
+  );
+  const open = await professional.query(api.presentation.requests.listOpenRequests, {
+    paginationOpts: PAGE,
+  });
+  expect(open.page).toHaveLength(1);
+
+  const agenda = await professional.query(api.presentation.appointments.listAppointments, {
+    from: civilDay(-21),
+    to: civilDay(21),
+    limit: 50,
+    version: "v1",
+  });
+  expect(agenda.items.map((item) => item.status).sort()).toEqual([
+    "cancelled_by_cereti",
+    "completed",
+    "completed",
+    "no_show",
+    "scheduled",
+    "scheduled",
+  ]);
+
+  const interns = await professional.query(api.presentation.accounts.listInternAccounts, {
+    paginationOpts: PAGE,
+  });
+  expect(interns.page.map((intern) => intern.institutionalStatus).sort()).toEqual([
+    "enabled",
+    "pending",
+  ]);
+});
+
+test("el Estudiante de prueba tiene solicitudes, atenciones, avisos y privacidad", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const student = t.withIdentity(identityOf("student"));
+
+  const requests = await student.query(api.presentation.requests.listOwnRequests, {
+    paginationOpts: PAGE,
+  });
+  expect(requests.page.map((request) => request.status).sort()).toEqual([
+    "accepted",
+    "awaiting_information_or_acceptance",
+  ]);
+  const appointments = await student.query(api.presentation.appointments.listAppointments, {
+    from: civilDay(-21),
+    to: civilDay(21),
+    limit: 50,
+    version: "v1",
+  });
+  expect(appointments.items).toHaveLength(4);
+  const notifications = await student.query(api.presentation.notifications.listOwnNotifications, {
+    paginationOpts: PAGE,
+  });
+  expect(notifications.page.length).toBeGreaterThan(0);
+  const privacy = await student.query(api.presentation.privacy.listOwnPrivacyRequests, {
+    paginationOpts: PAGE,
+    version: "v1",
+  });
+  expect(privacy.page.map((request) => request.status)).toEqual(["resolved"]);
+});
+
+test("el Administrador ve privacidad en tres estados, salas y reportes sin suprimir todo", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const admin = t.withIdentity(identityOf("admin"));
+
+  const privacy = await admin.query(api.presentation.privacy.listPrivacyRequests, {
+    paginationOpts: PAGE,
+    version: "v1",
+  });
+  expect(new Set(privacy.page.map((request) => request.status))).toEqual(
+    new Set(["received", "in_review", "resolved"]),
+  );
+  const spaces = await t.run(async (ctx) => await ctx.db.query("spaces").collect());
+  expect(spaces.map((space) => space.isActive).sort()).toEqual([false, true, true]);
+
+  const report = await admin.query(api.presentation.reports.getAggregateReport, {
+    from: civilDay(-70),
+    to: civilDay(0),
+  });
+  const accepted = report.requests.rows.find((row) => row.status === "accepted");
+  expect(accepted?.cell).toMatchObject({ suppressed: false });
+  expect(report.requests.rows.some((row) => row.cell.suppressed)).toBe(true);
+});
+
+test("la muestra se carga una sola vez y no encola correos", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const count = () =>
+    t.run(async (ctx) => ({
+      appointments: (await ctx.db.query("appointments").collect()).length,
+      privacy: (await ctx.db.query("privacyRequests").collect()).length,
+    }));
+  const before = await count();
+  expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toEqual(
+    NOTHING_NEW,
+  );
+  expect(await count()).toEqual(before);
+  const deliveries = await t.run(
+    async (ctx) => await ctx.db.query("notificationDeliveries").collect(),
+  );
+  expect(deliveries).toEqual([]);
+});
+
+test("cada cambio de la muestra queda en la bitácora con su actor", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const actions = await t.run(async (ctx) =>
+    (await ctx.db.query("appointmentAuditEvents").collect())
+      .filter((event) => event.actorRole !== undefined)
+      .map((event) => event.action),
+  );
+  for (const action of [
+    "request:closed",
+    "request:info_requested",
+    "accompaniment:status_changed",
+    "follow_up:saved",
+    "appointment:justification_submitted",
+    "privacy_request:resolved",
+  ]) {
+    expect(actions).toContain(action);
   }
 });
