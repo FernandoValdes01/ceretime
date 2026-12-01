@@ -1,15 +1,5 @@
 /* Presentación de acceso institucional (TI2-3, TI2-187). Tokens de DESIGN.md. */
 
-/* Ancho completo solo en la vista de acceso: levanta el tope heredado de la
-   plantilla (`#root` a 1126px), sin afectar otras rutas públicas
-   (`/privacidad`, `/denegado` y 404). */
-#root:has(.auth-page) {
-  width: 100%;
-  max-width: none;
-  border-inline: none;
-  text-align: initial;
-}
-
 .auth-page {
   position: relative;
   display: flex;

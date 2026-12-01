@@ -227,7 +227,7 @@ function AvailabilityBody({ attempt, onRetry }: { attempt: number; onRetry: () =
 
   return (
     <>
-      <div className="mt-4 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <button
           type="button"
           className="student-portal__btn student-portal__btn--primary"

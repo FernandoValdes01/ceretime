@@ -14,6 +14,7 @@ import {
   type SpaceFormState,
 } from "./admin-space-editor-data.ts";
 import { toSpaceLabel, type Space } from "../../../../../convex/domain/index.ts";
+import { ACCOMPANIMENT_BACK_LINK } from "./assigned-accompaniments-list.tsx";
 import { RowMenu } from "./row-menu.tsx";
 import { useToast } from "./use-toast.ts";
 import { ModalDialog } from "../shared/modal-dialog.tsx";
@@ -24,17 +25,6 @@ import {
   ErrorState,
   LoadingState,
 } from "../shared/view-states.tsx";
-
-/**
- * Clases Tailwind de las filas y campos de gestión (TI2-103): 44px de alto
- * táctil mínimo, foco visible de 3px según DESIGN.md y reflujo en ventanas
- * estrechas. `flex-wrap` evita que la fila imponga su ancho de contenido y
- * `min-w-0` permite que la cuadrícula del portal la contraiga sin
- * desbordar la página.
- */
-const GESTION_ROW = "flex flex-wrap items-center gap-2 min-h-[44px] min-w-0 px-3 py-2 text-inherit";
-const GESTION_FOCUS_VISIBLE =
-  "focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-[2px]";
 
 /**
  * Campos de gestión (TI2-04, línea visible TI2-169): alto táctil mínimo de
@@ -86,11 +76,8 @@ export function AdminSpaceEditorPage() {
       </p>
       <p>Los cambios se guardan en el catálogo y persisten al recargar.</p>
       <p>
-        <Link
-          to="/administrador"
-          className={`${GESTION_ROW} no-underline ${GESTION_FOCUS_VISIBLE}`}
-        >
-          Volver al inicio
+        <Link to="/administrador" className={ACCOMPANIMENT_BACK_LINK}>
+          <span aria-hidden="true">←</span> Volver al inicio
         </Link>
       </p>
       <PanelErrorBoundary subject="el editor de espacios" tone="admin">
