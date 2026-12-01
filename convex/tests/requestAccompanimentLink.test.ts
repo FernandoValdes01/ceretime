@@ -171,7 +171,7 @@ test("TI2-183: la vista minimizada del practicante no gana claves nuevas", async
   const t = convexTest(schema, modules);
   const { opened, asProfessional } = await acceptOwnRequest(t);
   const internId = await seedUser(t, "ti183-int", "intern");
-  await asProfessional.mutation(api.presentation.accompaniments.assignAccompanimentAccess, {
+  await asProfessional.action(api.presentation.accompaniments.assignAccompanimentAccess, {
     accompanimentId: opened._id,
     userId: internId,
     assignedRole: "intern",

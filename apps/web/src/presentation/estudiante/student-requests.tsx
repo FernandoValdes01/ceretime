@@ -11,6 +11,7 @@ import {
 } from "../routes/student-panel-labels.ts";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import {
   PAGE_SIZE,
   useOwnRequestDetail,
@@ -397,7 +398,14 @@ export function StudentRequestDetailPage({ requestId }: { requestId: string }) {
         </Link>
       </p>
       <StudentPanelErrorBoundary subject="el detalle de la solicitud" level="section">
-        <OwnRequestDetailBody requestId={requestId} />
+        <AuditedAccessGate
+          target={{ kind: "request", requestId }}
+          loadingLabel="Cargando el detalle…"
+          deniedTitle="No tienes acceso a esta solicitud."
+          deniedDescription="Si crees que deberías verla, comunícate con CERETI por los canales oficiales."
+        >
+          <OwnRequestDetailBody requestId={requestId} />
+        </AuditedAccessGate>
       </StudentPanelErrorBoundary>
     </section>
   );

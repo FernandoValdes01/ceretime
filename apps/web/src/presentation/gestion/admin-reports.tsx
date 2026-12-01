@@ -12,6 +12,7 @@ import {
 } from "../../../../../convex/domain/index.ts";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
+import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import "../routes/student-portal.css";
 import {
   AGENDA_TIME_ZONE_LABEL,
@@ -172,7 +173,14 @@ export function AdminReportsPage() {
       ) : null}
 
       <PanelErrorBoundary subject="los reportes agregados" tone="admin">
-        <AdminReportsContent filters={appliedFilters} notify={showToast} />
+        <AuditedAccessGate
+          target={{ kind: "report" }}
+          loadingLabel="Cargando reportes agregados…"
+          deniedDescription={REPORTS_DENIED_HINT}
+          tone="admin"
+        >
+          <AdminReportsContent filters={appliedFilters} notify={showToast} />
+        </AuditedAccessGate>
       </PanelErrorBoundary>
 
       {toast !== null ? (

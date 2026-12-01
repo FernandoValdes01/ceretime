@@ -59,6 +59,7 @@ export const PORTAL_NAVIGATION = {
       { to: "/administrador/espacios", label: "Espacios", exact: false },
       { to: "/administrador/privacidad", label: "Privacidad", exact: false },
       { to: "/administrador/reportes", label: "Reportes", exact: false },
+      { to: "/administrador/auditoria", label: "Auditoría", exact: false },
     ],
   },
 } as const;

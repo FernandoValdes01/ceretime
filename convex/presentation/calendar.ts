@@ -1,19 +1,18 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import {
-  confirmCalendarLink as confirmCalendarLinkUseCase,
   getCalendarLinkStatus as getCalendarLinkStatusUseCase,
   revokeCalendarOAuthAccess as revokeCalendarOAuthAccessUseCase,
 } from "../application/calendar/calendar_link";
 import type { CalendarLinkDisconnectResult } from "../application/calendar/calendar_link";
 import { unauthorizedError } from "../domain/errors/api_error";
-import { action, mutation, query } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 import {
   googleCalendarConnectionReader,
   googleCalendarOAuthAccess,
 } from "../infrastructure/calendar/google_calendar";
-import { calendarLinkReader, calendarLinkStore } from "../infrastructure/calendar/repository";
-import { calendarLinkSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
+import { calendarLinkReader } from "../infrastructure/calendar/repository";
+import { unwrapAuditedActionResult } from "./auditAction";
 import { throwPublicApiError, unwrapApiResult } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
 
@@ -87,23 +86,19 @@ export const getCalendarLinkStatus = query({
  * alcance mínimo esté concedido; si se rechazó, responde `connected: false`
  * sin error. La referencia de cuenta se resuelve en el servidor.
  */
-export const confirmCalendarLink = mutation({
+export const confirmCalendarLink = action({
   args: {},
   returns: calendarLinkConfirmValidator,
-  handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    return unwrapApiResult(
-      await confirmCalendarLinkUseCase(
-        {
-          auth: privacyAwareAuthorizationReader(ctx),
-          oauth: googleCalendarConnectionReader(ctx),
-          store: calendarLinkStore(ctx),
-          linkSync: calendarLinkSyncScheduler(ctx),
-          now: () => Date.now(),
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null },
-      ),
-    );
+  handler: async (ctx): Promise<Infer<typeof calendarLinkConfirmValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.calendar.confirmCalendarLink, {
+      tokenIdentifier,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "calendar:linked",
+      resourceType: "calendar",
+    });
   },
 });
 
@@ -123,11 +118,33 @@ export const disconnectCalendarLink = action({
   handler: async (ctx): Promise<CalendarLinkDisconnectResult> => {
     const identity = await ctx.auth.getUserIdentity();
     const tokenIdentifier = identity?.tokenIdentifier ?? null;
-    if (tokenIdentifier === null) throwPublicApiError(unauthorizedError());
+    if (tokenIdentifier === null) {
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:disconnected",
+        actorRole: "anonymous",
+        resourceType: "calendar",
+        result: "denied",
+        occurredAt: Date.now(),
+      });
+      throwPublicApiError(unauthorizedError());
+    }
     const allowed = await ctx.runQuery(internal.operations.calendar.checkCalendarLinkAccess, {
       tokenIdentifier,
     });
-    if (!allowed) throwPublicApiError(unauthorizedError());
+    if (!allowed) {
+      const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+        tokenIdentifier,
+      });
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:disconnected",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "calendar",
+        result: "denied",
+        occurredAt: Date.now(),
+      });
+      throwPublicApiError(unauthorizedError());
+    }
     const revocation = await revokeCalendarOAuthAccessUseCase({
       access: googleCalendarOAuthAccess(ctx),
     });
@@ -136,6 +153,19 @@ export const disconnectCalendarLink = action({
       tokenIdentifier,
       revoked: revocation.data.status,
     });
+    if (marked.status === "error" && marked.error.code === "unauthorized") {
+      const actor = await ctx.runQuery(internal.operations.audit.resolveAuditActor, {
+        tokenIdentifier,
+      });
+      await ctx.runMutation(internal.operations.audit.recordAuditEvent, {
+        action: "calendar:disconnected",
+        ...(actor.actorId === undefined ? {} : { actorId: actor.actorId }),
+        actorRole: actor.actorRole,
+        resourceType: "calendar",
+        result: "denied",
+        occurredAt: Date.now(),
+      });
+    }
     return unwrapApiResult(marked);
   },
 });

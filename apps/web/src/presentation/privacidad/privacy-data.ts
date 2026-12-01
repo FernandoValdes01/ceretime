@@ -1,4 +1,4 @@
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useAction, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import {
   PRIVACY_REQUEST_CONTRACT_VERSION,
@@ -53,27 +53,27 @@ export function usePrivacyRequest(requestId: string) {
 }
 
 export function useSubmitPrivacyRequest() {
-  const submit = useMutation(api.presentation.privacy.submitPrivacyRequest);
+  const submit = useAction(api.presentation.privacy.submitPrivacyRequest);
   return (kind: SubmitPrivacyRequestArgs["kind"]) => submit({ kind, version });
 }
 
 export function useStartPrivacyRequestReview() {
-  const start = useMutation(api.presentation.privacy.startPrivacyRequestReview);
+  const start = useAction(api.presentation.privacy.startPrivacyRequestReview);
   return (requestId: Id<"privacyRequests">) => start({ requestId, version });
 }
 
 export function useResolvePrivacyRequest() {
-  const resolve = useMutation(api.presentation.privacy.resolvePrivacyRequest);
+  const resolve = useAction(api.presentation.privacy.resolvePrivacyRequest);
   return (input: Omit<ResolvePrivacyRequestArgs, "version">) => resolve({ ...input, version });
 }
 
 export function useExtendPrivacyRequestDeadline() {
-  const extend = useMutation(api.presentation.privacy.extendPrivacyRequestDeadline);
+  const extend = useAction(api.presentation.privacy.extendPrivacyRequestDeadline);
   return (input: Omit<ExtendPrivacyRequestArgs, "version">) => extend({ ...input, version });
 }
 
 export function useRecordPrivacyResponseDelivery() {
-  const record = useMutation(api.presentation.privacy.recordPrivacyResponseDelivery);
+  const record = useAction(api.presentation.privacy.recordPrivacyResponseDelivery);
   return (input: Omit<RecordPrivacyDeliveryArgs, "version">) => record({ ...input, version });
 }
 

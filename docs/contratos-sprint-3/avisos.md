@@ -73,8 +73,8 @@ Canal opcional fuera de sesión. Cada persona activa o retira la suscripción de
 | Operación | Argumentos | Devuelve |
 | --- | --- | --- |
 | `presentation.notifications.getOwnPushStatus` (query) | — | `{enabled, subscriptionCount, vapidPublicKey}`; `vapidPublicKey` es `null` si el deployment no tiene `VAPID_PUBLIC_KEY` |
-| `presentation.notifications.activatePushSubscription` (mutation) | `endpoint`, `p256dh`, `auth`, `expirationTime?` (los valores de `PushSubscription.toJSON()`) | `{created}`: `true` si la suscripción es nueva, `false` si actualizó una propia |
-| `presentation.notifications.deactivatePushSubscription` (mutation) | `endpoint` | `{deleted}`: `false` si el endpoint no era una suscripción propia |
+| `presentation.notifications.activatePushSubscription` (action) | `endpoint`, `p256dh`, `auth`, `expirationTime?` (los valores de `PushSubscription.toJSON()`) | `{created}`: `true` si la suscripción es nueva, `false` si actualizó una propia |
+| `presentation.notifications.deactivatePushSubscription` (action) | `endpoint` | `{deleted}`: `false` si el endpoint no era una suscripción propia |
 
 - **Solo las propias.** La persona sale de la sesión, nunca de un argumento. Sin sesión o con una cuenta que no está vigente, las tres responden `unauthorized`. Retirar un endpoint ajeno o inexistente responde `{deleted: false}` sin tocar nada.
 - **Proveedores admitidos.** El endpoint debe ser `https`, sin credenciales ni puerto, y de un servicio push conocido (Google, Mozilla, Apple o Microsoft); otro origen responde `conflict` sin guardar. Así el servidor nunca firma con VAPID una solicitud hacia un destino arbitrario.

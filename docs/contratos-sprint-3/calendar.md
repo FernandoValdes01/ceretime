@@ -17,7 +17,7 @@ Todas derivan la identidad con `ctx.auth.getUserIdentity()` y nunca aceptan `use
 | Operación | Tipo | Argumentos | Devuelve | Quién |
 | --- | --- | --- | --- | --- |
 | `presentation/calendar.getCalendarLinkStatus` | query | — | `{connected, linkedAt?, revokedAt?, staleEventsMayRemain}` | Cualquier sesión con perfil vigente |
-| `presentation/calendar.confirmCalendarLink` | mutation | — | `{connected: true, linkedAt, status: "linked" \| "already_linked"}` o `{connected: false, status: "not_connected"}` | Estudiante o Profesional con perfil vigente y alcance mínimo concedido |
+| `presentation/calendar.confirmCalendarLink` | action | — | `{connected: true, linkedAt, status: "linked" \| "already_linked"}` o `{connected: false, status: "not_connected"}` | Estudiante o Profesional con perfil vigente y alcance mínimo concedido |
 | `presentation/calendar.disconnectCalendarLink` | action | — | `{disconnected, status: "unlinked" \| "already_unlinked" \| "not_found", revokedAt?, staleEventsMayRemain}` (revoca en Google, elimina la cuenta OAuth y avisa que los eventos anteriores pueden quedar sin actualizar) | Estudiante o Profesional con perfil vigente |
 | `presentation/appointments.getCalendarConnection` | query | — | `{connected}` | Cualquier sesión con perfil vigente (TI2-122, se conserva por compatibilidad) |
 

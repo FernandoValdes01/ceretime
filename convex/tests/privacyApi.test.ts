@@ -68,7 +68,7 @@ test("TI2-167 API: el Estudiante presenta y recibe acuse con vencimiento exclusi
   await seedUser(t, "ti167-est", "student");
   const asStudent = t.withIdentity(identityFor("ti167-est"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "erasure",
     version: VERSION,
   });
@@ -96,17 +96,17 @@ test("TI2-167 API: solo el Estudiante presenta; otros roles y sin sesión son un
 
   expect(
     await publicError(
-      asPro.mutation(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION }),
+      asPro.action(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION }),
     ),
   ).toEqual(DENIED);
   expect(
     await publicError(
-      asAdm.mutation(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION }),
+      asAdm.action(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION }),
     ),
   ).toEqual(DENIED);
   expect(
     await publicError(
-      asAnon.mutation(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION }),
+      asAnon.action(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION }),
     ),
   ).toEqual(DENIED);
 });
@@ -117,7 +117,7 @@ test("TI2-168 API: bloqueo y oposición ya se pueden presentar desde la aplicaci
   const asStudent = t.withIdentity(identityFor("ti167-est2"));
 
   for (const kind of ["blocking", "objection"] as const) {
-    const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+    const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
       kind,
       version: VERSION,
     });
@@ -137,7 +137,7 @@ test("TI2-167 API: solo el Administrador revisa, resuelve, prorroga y deja const
   const asProfessional = t.withIdentity(identityFor("ti167-pro-role"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm-role"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
@@ -148,7 +148,7 @@ test("TI2-167 API: solo el Administrador revisa, resuelve, prorroga y deja const
     // Tomar la solicitud para revisión.
     expect(
       await publicError(
-        identity.mutation(privacyApi.startPrivacyRequestReview, {
+        identity.action(privacyApi.startPrivacyRequestReview, {
           requestId: receipt.id,
           version: VERSION,
         }),
@@ -158,7 +158,7 @@ test("TI2-167 API: solo el Administrador revisa, resuelve, prorroga y deja const
     // Resolverla con una respuesta fundada.
     expect(
       await publicError(
-        identity.mutation(privacyApi.resolvePrivacyRequest, {
+        identity.action(privacyApi.resolvePrivacyRequest, {
           requestId: receipt.id,
           outcome: "granted",
           reasons: "Intento no autorizado.",
@@ -170,7 +170,7 @@ test("TI2-167 API: solo el Administrador revisa, resuelve, prorroga y deja const
     // Prorrogar el plazo.
     expect(
       await publicError(
-        identity.mutation(privacyApi.extendPrivacyRequestDeadline, {
+        identity.action(privacyApi.extendPrivacyRequestDeadline, {
           requestId: receipt.id,
           days: 10,
           reason: "Intento no autorizado.",
@@ -182,7 +182,7 @@ test("TI2-167 API: solo el Administrador revisa, resuelve, prorroga y deja const
     // Registrar la constancia de envío.
     expect(
       await publicError(
-        identity.mutation(privacyApi.recordPrivacyResponseDelivery, {
+        identity.action(privacyApi.recordPrivacyResponseDelivery, {
           requestId: receipt.id,
           channel: "student_app",
           reference: "FOLIO-INTENTO",
@@ -206,7 +206,7 @@ test("TI2-167 API: solo el Administrador revisa, resuelve, prorroga y deja const
   expect(after.effect).toBeUndefined();
 
   // El Administrador sí puede tomar la solicitud después de los intentos.
-  const inReview = await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  const inReview = await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
@@ -221,7 +221,7 @@ test("TI2-167 API: el titular consulta solo lo propio y el Administrador revisa"
   const asStudent = t.withIdentity(identityFor("ti167-est3"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm2"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
@@ -303,20 +303,20 @@ test("TI2-167 API: ciclo completo de revisión y resolución con effect authoriz
   const asStudent = t.withIdentity(identityFor("ti167-est6"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm3"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "portability",
     version: VERSION,
   });
 
   // Tomar para revisión
-  const inReview = await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  const inReview = await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
   expect(inReview.status).toBe("in_review");
 
   // Resolver con concesión → effect: authorized
-  const resolved = await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  const resolved = await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Se concede la portabilidad solicitada.",
@@ -327,15 +327,15 @@ test("TI2-167 API: ciclo completo de revisión y resolución con effect authoriz
   expect(resolved.response?.outcome).toBe("granted");
 
   // Constancia de envío de denegación (nueva solicitud)
-  const receipt2 = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt2 = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt2.id,
     version: VERSION,
   });
-  const denied = await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  const denied = await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt2.id,
     outcome: "denied",
     reasons: "No procede conforme al procedimiento de prueba.",
@@ -343,7 +343,7 @@ test("TI2-167 API: ciclo completo de revisión y resolución con effect authoriz
   });
   expect(denied.effect).toBe("preserved");
 
-  const delivery = await asAdmin.mutation(privacyApi.recordPrivacyResponseDelivery, {
+  const delivery = await asAdmin.action(privacyApi.recordPrivacyResponseDelivery, {
     requestId: receipt2.id,
     channel: "student_app",
     reference: "FOLIO-2026-0001",
@@ -363,18 +363,18 @@ test("TI2-167 API: prórroga única y segunda rechazada sin escribir", async () 
   const asStudent = t.withIdentity(identityFor("ti167-est7"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm4"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "rectification",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
 
   // Primera prórroga: se aplica
-  const extended = await asAdmin.mutation(privacyApi.extendPrivacyRequestDeadline, {
+  const extended = await asAdmin.action(privacyApi.extendPrivacyRequestDeadline, {
     requestId: receipt.id,
     days: 15,
     reason: "Necesita más tiempo para verificar.",
@@ -385,7 +385,7 @@ test("TI2-167 API: prórroga única y segunda rechazada sin escribir", async () 
 
   // Segunda prórroga: rechazada con conflict
   const error = await publicError(
-    asAdmin.mutation(privacyApi.extendPrivacyRequestDeadline, {
+    asAdmin.action(privacyApi.extendPrivacyRequestDeadline, {
       requestId: receipt.id,
       days: 10,
       reason: "Otra prórroga.",
@@ -410,12 +410,12 @@ test("TI2-167 API: la prórroga con plazo vencido se rechaza con conflict", asyn
   const asStudent = t.withIdentity(identityFor("ti167-est8"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm5"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "erasure",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
@@ -424,7 +424,7 @@ test("TI2-167 API: la prórroga con plazo vencido se rechaza con conflict", asyn
   vi.setSystemTime(receipt.dueAt);
 
   const error = await publicError(
-    asAdmin.mutation(privacyApi.extendPrivacyRequestDeadline, {
+    asAdmin.action(privacyApi.extendPrivacyRequestDeadline, {
       requestId: receipt.id,
       days: 10,
       reason: "Prórroga tardía.",
@@ -449,12 +449,12 @@ test("TI2-167 API: la prórroga justo antes del vencimiento se aplica", async ()
   const asStudent = t.withIdentity(identityFor("ti167-est9"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm6"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
@@ -462,7 +462,7 @@ test("TI2-167 API: la prórroga justo antes del vencimiento se aplica", async ()
   // Avanzar el reloj a 1ms antes de dueAt
   vi.setSystemTime(receipt.dueAt - 1);
 
-  const extended = await asAdmin.mutation(privacyApi.extendPrivacyRequestDeadline, {
+  const extended = await asAdmin.action(privacyApi.extendPrivacyRequestDeadline, {
     requestId: receipt.id,
     days: 5,
     reason: "Prórroga a tiempo.",
@@ -480,23 +480,23 @@ test("TI2-167 API: la constancia duplicada responde already_recorded", async () 
   const asStudent = t.withIdentity(identityFor("ti167-est10"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm7"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "denied",
     reasons: "No procede.",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.recordPrivacyResponseDelivery, {
+  await asAdmin.action(privacyApi.recordPrivacyResponseDelivery, {
     requestId: receipt.id,
     channel: "student_app",
     reference: "FOLIO-1",
@@ -504,7 +504,7 @@ test("TI2-167 API: la constancia duplicada responde already_recorded", async () 
   });
 
   const error = await publicError(
-    asAdmin.mutation(privacyApi.recordPrivacyResponseDelivery, {
+    asAdmin.action(privacyApi.recordPrivacyResponseDelivery, {
       requestId: receipt.id,
       channel: "student_app",
       reference: "FOLIO-2",
@@ -522,13 +522,13 @@ test("TI2-167 API: la constancia sobre solicitud no resuelta responde conflict",
   const asStudent = t.withIdentity(identityFor("ti167-est11"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm8"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
 
   const error = await publicError(
-    asAdmin.mutation(privacyApi.recordPrivacyResponseDelivery, {
+    asAdmin.action(privacyApi.recordPrivacyResponseDelivery, {
       requestId: receipt.id,
       channel: "student_app",
       reference: "FOLIO-1",
@@ -546,7 +546,7 @@ test("TI2-167 API: páginas propias y cola del Administrador", async () => {
   const asStudent = t.withIdentity(identityFor("ti167-est12"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm9"));
 
-  await asStudent.mutation(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION });
+  await asStudent.action(privacyApi.submitPrivacyRequest, { kind: "access", version: VERSION });
 
   const ownPage = await asStudent.query(privacyApi.listOwnPrivacyRequests, {
     paginationOpts: PAGE,
@@ -585,16 +585,16 @@ test("TI2-167 API: referencia vacía en constancia responde privacy_request_fiel
   const asStudent = t.withIdentity(identityFor("ti167-est13"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm10"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "denied",
     reasons: "No procede.",
@@ -602,7 +602,7 @@ test("TI2-167 API: referencia vacía en constancia responde privacy_request_fiel
   });
 
   const error = await publicError(
-    asAdmin.mutation(privacyApi.recordPrivacyResponseDelivery, {
+    asAdmin.action(privacyApi.recordPrivacyResponseDelivery, {
       requestId: receipt.id,
       channel: "student_app",
       reference: "   ",
@@ -620,18 +620,18 @@ test("TI2-167 API: días de prórroga fuera de 1-30 responde privacy_request_fie
   const asStudent = t.withIdentity(identityFor("ti167-est14"));
   const asAdmin = t.withIdentity(identityFor("ti167-adm11"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "access",
     version: VERSION,
   });
 
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
 
   const error = await publicError(
-    asAdmin.mutation(privacyApi.extendPrivacyRequestDeadline, {
+    asAdmin.action(privacyApi.extendPrivacyRequestDeadline, {
       requestId: receipt.id,
       days: 0,
       reason: "Prórroga inválida.",
@@ -649,7 +649,7 @@ test("TI2-168 API: el plazo de 2 días hábiles salta el feriado del 8 de diciem
   await seedUser(t, "ti168-est-deadline", "student");
   const asStudent = t.withIdentity(identityFor("ti168-est-deadline"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "blocking",
     version: VERSION,
   });
@@ -667,15 +667,15 @@ test("TI2-168 API: la oposición concedida surte efecto y se comunica al titular
   const asStudent = t.withIdentity(identityFor("ti168-est-objection-ok"));
   const asAdmin = t.withIdentity(identityFor("ti168-adm-objection-ok"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "objection",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  const resolved = await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  const resolved = await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Se acoge la oposición y se suspende el tratamiento impugnado.",
@@ -708,15 +708,15 @@ test("TI2-168 API: la oposición denegada conserva los datos y también se comun
   const asStudent = t.withIdentity(identityFor("ti168-est-objection-no"));
   const asAdmin = t.withIdentity(identityFor("ti168-adm-objection-no"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "objection",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  const resolved = await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  const resolved = await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "denied",
     reasons: "La oposición se rechaza por motivos fundados.",
@@ -746,15 +746,15 @@ test("TI2-168 API: la rectificación resuelta comunica la respuesta al titular",
   const asStudent = t.withIdentity(identityFor("ti168-est-rectification"));
   const asAdmin = t.withIdentity(identityFor("ti168-adm-rectification"));
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "rectification",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  const resolved = await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  const resolved = await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Se rectifican los datos señalados por el titular.",
@@ -783,15 +783,15 @@ test("TI2-168 API: conceder un bloqueo materializa la fila que suspende las cuat
   const asAdmin = t.withIdentity(identityFor("ti168-adm-materialize"));
   const endsAt = NOW + 2 * 24 * 60 * 60 * 1000;
 
-  const receipt = await asStudent.mutation(privacyApi.submitPrivacyRequest, {
+  const receipt = await asStudent.action(privacyApi.submitPrivacyRequest, {
     kind: "blocking",
     version: VERSION,
   });
-  await asAdmin.mutation(privacyApi.startPrivacyRequestReview, {
+  await asAdmin.action(privacyApi.startPrivacyRequestReview, {
     requestId: receipt.id,
     version: VERSION,
   });
-  const resolved = await asAdmin.mutation(privacyApi.resolvePrivacyRequest, {
+  const resolved = await asAdmin.action(privacyApi.resolvePrivacyRequest, {
     requestId: receipt.id,
     outcome: "granted",
     reasons: "Bloqueo temporal concedido mientras se revisa la oposición.",

@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({
   thresholdMutation: vi.fn(),
 }));
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
 vi.mock("convex/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("convex/react")>();
   const { getFunctionName } = await import("convex/server");
@@ -30,7 +33,7 @@ vi.mock("convex/react", async (importOriginal) => {
       }
       return mocks.report;
     },
-    useMutation: (reference: Parameters<typeof getFunctionName>[0]) => {
+    useAction: (reference: Parameters<typeof getFunctionName>[0]) => {
       const name = getFunctionName(reference);
       if (name.endsWith("exportAggregateReport")) {
         return mocks.exportMutation;

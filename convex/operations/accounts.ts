@@ -1,11 +1,16 @@
 import { v } from "convex/values";
 import {
   enableInternAccount,
+  enableInternByProfessional,
+  enableTestProfessionalAccount,
   ensureBootstrapAdmin as ensureBootstrapAdminUseCase,
 } from "../application/accounts/enablement";
+import { recordOperationAudit } from "../application/audit/recorder";
 import { reclassifyStudentUseCase } from "../application/accounts/reclassify_student";
 import { internalMutation } from "../_generated/server";
 import { accountStore, studentReclassificationStore } from "../infrastructure/accounts/repository";
+import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
+import { identityFromTokenIdentifier } from "../application/audit/identity";
 
 /**
  * Escritura guardada de cuentas (TI2-11).
@@ -70,5 +75,73 @@ export const reclassifyFirstLoginStudent = internalMutation({
     return await reclassifyStudentUseCase(args, {
       accounts: studentReclassificationStore(ctx),
     });
+  },
+});
+
+const apiErrorValidator = v.object({ code: v.string(), message: v.string() });
+const accountIdValidator = v.object({ userId: v.id("users") });
+
+/**
+ * Resultado de una habilitación auditada (TI2-176).
+ *
+ * Las acciones públicas de `presentation/accounts` reciben este `ApiResult` y
+ * persisten el rechazo (`denied`) en una transacción aparte antes de lanzar
+ * `unauthorized`; una mutation no puede hacerlo porque el rollback borraría
+ * ambas escrituras.
+ */
+const auditedAccountResultValidator = v.union(
+  v.object({ status: v.literal("ok"), data: accountIdValidator }),
+  v.object({ status: v.literal("error"), error: apiErrorValidator }),
+);
+
+/** Habilita una cuenta de practicante y audita el éxito en la misma transacción. */
+export const enableInternAudited = internalMutation({
+  args: { tokenIdentifier: v.union(v.string(), v.null()), userId: v.id("users") },
+  returns: auditedAccountResultValidator,
+  handler: async (ctx, args) => {
+    const result = await enableInternByProfessional(
+      accountStore(ctx),
+      identityFromTokenIdentifier(args.tokenIdentifier),
+      { userId: args.userId },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "account:enabled",
+          resourceType: "account",
+          resourceId: result.data.userId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Habilita una cuenta de prueba como profesional y audita el éxito en la misma transacción. */
+export const enableTestProfessionalAudited = internalMutation({
+  args: { tokenIdentifier: v.union(v.string(), v.null()), userId: v.id("users") },
+  returns: auditedAccountResultValidator,
+  handler: async (ctx, args) => {
+    const result = await enableTestProfessionalAccount(
+      accountStore(ctx),
+      identityFromTokenIdentifier(args.tokenIdentifier),
+      { userId: args.userId },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "account:enabled",
+          resourceType: "account",
+          resourceId: result.data.userId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
   },
 });

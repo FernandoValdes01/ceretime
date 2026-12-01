@@ -93,6 +93,12 @@ const mutations = vi.hoisted(() => ({
 let mockedSession: WebSessionState;
 let mockedPair: { session: WebSessionState; role: WebSessionRole } | undefined;
 
+vi.mock("../shared/use-audited-access.ts", () => ({
+  useAuditedSensitiveAccess: () => ({ status: "allowed", retry: () => {} }),
+}));
+vi.mock("./accompaniment-internal-notes.tsx", () => ({
+  AccompanimentInternalNotesSection: () => null,
+}));
 vi.mock("convex/react", () => ({
   useQuery: () => mockedSession,
   useMutation: () => vi.fn(),
