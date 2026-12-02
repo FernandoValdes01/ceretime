@@ -6,7 +6,7 @@ import type {
   StudentIdentity,
   StudentRequest,
 } from "../domain/student-area-models";
-import type { MobileConvexClient } from "./convex-client";
+import { mobileUnauthorizedError, type MobileConvexClient } from "./convex-client";
 import {
   mapListedStudentAccompaniment,
   mapStudentRequestDetail,
@@ -38,6 +38,14 @@ const changeListeners = new Set<() => void>();
 /** Avisa a todos los lectores estudiantiles que las solicitudes de la cuenta cambiaron. */
 export function notifyStudentAreaChanged(): void {
   for (const listener of changeListeners) listener();
+}
+
+/** Suscribe a los cambios de las solicitudes de la cuenta; devuelve la función que cancela la suscripción. */
+export function subscribeToStudentAreaChanges(onChange: () => void): () => void {
+  changeListeners.add(onChange);
+  return () => {
+    changeListeners.delete(onChange);
+  };
 }
 
 export interface ConvexStudentAreaReader extends StudentAreaReader {
@@ -102,11 +110,22 @@ export function createConvexStudentAreaReader({
       const [requests, accompaniments] = await Promise.all([readRequests(), readAccompaniments()]);
       return { student, requests, accompaniments };
     },
-    subscribe(onChange) {
-      changeListeners.add(onChange);
-      return () => {
-        changeListeners.delete(onChange);
-      };
+    subscribe: subscribeToStudentAreaChanges,
+  };
+}
+
+export function createSessionStudentAreaReader(
+  client: Pick<MobileConvexClient, "query">,
+): StudentAreaReader {
+  return {
+    async readStudentArea() {
+      const { session, role } = await client.query(api.presentation.session.getSessionWithRole, {});
+      if (session.status !== "authenticated" || role.status !== "authenticated") {
+        throw mobileUnauthorizedError();
+      }
+      const student = { id: role.email, displayName: session.name, email: role.email };
+      return createConvexStudentAreaReader({ client, student }).readStudentArea();
     },
+    subscribe: subscribeToStudentAreaChanges,
   };
 }

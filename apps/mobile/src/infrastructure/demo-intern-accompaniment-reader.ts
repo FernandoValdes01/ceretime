@@ -15,6 +15,7 @@ export function createDemoInternAccompanimentReader({
   mode = "success",
 }: DemoInternAccompanimentReaderOptions = {}): InternAccompanimentReader {
   return {
+    checksRemoteAccess: false,
     async readAssignedAccompaniments(internId) {
       if (delayMs > 0) {
         await new Promise<void>((resolve) => setTimeout(resolve, delayMs));

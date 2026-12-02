@@ -68,6 +68,7 @@ test("el cambio de Practicante descarta tanto resultados como errores antiguos y
   const first = deferred<readonly InternAccompaniment[]>();
   const second = deferred<readonly InternAccompaniment[]>();
   const reader: InternAccompanimentReader = {
+    checksRemoteAccess: false,
     readAssignedAccompaniments: jest
       .fn()
       .mockReturnValueOnce(first.promise)
