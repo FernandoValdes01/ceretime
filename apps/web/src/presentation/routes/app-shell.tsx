@@ -6,6 +6,7 @@ import { AccessibilityMenu } from "../accessibility/AccessibilityMenu.tsx";
 import { clearAllRequestDrafts } from "../estudiante/student-request-draft.ts";
 import { Icon } from "../shared/icon.tsx";
 import { PORTAL_NAVIGATION, type PortalArea } from "./navigation.ts";
+import { StudentFooter } from "./student-footer.tsx";
 import "./app-shell.css";
 
 /**
@@ -221,6 +222,7 @@ export function AppShell({ area, children }: { area: PortalArea; children?: Reac
       <main id="contenido" className="app-shell__main" tabIndex={-1}>
         {children ?? <Outlet />}
       </main>
+      {area === "student" ? <StudentFooter /> : null}
     </div>
   );
 }

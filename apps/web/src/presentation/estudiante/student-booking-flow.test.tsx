@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { getFunctionName, type FunctionReference, type FunctionReturnType } from "convex/server";
@@ -667,7 +668,9 @@ describe("conflicto, fallo técnico, red caída y doble confirmación (TI2-124)"
     const alerta = await screen.findByRole("alert");
     expect(alerta.textContent).toContain(CONFLICT_ERROR_MESSAGE);
     expect(screen.queryByRole("heading", { name: "Reserva confirmada" })).toBeNull();
-    expect(screen.getByText(/101/)).toBeDefined();
+    // El pie institucional también menciona la oficina 101 de OFFICIAL_CHANNELS:
+    // se acota al contenido para verificar la sala del cupo seleccionado.
+    expect(within(screen.getByRole("main")).getByText(/101/)).toBeDefined();
     const casilla = screen.getByRole<HTMLInputElement>("checkbox", {
       name: /Confirmo que deseo reservar/,
     });

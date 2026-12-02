@@ -1250,6 +1250,23 @@ describe("portal del Estudiante con sesión y rol independientes (TI2-12)", () =
   });
 });
 
+describe("pie de página exclusivo del portal del Estudiante (TI2-188)", () => {
+  test.each(PORTALES)(
+    "el portal $nombre no muestra el pie de página del Estudiante",
+    async (portal) => {
+      const email = `${portal.rol}@uct.cl`;
+      sessionMocks.setPair({
+        session: sesionPersonal(email),
+        role: rolDe(portal.rol, email),
+      });
+      renderAt(portal.ruta);
+
+      await screen.findByRole("heading", { name: portal.titulo });
+      expect(screen.queryByRole("contentinfo")).toBeNull();
+    },
+  );
+});
+
 describe("ruta administrativa de auditoría (TI2-176)", () => {
   test("el Administrador abre /administrador/auditoria y ve la bitácora en solo lectura", async () => {
     sessionMocks.setPair({
