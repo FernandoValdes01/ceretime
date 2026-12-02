@@ -2,7 +2,7 @@
 
 Registro de [TI2-178](https://linear.app/ceretime/issue/TI2-178): revisar con herramientas automáticas y a mano los recorridos de la Web de cada rol frente a WCAG 2.2 niveles A y AA, corregir las barreras encontradas y justificar los criterios que no aplican. Cada hallazgo indica pantalla, criterio y resultado.
 
-Estado: los cuatro roles revisados en el navegador y las barreras corregidas en esta rama. Falta el recorrido con un lector de pantalla real (ver «Límites»).
+Estado: los cuatro roles revisados en el navegador y con NVDA, y las barreras corregidas en esta rama.
 
 ## Alcance y entorno
 
@@ -117,6 +117,29 @@ Tras las correcciones, axe no informa infracciones en ninguna de las pantallas l
 
 El criterio 4.1.1 (Procesamiento) ya no forma parte de WCAG 2.2.
 
+## Recorrido con NVDA
+
+<!-- cspell:ignore Guidepup submenú -->
+
+El 02/12/2026 se recorrió un flujo por rol con NVDA 2026.3 real, controlado con Guidepup 0.40 y Playwright sobre Chrome, contra el mismo entorno de desarrollo y con las cuentas de prueba. Guidepup envía las teclas a NVDA (Tab, H, Intro, flechas, Escape) y registra lo que NVDA dice. Al final de cada paso se pide a NVDA que informe el foco actual (Insert+Tab), para dejar constancia de dónde quedó. No se guardó ningún cambio. Para que NVDA pudiera conectarse hubo que excluirlo del análisis HTTPS del antivirus del equipo, que interceptaba la conexión local entre Guidepup y NVDA.
+
+| Rol y pantalla | Acción | Lo que anunció NVDA | Resultado |
+| --- | --- | --- | --- |
+| Estudiante, inicio | Saltar entre títulos con H | «Hola, Estudiante de Prueba, encabezado, nivel 1»; «Próximas atenciones, encabezado, nivel 2»; «Solicitudes», «Acompañamientos», nivel 2 | Cumple |
+| Estudiante, panel de accesibilidad | Abrir con Intro y recorrer con Tab | «expandido»; «Opciones de accesibilidad, diálogo»; «Tamaño del texto, agrupación, A menos Reducir tamaño del texto, botón»; «Grande, botón de opción, sin marcar, 2 de 3» | Cumple |
+| Estudiante, nueva solicitud | Enviar vacía y pasar con Tab | «lista, con 6 elementos, Barrera o necesidad: Describe la barrera o necesidad., misma página, enlace» | Cumple |
+| Estudiante, horarios y reserva | Saltar entre títulos y llegar a la confirmación | «Semana del 30 de noviembre al 6 de diciembre, encabezado, nivel 2»; días en nivel 3; «Confirmar reserva, encabezado, nivel 1»; «Confirmo que deseo reservar este cupo, casilla de verificación, sin marcar» | Cumple |
+| Profesional, solicitudes | Cargar la pantalla | «Solicitudes, encabezado, enfocado, nivel 1» | Cumple |
+| Profesional, solicitudes | Llegar al filtro y a la bandeja | «Filtrar por estado, cuadro combinado, Todos los estados, contraído»; «Tomar, botón, Recibida Registrada el 28 nov 2026» | Cumple |
+| Profesional, registro por canal oficial | Recorrer títulos y enviar vacío | Secciones en nivel 2 («Estudiante y procedencia», «Necesidad del estudiante»…); el foco va a «Revisa estos campos antes de registrar, encabezado, enfocado, nivel 2» | Cumple |
+| Practicante, acompañamientos asignados | Cargar y llegar a la primera fila | «Acompañamientos asignados, encabezado, enfocado, nivel 1»; «Acompañamientos, enlace, página actual»; «lista, con 2 elementos, Coordinar el tiempo adicional en las evaluaciones del semestre. Activo Ver detalle, enlace» | Cumple |
+| Practicante, detalle | Abrir con Intro | «Detalle del acompañamiento, encabezado, enfocado, nivel 1» | Cumple |
+| Administración, cuentas | Abrir el menú de la primera fila y moverse con flechas | «Acciones para Profesional Demo Vivo, botón de menú, contraído, submenú»; «Revocar cuenta, elemento de menú, abre diálogo, 1 de 2»; «Ver historial, elemento de menú, abre diálogo, 2 de 2» | Cumple |
+| Administración, historial | Abrir el diálogo y cerrarlo con Escape | «Historial de Profesional Demo Vivo, diálogo, Habilitaciones y revocaciones de la cuenta…»; «Cerrar, botón, enfocado»; al cerrar: «Acciones para Profesional Demo Vivo, botón de menú, enfocado, contraído» | Cumple |
+| Administración, reportes | Llegar con Tab a la tabla desplazable | «Solicitudes por estado, región, enfocado»; «tabla, con 9 filas y 2 columnas», cada celda con su encabezado («Estado, columna 1, Recibida, Cantidad, columna 2, 0») | Cumple |
+
+No aparecieron barreras nuevas. En el Estudiante, que se recorrió antes de agregar el informe del foco, no quedó registrado qué dijo NVDA al cargar tres pantallas ni al cerrar el panel con Escape; la vuelta del foco al botón se comprobó con teclado en el navegador. Por un error del script, el Profesional abrió «Registrar» en lugar del detalle de una solicitud: ese detalle quedó sin recorrer con NVDA.
+
 ## Observaciones que no son barreras
 
 - **Lectura en voz alta:** el panel dice «toca un texto para escucharlo», pero hoy solo el saludo del inicio del Estudiante usa `Speakable`. No es un criterio de WCAG; conviene acotar el texto del panel o extender la lectura.
@@ -124,7 +147,7 @@ El criterio 4.1.1 (Procesamiento) ya no forma parte de WCAG 2.2.
 
 ## Límites
 
-- **Lector de pantalla:** no se recorrió con NVDA ni VoiceOver. Se revisó el árbol de accesibilidad de Chromium (nombres, funciones, estados y regiones) y los anuncios por `role="status"` y `role="alert"`, pero falta que una persona recorra al menos un flujo por rol con NVDA.
+- **Lector de pantalla:** NVDA se controló con un script; nadie lo escuchó en vivo para juzgar si el recorrido resulta cómodo. No se probó VoiceOver ni JAWS.
 - **Navegadores:** solo Chromium. El enfoque de contenedores desplazables y la lectura de tablas mostradas como tarjetas pueden variar en Firefox y Safari.
 - **Datos:** el dataset ficticio no tiene textos libres muy largos; la corrección de reflujo corta palabras que no caben, pero no se probó con entradas extremas.
 - **Escrituras:** no se confirmó una reserva ni se guardó un formulario; los estados de éxito se revisaron en código y pruebas.
