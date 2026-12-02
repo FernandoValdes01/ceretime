@@ -26,7 +26,7 @@ export interface StudentRequest {
   readonly informationRequest?: string;
   readonly informationResponse?: string;
   readonly createdAt: IsoDateTime;
-  // Campos locales del formulario/demo. No llegan en listOwnRequests ni getRequest;
+  // Campos locales del formulario. No llegan en listOwnRequests ni getRequest;
   // TI2-141 publicará el contenido completo y sus reglas de envío.
   readonly updatedAt?: IsoDateTime;
   readonly needSummary?: string;
@@ -44,7 +44,7 @@ export interface StudentAreaSnapshot {
   readonly accompaniments: readonly Accompaniment[];
 }
 
-/** Contenido del formulario/demo. createRequest solo acepta accessNeeds como texto; el mapper enumera los campos aún no enviados. */
+/** Contenido del formulario. createRequest solo acepta accessNeeds como texto; el mapper enumera los campos aún no enviados. */
 export type SubmitStudentRequestCommand = Readonly<AccompanimentRequestContent>;
 
 // createRequest: _id -> requestId y createdAt -> receivedAt, sin inventar otros datos.

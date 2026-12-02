@@ -1,3 +1,4 @@
+import { loginAs } from "./fixtures/router-dependencies";
 import path from "node:path";
 import { AccessibilityInfo, Keyboard } from "react-native";
 import { render } from "@testing-library/react-native";
@@ -6,7 +7,6 @@ import type {
   SubmitStudentRequestCommand,
 } from "@/domain/student-area-models";
 import type { StudentRequestSubmitter } from "@/application/student-area-port";
-import { createDemoStudentRequestSubmitter } from "@/infrastructure/demo-student-request-submitter";
 import { RequestForm } from "@/presentation/estudiante/request-form";
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const testReceipt: StudentRequestSubmissionReceipt = {
-  requestId: "SOL-DEMO-TEST",
+  requestId: "SOL-PRUEBA-TEST",
   receivedAt: "2026-09-10T12:00:00.000Z",
 };
 
@@ -36,11 +36,7 @@ const successfulSubmitter: StudentRequestSubmitter = {
 
 async function openForm() {
   const navigation = renderRouter(appDirectory);
-  const loginButton = await screen.findByRole("button", { name: "Entrar como Estudiante" });
-  await act(async () => {
-    fireEvent.press(loginButton);
-    await Promise.resolve();
-  });
+  await loginAs("Estudiante");
   await waitFor(() => expect(screen.getByText("Inicio de Estudiante")).toBeOnTheScreen());
   await act(async () => {
     fireEvent.press(screen.getByRole("button", { name: "Nueva solicitud" }));
@@ -271,15 +267,14 @@ describe("Formulario de solicitud del estudiante", () => {
     ).not.toBeOnTheScreen();
   });
 
-  test("envía la solicitud ficticia y muestra su comprobante", async () => {
+  test("envía la solicitud y muestra su comprobante", async () => {
     await openForm();
     fillRequiredStudentRequestFields();
 
     fireEvent.press(screen.getByRole("button", { name: "Confirmar y enviar solicitud" }));
 
-    expect(screen.getByRole("button", { name: "Enviando solicitud…" })).toBeDisabled();
     expect(await screen.findByText("Solicitud enviada")).toBeOnTheScreen();
-    expect(screen.getByText(/^Referencia: SOL-DEMO-/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Referencia: SOL-PRUEBA-/)).toBeOnTheScreen();
     expect(screen.getByTestId("request-confirmation")).toHaveProp("entering");
     expect(screen.getByTestId("request-confirmation-card")).toHaveStyle({
       borderCurve: "continuous",
@@ -288,7 +283,6 @@ describe("Formulario de solicitud del estudiante", () => {
 
   test("con envío real, la revisión no anuncia un ingreso que todavía no existe", () => {
     const submitter: StudentRequestSubmitter = {
-      persistsToServer: true,
       submitStudentRequest: async () => testReceipt,
     };
     render(<RequestForm submitter={submitter} onRevealGroup={() => undefined} />);
@@ -337,9 +331,7 @@ describe("Formulario de solicitud del estudiante", () => {
     expect(screen.getByText("09:00 a 13:00")).toBeOnTheScreen();
     expect(screen.getByText("Correo con texto accesible")).toBeOnTheScreen();
     expect(
-      screen.getByText(
-        "El nombre y correo se obtendrán de la cuenta institucional cuando esté disponible el inicio de sesión.",
-      ),
+      screen.getByText("El nombre y correo se obtienen de tu cuenta institucional."),
     ).toBeOnTheScreen();
 
     fireEvent.press(screen.getByRole("button", { name: "Confirmar y enviar solicitud" }));
@@ -383,14 +375,14 @@ describe("Formulario de solicitud del estudiante", () => {
     focus.mockClear();
     fireEvent.press(screen.getByRole("button", { name: "Confirmar y enviar solicitud" }));
 
-    expect(await screen.findByText("No pudimos enviar la solicitud ficticia.")).toBeOnTheScreen();
+    expect(await screen.findByText("No pudimos enviar la solicitud.")).toBeOnTheScreen();
     expect(screen.getByTestId("submission-error")).toHaveProp("entering");
     expect(screen.getByTestId("submission-error")).toHaveProp("accessibilityLiveRegion", "none");
     await waitFor(() => expect(revealGroup).toHaveBeenCalledTimes(1));
     expect(focus).toHaveBeenCalled();
     expect(
       screen.getByLabelText(
-        "No pudimos enviar la solicitud ficticia. Tus datos siguen en el formulario. Puedes reintentar.",
+        "No pudimos enviar la solicitud. Tus datos siguen en el formulario. Puedes reintentar.",
       ),
     ).toBeOnTheScreen();
     expect(screen.getByTestId("submission-error")).toHaveStyle({ borderCurve: "continuous" });
@@ -407,9 +399,7 @@ describe("Formulario de solicitud del estudiante", () => {
     const focusCallsBeforeRerender = focus.mock.calls.length;
     view.rerender(<RequestForm submitter={submitter} onRevealGroup={() => undefined} />);
     expect(focus).toHaveBeenCalledTimes(focusCallsBeforeRerender);
-    expect(announce.mock.calls.map(([message]) => message)).toEqual([
-      "Enviando solicitud ficticia.",
-    ]);
+    expect(announce.mock.calls.map(([message]) => message)).toEqual(["Enviando solicitud."]);
     for (let index = 0; index < 3; index += 1) {
       fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
     }
@@ -434,9 +424,9 @@ describe("Formulario de solicitud del estudiante", () => {
     });
     view.rerender(<RequestForm submitter={submitter} onRevealGroup={() => undefined} />);
     expect(announce.mock.calls.map(([message]) => message)).toEqual([
-      "Enviando solicitud ficticia.",
-      "Enviando solicitud ficticia.",
-      "Solicitud ficticia enviada.",
+      "Enviando solicitud.",
+      "Enviando solicitud.",
+      "Solicitud enviada.",
     ]);
     expect(screen.getByTestId("request-confirmation")).toHaveProp(
       "accessibilityLiveRegion",
@@ -462,12 +452,12 @@ describe("Formulario de solicitud del estudiante", () => {
 
     expect(submitStudentRequest).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenLastCalledWith("Enviando solicitud ficticia.");
+    expect(announce).toHaveBeenLastCalledWith("Enviando solicitud.");
     expect(screen.getByRole("button", { name: "Enviando solicitud…" })).toBeDisabled();
     await act(async () => resolveSubmission(testReceipt));
     expect(await screen.findByText("Solicitud enviada")).toBeOnTheScreen();
     expect(announce).toHaveBeenCalledTimes(2);
-    expect(announce).toHaveBeenLastCalledWith("Solicitud ficticia enviada.");
+    expect(announce).toHaveBeenLastCalledWith("Solicitud enviada.");
   });
 
   test("asocia el exceso de texto al campo sin recortarlo ni enviar", () => {
@@ -540,12 +530,8 @@ describe("Formulario de solicitud del estudiante", () => {
       fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
       await Promise.resolve();
     });
-    await waitFor(() => expect(screen.getByText("Explora la aplicación")).toBeOnTheScreen());
-    const loginButton = await screen.findByRole("button", { name: "Entrar como Estudiante" });
-    await act(async () => {
-      fireEvent.press(loginButton);
-      await Promise.resolve();
-    });
+    await waitFor(() => expect(screen.getByText("Ingresa a CERETI")).toBeOnTheScreen());
+    await loginAs("Estudiante");
     await waitFor(() => expect(screen.getByText("Inicio de Estudiante")).toBeOnTheScreen());
     await act(async () => {
       fireEvent.press(screen.getByRole("button", { name: "Nueva solicitud" }));
@@ -562,7 +548,7 @@ describe("Formulario de solicitud del estudiante", () => {
     const navigation = renderRouter(appDirectory, {
       initialUrl: "/estudiante/nueva-solicitud",
     });
-    expect(await screen.findByText("Explora la aplicación")).toBeOnTheScreen();
+    expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
     expect(navigation.getPathname()).toBe("/login");
   });
 
@@ -578,11 +564,7 @@ describe("Formulario de solicitud del estudiante", () => {
       const roleHomePath =
         role === "Practicante" ? "/practicante/asignaciones" : `/${role.toLowerCase()}`;
       const navigation = renderRouter(appDirectory);
-      const loginButton = await screen.findByRole("button", { name: `Entrar como ${role}` });
-      await act(async () => {
-        fireEvent.press(loginButton);
-        await Promise.resolve();
-      });
+      await loginAs(`${role}`);
       await waitFor(() => expect(screen.getByText(roleHomeTitle)).toBeOnTheScreen());
       await act(async () => {
         router.push("/estudiante/nueva-solicitud");
@@ -592,55 +574,4 @@ describe("Formulario de solicitud del estudiante", () => {
       expect(screen.queryByLabelText("¿Qué necesidad quieres abordar? *")).not.toBeOnTheScreen();
     },
   );
-});
-
-describe("Adaptador mock de envío", () => {
-  test("no confirma una solicitud sin necesidades de acceso ni consume su referencia", async () => {
-    const submitter = createDemoStudentRequestSubmitter({
-      delayMs: 0,
-      now: () => new Date("2026-09-10T12:00:00.000Z"),
-    });
-    const command: SubmitStudentRequestCommand = {
-      needSummary: "Acceder al material del curso.",
-      expectedOutcome: "Leer el contenido.",
-      accessNeeds: [],
-      generalAvailability: { preferredWeekdays: [1] },
-      modalityPreference: "online",
-      preferredAccessibleInformationChannel: "Correo accesible",
-    };
-
-    await expect(submitter.submitStudentRequest(command)).rejects.toThrow(
-      "Se requiere describir la necesidad de acceso",
-    );
-    await expect(
-      submitter.submitStudentRequest({
-        ...command,
-        accessNeeds: [{ id: "written", label: "Comunicación escrita" }],
-      }),
-    ).resolves.toMatchObject({ requestId: "SOL-DEMO-001" });
-  });
-
-  test("falla una vez y confirma el reintento cuando se configura fail-once", async () => {
-    const submitter = createDemoStudentRequestSubmitter({
-      delayMs: 0,
-      failureMode: "once",
-      now: () => new Date("2026-09-10T12:00:00.000Z"),
-    });
-    const command: SubmitStudentRequestCommand = {
-      needSummary: "Acceder al material del curso.",
-      expectedOutcome: "Leer el contenido con tecnología de apoyo.",
-      accessNeeds: [{ id: "written-communication", label: "Comunicación escrita" }],
-      generalAvailability: { preferredWeekdays: [1] },
-      modalityPreference: "online",
-      preferredAccessibleInformationChannel: "Correo con texto accesible",
-    };
-
-    await expect(submitter.submitStudentRequest(command)).rejects.toThrow(
-      "Falla simulada del envío",
-    );
-    await expect(submitter.submitStudentRequest(command)).resolves.toEqual({
-      requestId: "SOL-DEMO-001",
-      receivedAt: "2026-09-10T12:00:00.000Z",
-    });
-  });
 });

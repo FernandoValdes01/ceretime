@@ -2,7 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { Pressable, Text } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect } from "react";
-import { createDemoAuthAdapter, demoAuthCredentials } from "@/infrastructure/demo-auth-adapter";
+import {
+  administratorSession,
+  assignedInternSession,
+  createAuthStub,
+  professionalSession,
+  studentSession,
+} from "./fixtures/auth";
 import { NavigationSessionProvider, useNavigationSession } from "@/presentation/navigation/session";
 import {
   defaultAccessibilityPreferences,
@@ -205,12 +211,11 @@ function Consumer({ name }: { name: string }) {
 describe("proveedor único de preferencias", () => {
   test("entrar y salir de los cuatro roles conserva la instancia y las preferencias", async () => {
     const storage = memoryStorage();
+    let session = studentSession;
+    const authPort = createAuthStub({ signInInstitutional: async () => session });
     render(
       <AccessibilityPreferencesProvider port={createLocalAccessibilityPreferencesAdapter(storage)}>
-        <NavigationSessionProvider
-          authPort={createDemoAuthAdapter()}
-          demoCredentials={demoAuthCredentials}
-        >
+        <NavigationSessionProvider authPort={authPort}>
           <Consumer name="uno" />
           <SessionConsumer />
         </NavigationSessionProvider>
@@ -220,11 +225,17 @@ describe("proveedor único de preferencias", () => {
     await act(async () => {
       await currentState.updatePreferences({ textScale: 2 });
     });
-    for (const role of ["estudiante", "profesional", "practicante", "administrador"] as const) {
+    for (const account of [
+      studentSession,
+      professionalSession,
+      assignedInternSession,
+      administratorSession,
+    ]) {
+      session = account;
       await act(async () => {
-        await currentSession.selectRole(role);
+        await currentSession.signInInstitutional("estudiante");
       });
-      expect(currentSession.role).toBe(role);
+      expect(currentSession.role).toBe(account.user.role);
       expect(currentState.preferences.textScale).toBe(2);
       await act(async () => {
         await currentSession.signOut();

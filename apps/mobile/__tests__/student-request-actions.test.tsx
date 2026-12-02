@@ -4,9 +4,6 @@ import {
   type StudentRequestActions,
 } from "@/application/student-area-port";
 import type { StudentRequest } from "@/domain/student-area-models";
-import { createDemoStudentAreaStore } from "@/infrastructure/demo-student-area-store";
-import { createDemoStudentAreaReader } from "@/infrastructure/demo-student-area-reader";
-import { createDemoStudentRequestActions } from "@/infrastructure/demo-student-request-actions";
 import { StudentRequestActionsPanel } from "@/presentation/estudiante/student-request-actions";
 
 const request: StudentRequest = {
@@ -22,51 +19,45 @@ function open(actions: StudentRequestActions, source = request) {
   );
 }
 
-test("responde con datos ficticios y el lector devuelve una sola solicitud en revisión", async () => {
-  const store = createDemoStudentAreaStore();
-  const actions = createDemoStudentRequestActions({ store, delayMs: 0 });
-  open(actions);
+test("valida la respuesta y confirma cuando el servidor la recibe", async () => {
+  const execute = jest.fn().mockResolvedValue({ ...request, status: "underReview" });
+  open({ execute });
   fireEvent.press(screen.getByRole("button", { name: "Responder información" }));
-  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta" }));
   expect(screen.getByText("Escribe tu respuesta.")).toBeOnTheScreen();
   fireEvent.changeText(
     screen.getByLabelText(/^Respuesta a la información solicitada/),
     "Material en texto accesible.",
   );
-  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta" }));
   expect(
-    await screen.findByText(
-      "Respuesta enviada en la demostración. La solicitud vuelve a revisión.",
-    ),
+    await screen.findByText("Respuesta enviada. La solicitud vuelve a revisión."),
   ).toBeOnTheScreen();
-  const snapshot = await createDemoStudentAreaReader({ store }).readStudentArea();
-  expect(snapshot.requests.filter((item) => item.id === request.id)).toEqual([
-    expect.objectContaining({
-      status: "underReview",
-      informationResponse: "Material en texto accesible.",
-    }),
-  ]);
-  expect(snapshot.accompaniments).toHaveLength(2);
+  expect(execute).toHaveBeenCalledTimes(1);
+  expect(execute).toHaveBeenCalledWith({
+    kind: "respondToInformationRequest",
+    requestId: request.id,
+    response: "Material en texto accesible.",
+  });
 });
 
 test("cancelar exige motivo y confirmación; volver conserva el texto sin escribir", async () => {
-  const store = createDemoStudentAreaStore();
-  const adapter = createDemoStudentRequestActions({ store, delayMs: 0 });
-  const execute = jest.fn(adapter.execute);
+  const execute = jest.fn().mockResolvedValue({ ...request, status: "cancelled" });
   open({ execute });
   fireEvent.press(screen.getByRole("button", { name: "Cancelar solicitud" }));
-  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación" }));
   expect(screen.getByText("Indica el motivo de cancelación.")).toBeOnTheScreen();
   fireEvent.changeText(screen.getByLabelText(/^Motivo de cancelación/), "Ya no necesito el apoyo.");
   fireEvent.press(screen.getByRole("button", { name: "Volver sin confirmar" }));
   expect(execute).not.toHaveBeenCalled();
   fireEvent.press(screen.getByRole("button", { name: "Cancelar solicitud" }));
   expect(screen.getByDisplayValue("Ya no necesito el apoyo.")).toBeOnTheScreen();
-  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación de prueba" }));
-  expect(await screen.findByText("Solicitud cancelada en la demostración.")).toBeOnTheScreen();
-  expect(store.readRequests()[0]).toMatchObject({
-    status: "cancelled",
-    closureReason: "Ya no necesito el apoyo.",
+  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación" }));
+  expect(await screen.findByText("Solicitud cancelada.")).toBeOnTheScreen();
+  expect(execute).toHaveBeenCalledWith({
+    kind: "cancelRequest",
+    requestId: request.id,
+    reason: "Ya no necesito el apoyo.",
   });
 });
 
@@ -85,7 +76,7 @@ test("conserva la respuesta al fallar y bloquea los envíos simultáneos", async
     screen.getByLabelText("Respuesta a la información solicitada"),
     "Texto accesible.",
   );
-  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta" }));
   expect(
     await screen.findByText("No pudimos completar la acción. Conservamos lo que escribiste."),
   ).toBeOnTheScreen();
@@ -103,7 +94,7 @@ test("conserva la respuesta al fallar y bloquea los envíos simultáneos", async
     false,
   );
   await act(async () => resolve({ ...request, status: "underReview" }));
-  expect(await screen.findByText(/Respuesta enviada en la demostración/)).toBeOnTheScreen();
+  expect(await screen.findByText(/Respuesta enviada/)).toBeOnTheScreen();
 });
 
 test.each(["unauthorized", "conflict"] as const)(
@@ -120,11 +111,11 @@ test.each(["unauthorized", "conflict"] as const)(
     open({ execute });
     fireEvent.press(screen.getByRole("button", { name: "Cancelar solicitud" }));
     fireEvent.changeText(screen.getByLabelText("Motivo de cancelación"), "Necesidad resuelta.");
-    fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación de prueba" }));
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación" }));
     await screen.findByRole("button", { name: "Actualizar detalle" });
     expect(screen.getByDisplayValue("Necesidad resuelta.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Reintentar acción" })).toBeNull();
-    expect(screen.queryByText("Solicitud cancelada en la demostración.")).toBeNull();
+    expect(screen.queryByText("Solicitud cancelada.")).toBeNull();
     expect(
       screen.getByText(
         code === "unauthorized"
@@ -135,35 +126,17 @@ test.each(["unauthorized", "conflict"] as const)(
   },
 );
 
-test("rechaza respuestas largas, estados finales y solicitudes inexistentes sin escribir", async () => {
-  const store = createDemoStudentAreaStore();
-  const actions = createDemoStudentRequestActions({ store, delayMs: 0 });
-  open(actions);
+test("rechaza respuestas largas sin llamar al puerto", async () => {
+  const execute = jest.fn();
+  open({ execute });
   fireEvent.press(screen.getByRole("button", { name: "Responder información" }));
   fireEvent.changeText(
     screen.getByLabelText("Respuesta a la información solicitada"),
     "a".repeat(2001),
   );
-  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta" }));
   expect(screen.getByText("Usa como máximo 2000 caracteres.")).toBeOnTheScreen();
-  await expect(
-    actions.execute({
-      kind: "respondToInformationRequest",
-      requestId: request.id,
-      response: "a".repeat(2001),
-    }),
-  ).rejects.toMatchObject({ code: "invalid" });
-  await expect(
-    actions.execute({
-      kind: "cancelRequest",
-      requestId: "SOL-DEMO-001",
-      reason: "No corresponde.",
-    }),
-  ).rejects.toMatchObject({ code: "conflict" });
-  await expect(
-    actions.execute({ kind: "cancelRequest", requestId: "ajena", reason: "No corresponde." }),
-  ).rejects.toMatchObject({ code: "unauthorized" });
-  expect(store.readRequests()).toEqual([]);
+  expect(execute).not.toHaveBeenCalled();
 });
 
 test.each(["accepted", "cancelled", "closedWithoutAccompaniment", "referred"] as const)(
@@ -186,7 +159,7 @@ test("descarta un resultado de un adaptador anterior", async () => {
   const view = open({ execute });
   fireEvent.press(screen.getByRole("button", { name: "Cancelar solicitud" }));
   fireEvent.changeText(screen.getByLabelText("Motivo de cancelación"), "Necesidad resuelta.");
-  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación" }));
   view.rerender(
     <StudentRequestActionsPanel
       request={request}
@@ -195,9 +168,7 @@ test("descarta un resultado de un adaptador anterior", async () => {
     />,
   );
   await act(async () => resolve({ ...request, status: "cancelled" }));
-  await waitFor(() =>
-    expect(screen.queryByText("Solicitud cancelada en la demostración.")).toBeNull(),
-  );
+  await waitFor(() => expect(screen.queryByText("Solicitud cancelada.")).toBeNull());
 });
 
 test("permite operar con el nuevo adaptador sin que el anterior libere su bloqueo", async () => {
@@ -218,7 +189,7 @@ test("permite operar con el nuevo adaptador sin que el anterior libere su bloque
   const view = open({ execute: executeA });
   fireEvent.press(screen.getByRole("button", { name: "Cancelar solicitud" }));
   fireEvent.changeText(screen.getByLabelText("Motivo de cancelación"), "Motivo anterior.");
-  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación de prueba" }));
+  fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación" }));
   view.rerender(
     <StudentRequestActionsPanel
       request={request}
@@ -231,16 +202,16 @@ test("permite operar con el nuevo adaptador sin que el anterior libere su bloque
     screen.getByLabelText("Respuesta a la información solicitada"),
     "Respuesta nueva.",
   );
-  const submitB = screen.getByRole("button", { name: "Enviar respuesta de prueba" });
+  const submitB = screen.getByRole("button", { name: "Enviar respuesta" });
   fireEvent.press(submitB);
   expect(executeB).toHaveBeenCalledTimes(1);
   await act(async () => resolveA({ ...request, status: "cancelled" }));
-  expect(screen.queryByText("Solicitud cancelada en la demostración.")).toBeNull();
+  expect(screen.queryByText("Solicitud cancelada.")).toBeNull();
   expect(screen.getByRole("button", { name: "Procesando acción…" })).toBeDisabled();
   fireEvent.press(submitB);
   expect(executeB).toHaveBeenCalledTimes(1);
   await act(async () => resolveB({ ...request, status: "underReview" }));
-  expect(screen.getByText(/Respuesta enviada en la demostración/)).toBeOnTheScreen();
+  expect(screen.getByText(/Respuesta enviada/)).toBeOnTheScreen();
 });
 
 test("con acciones reales no se presentan como prueba ni como demostración", async () => {
@@ -248,7 +219,7 @@ test("con acciones reales no se presentan como prueba ni como demostración", as
     ...request,
     status: "cancelled",
   }));
-  open({ execute, persistsToServer: true });
+  open({ execute });
   expect(screen.queryByText(/Acciones de prueba/)).toBeNull();
   fireEvent.press(screen.getByRole("button", { name: "Cancelar solicitud" }));
   fireEvent.changeText(screen.getByLabelText(/^Motivo de cancelación/), "Ya no necesito el apoyo.");

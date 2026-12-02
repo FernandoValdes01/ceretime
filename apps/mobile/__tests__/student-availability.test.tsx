@@ -1,3 +1,4 @@
+import { loginAs, studentArea } from "./fixtures/router-dependencies";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { renderRouter, screen as routerScreen } from "expo-router/testing-library";
 import path from "node:path";
@@ -7,7 +8,6 @@ import type {
   SlotSearchResult,
   StudentAvailabilityPort,
 } from "@/application/student-availability-port";
-import { createDemoStudentAreaReader } from "@/infrastructure/demo-student-area-reader";
 import { StudentAreaProvider } from "@/presentation/estudiante/student-area-provider";
 import StudentAvailabilityScreen from "@/presentation/estudiante/student-availability-screen";
 
@@ -45,7 +45,7 @@ const available = (items: AvailableSlot[], nextCursor: string | null = null): Sl
 
 function renderScreen(port: StudentAvailabilityPort) {
   return render(
-    <StudentAreaProvider reader={createDemoStudentAreaReader()}>
+    <StudentAreaProvider reader={{ readStudentArea: async () => studentArea }}>
       <StudentAvailabilityScreen port={port} />
     </StudentAreaProvider>,
   );
@@ -213,7 +213,7 @@ describe("vista de horarios del Estudiante", () => {
     const searchSlots = jest.fn();
     const reader = {
       readStudentArea: async () => ({
-        ...(await createDemoStudentAreaReader().readStudentArea()),
+        ...studentArea,
         accompaniments: [],
       }),
     };
@@ -232,7 +232,7 @@ describe("pestaña Horarios", () => {
   test("el Estudiante llega a los horarios desde la barra de pestañas", async () => {
     renderRouter(appDirectory);
 
-    fireEvent.press(await routerScreen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     fireEvent.press(await routerScreen.findByLabelText("Horarios, pestaña, 3 de 4"));
 
     expect((await routerScreen.findAllByRole("radio")).length).toBeGreaterThan(0);

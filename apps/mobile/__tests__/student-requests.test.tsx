@@ -1,3 +1,4 @@
+import { loginAs, receipt, studentArea } from "./fixtures/router-dependencies";
 import { mobileDependencies } from "../src/composition/mobile-dependencies";
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
@@ -8,8 +9,6 @@ import { AccessibilityInfo } from "react-native";
 
 import type { StudentAreaSnapshot } from "@/domain/student-area-models";
 import { StudentOperationError, type StudentAreaReader } from "@/application/student-area-port";
-import { createDemoStudentAreaReader } from "@/infrastructure/demo-student-area-reader";
-import { createDemoStudentAreaStore } from "@/infrastructure/demo-student-area-store";
 import { StudentAreaProvider } from "@/presentation/estudiante/student-area-provider";
 import StudentRequestsScreen from "@/presentation/estudiante/student-requests-screen";
 import StudentRequestDetailScreen from "@/presentation/estudiante/student-request-detail-screen";
@@ -20,18 +19,11 @@ const appDirectory = path.resolve(__dirname, "../app");
 
 afterEach(() => {
   jest.clearAllMocks();
-  mobileDependencies.resetDemo();
   jest.restoreAllMocks();
 });
 
 function snapshotWith(requests: StudentAreaSnapshot["requests"]): Promise<StudentAreaSnapshot> {
-  return createDemoStudentAreaReader()
-    .readStudentArea()
-    .then((snapshot) => ({
-      ...snapshot,
-      requests,
-      accompaniments: [],
-    }));
+  return Promise.resolve({ ...studentArea, requests, accompaniments: [] });
 }
 
 describe("Solicitudes del estudiante", () => {
@@ -70,7 +62,7 @@ describe("Solicitudes del estudiante", () => {
 
   test("muestra el estado vacío y permite iniciar una nueva solicitud", async () => {
     render(
-      <StudentAreaProvider reader={createDemoStudentAreaReader({ mode: "empty" })}>
+      <StudentAreaProvider reader={{ readStudentArea: () => snapshotWith([]) }}>
         <StudentRequestsScreen />
       </StudentAreaProvider>,
     );
@@ -120,7 +112,7 @@ describe("Solicitudes del estudiante", () => {
     expect(await screen.findByText("No tienes acceso a estas solicitudes")).toBeOnTheScreen();
     expect(screen.queryByText("No pudimos cargar tus solicitudes")).not.toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeOnTheScreen();
-    expect(screen.queryByText("SOL-DEMO-001")).not.toBeOnTheScreen();
+    expect(screen.queryByText("SOL-PRUEBA-001")).not.toBeOnTheScreen();
   });
 
   test("oculta las solicitudes anteriores al denegar una actualización", async () => {
@@ -128,9 +120,7 @@ describe("Solicitudes del estudiante", () => {
     let denied = false;
     const reader: StudentAreaReader = {
       readStudentArea: () =>
-        denied
-          ? Promise.reject({ data: { code: "unauthorized" } })
-          : createDemoStudentAreaReader().readStudentArea(),
+        denied ? Promise.reject({ data: { code: "unauthorized" } }) : Promise.resolve(studentArea),
       subscribe: (onChange) => {
         refresh = onChange;
         return () => {};
@@ -171,7 +161,7 @@ describe("Solicitudes del estudiante", () => {
 
   test("recorre Inicio → Mis solicitudes → Detalle", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     fireEvent.press(await screen.findByRole("button", { name: "Mis solicitudes" }));
 
     const requestCard = await screen.findByRole("button", {
@@ -181,8 +171,8 @@ describe("Solicitudes del estudiante", () => {
     expect(
       screen.queryByText("Revisa las solicitudes de acompañamiento que has enviado a CERETI."),
     ).not.toBeOnTheScreen();
-    expect(screen.queryByText("SOL-DEMO-001")).not.toBeOnTheScreen();
-    expect(screen.getAllByText("Ver detalle")).toHaveLength(5);
+    expect(screen.queryByText("SOL-PRUEBA-001")).not.toBeOnTheScreen();
+    expect(screen.getAllByText("Ver detalle")).toHaveLength(4);
     fireEvent(requestCard, "focus");
     expect(requestCard).toHaveStyle({
       outlineColor: "#2563eb",
@@ -193,7 +183,7 @@ describe("Solicitudes del estudiante", () => {
     expect(requestCard).not.toHaveStyle({ outlineWidth: 3 });
     fireEvent.press(requestCard);
 
-    expect(await screen.findByText("SOL-DEMO-001")).toBeOnTheScreen();
+    expect(await screen.findByText("SOL-PRUEBA-001")).toBeOnTheScreen();
     expect(screen.getByText("Aceptada")).toBeOnTheScreen();
     expect(screen.getByLabelText("Estado de la solicitud: Aceptada")).toBeOnTheScreen();
     expect(screen.queryByText("Detalle de solicitud")).not.toBeOnTheScreen();
@@ -202,11 +192,11 @@ describe("Solicitudes del estudiante", () => {
     expect(screen.queryByText("Medio preferido para recibir información")).not.toBeOnTheScreen();
     expect(screen.queryByText("Días disponibles")).not.toBeOnTheScreen();
     expect(screen.queryByText("Franja horaria")).not.toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-DEMO-001");
+    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-001");
   });
 
   test("al volver a una pantalla muestra lo que cambió el profesional sin reiniciar la app", async () => {
-    const base = await createDemoStudentAreaReader().readStudentArea();
+    const base = studentArea;
     const received = { ...base.requests[0]!, status: "received" as const };
     const withRequest = (request: StudentAreaSnapshot["requests"][number]) => ({
       ...base,
@@ -219,7 +209,7 @@ describe("Solicitudes del estudiante", () => {
       .mockImplementation(async () => current);
 
     renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     fireEvent.press(await screen.findByRole("button", { name: "Mis solicitudes" }));
     const card = await screen.findByRole("button", { name: /Estado: Recibida/ });
     // El primer foco coincide con la carga inicial y no la repite.
@@ -245,14 +235,14 @@ describe("Solicitudes del estudiante", () => {
   test("si no puede actualizar lo avisa, conserva lo escrito y permite reintentar", async () => {
     const notice = "No pudimos actualizar. Ves los últimos datos cargados.";
     const reader = mobileDependencies.studentAreaReader;
-    const readDemo = reader.readStudentArea.bind(reader);
+    const readInitial = reader.readStudentArea.bind(reader);
     let offline = false;
     jest
       .spyOn(reader, "readStudentArea")
-      .mockImplementation(() => (offline ? Promise.reject(new Error("sin red")) : readDemo()));
+      .mockImplementation(() => (offline ? Promise.reject(new Error("sin red")) : readInitial()));
 
     renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     fireEvent.press(await screen.findByRole("button", { name: "Mis solicitudes" }));
     fireEvent.press(
       await screen.findByRole("button", { name: /Estado: Esperando información o aceptación/ }),
@@ -277,9 +267,28 @@ describe("Solicitudes del estudiante", () => {
   });
 
   test("incluye en listado y detalle una solicitud enviada durante la sesión", async () => {
-    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    const read = jest.spyOn(mobileDependencies.studentAreaReader, "readStudentArea");
+    let current = studentArea;
+    read.mockImplementation(async () => current);
+    jest
+      .spyOn(mobileDependencies.studentRequestSubmitter, "submitStudentRequest")
+      .mockImplementation(async () => {
+        current = {
+          ...studentArea,
+          requests: [
+            ...studentArea.requests,
+            {
+              id: receipt.requestId,
+              createdAt: receipt.receivedAt,
+              status: "received",
+              accessNeeds: "Comunicación escrita",
+            },
+          ],
+        };
+        return receipt;
+      });
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     fireEvent.press(await screen.findByRole("button", { name: "Mis solicitudes" }));
     expect(
       await screen.findByRole("button", {
@@ -289,32 +298,26 @@ describe("Solicitudes del estudiante", () => {
     fireEvent.press(screen.getByLabelText("Inicio, pestaña, 1 de 4"));
     fireEvent.press(await screen.findByRole("button", { name: "Nueva solicitud" }));
     fillRequiredStudentRequestFields();
-    announce.mockClear();
     fireEvent.press(screen.getByRole("button", { name: "Confirmar y enviar solicitud" }));
 
-    expect(await screen.findByText(/SOL-DEMO-006/)).toBeOnTheScreen();
-    expect(announce.mock.calls).toEqual([
-      ["Enviando solicitud ficticia."],
-      ["Solicitud ficticia enviada."],
-    ]);
+    expect(await screen.findByText(/SOL-PRUEBA-006/)).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 4"));
     await waitFor(() => expect(navigation.getPathname()).toBe("/estudiante/solicitudes"));
 
     const createdRequest = await screen.findByRole("button", {
-      name: /Me cuesta leer los materiales del curso\./,
+      name: /Estado: Recibida/,
     });
     fireEvent.press(createdRequest);
 
-    expect(await screen.findByText(/SOL-DEMO-006/)).toBeOnTheScreen();
+    expect(await screen.findByText(/SOL-PRUEBA-006/)).toBeOnTheScreen();
     expect(screen.getByText("Recibida")).toBeOnTheScreen();
-    expect(screen.getByText("Me cuesta leer los materiales del curso.")).toBeOnTheScreen();
     expect(screen.getByText("Comunicación escrita")).toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-DEMO-006");
+    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-006");
   });
 
   test("un detalle desconocido no expone datos fuera del snapshot", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     await screen.findByText("Inicio de Estudiante");
     await act(async () => router.push("/estudiante/solicitudes/other-student-request"));
     await waitFor(() =>
@@ -334,7 +337,7 @@ describe("Solicitudes del estudiante", () => {
 
   test("abre el acompañamiento de una solicitud aceptada y vuelve al detalle", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     fireEvent.press(await screen.findByRole("button", { name: "Mis solicitudes" }));
     fireEvent.press(
       await screen.findByRole("button", {
@@ -346,57 +349,57 @@ describe("Solicitudes del estudiante", () => {
     fireEvent.press(screen.getByRole("button", { name: "Ver acompañamiento" }));
 
     expect(await screen.findByRole("header", { name: "Mi acompañamiento" })).toBeOnTheScreen();
-    expect(screen.getByText("accompaniments:accompaniment-demo-1")).toBeOnTheScreen();
-    expect(screen.getByText("SOL-DEMO-001")).toBeOnTheScreen();
+    expect(screen.getByText("accompaniments:primero")).toBeOnTheScreen();
+    expect(screen.getByText("SOL-PRUEBA-001")).toBeOnTheScreen();
     expect(screen.getByText("Activo")).toBeOnTheScreen();
     expect(screen.getByText("12 de agosto de 2026")).toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-DEMO-001/acompanamiento");
+    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-001/acompanamiento");
 
     fireEvent.press(screen.getByRole("button", { name: "Volver a la solicitud" }));
     expect(await screen.findByText("Necesidades de acceso")).toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-DEMO-001");
+    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-001");
   });
 
   test("vincula cada solicitud aceptada con su propio acompañamiento", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     await screen.findByText("Inicio de Estudiante");
-    await act(async () => router.push("/estudiante/solicitudes/SOL-DEMO-005"));
+    await act(async () => router.push("/estudiante/solicitudes/SOL-PRUEBA-005"));
 
     fireEvent.press(await screen.findByRole("button", { name: "Ver acompañamiento" }));
 
-    expect(await screen.findByText("accompaniments:accompaniment-demo-2")).toBeOnTheScreen();
-    expect(screen.getByText("SOL-DEMO-005")).toBeOnTheScreen();
+    expect(await screen.findByText("accompaniments:segundo")).toBeOnTheScreen();
+    expect(screen.getByText("SOL-PRUEBA-005")).toBeOnTheScreen();
     expect(screen.getByText("Pausado")).toBeOnTheScreen();
-    expect(screen.queryByText("accompaniments:accompaniment-demo-1")).not.toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-DEMO-005/acompanamiento");
+    expect(screen.queryByText("accompaniments:primero")).not.toBeOnTheScreen();
+    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-005/acompanamiento");
   });
 
   test("una solicitud sin aceptación no ofrece un acompañamiento", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     await screen.findByText("Inicio de Estudiante");
-    await act(async () => router.push("/estudiante/solicitudes/SOL-DEMO-002"));
+    await act(async () => router.push("/estudiante/solicitudes/SOL-PRUEBA-002"));
 
-    expect(await screen.findByText("SOL-DEMO-002")).toBeOnTheScreen();
+    expect(await screen.findByText("SOL-PRUEBA-002")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Ver acompañamiento" })).not.toBeOnTheScreen();
 
-    await act(async () => router.push("/estudiante/solicitudes/SOL-DEMO-002/acompanamiento"));
+    await act(async () => router.push("/estudiante/solicitudes/SOL-PRUEBA-002/acompanamiento"));
     expect(await screen.findByText("Acompañamiento no disponible")).toBeOnTheScreen();
-    expect(screen.queryByText("accompaniments:accompaniment-demo-1")).not.toBeOnTheScreen();
-    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-DEMO-002/acompanamiento");
+    expect(screen.queryByText("accompaniments:primero")).not.toBeOnTheScreen();
+    expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-002/acompanamiento");
   });
 
   test("un vínculo directo desconocido no revela acompañamientos", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+    await loginAs("Estudiante");
     await screen.findByText("Inicio de Estudiante");
     await act(async () =>
       router.push("/estudiante/solicitudes/other-student-request/acompanamiento"),
     );
 
     expect(await screen.findByText("Acompañamiento no disponible")).toBeOnTheScreen();
-    expect(screen.queryByText("accompaniments:accompaniment-demo-1")).not.toBeOnTheScreen();
+    expect(screen.queryByText("accompaniments:primero")).not.toBeOnTheScreen();
     expect(navigation.getPathname()).toBe(
       "/estudiante/solicitudes/other-student-request/acompanamiento",
     );
@@ -410,42 +413,11 @@ describe("Solicitudes del estudiante", () => {
     "%s no puede acceder a las solicitudes del estudiante",
     async (role, expectedPath, expectedTitle) => {
       const navigation = renderRouter(appDirectory);
-      fireEvent.press(await screen.findByRole("button", { name: `Entrar como ${role}` }));
+      await loginAs(`${role}`);
       await screen.findByText(expectedTitle);
       await act(async () => router.push("/estudiante/solicitudes"));
       await waitFor(() => expect(navigation.getPathname()).toBe(expectedPath));
       expect(screen.queryByText("Mis solicitudes")).not.toBeOnTheScreen();
     },
   );
-});
-
-describe("Adaptador mock de solicitudes", () => {
-  test.each([
-    ["success", "SOL-DEMO-001"],
-    ["empty", undefined],
-  ] as const)("devuelve el escenario %s", async (mode, requestId) => {
-    const snapshot = await createDemoStudentAreaReader({ mode }).readStudentArea();
-    expect(snapshot.requests[0]?.id).toBe(requestId);
-  });
-
-  test("devuelve un error controlado en modo error", async () => {
-    await expect(createDemoStudentAreaReader({ mode: "error" }).readStudentArea()).rejects.toThrow(
-      "Falla simulada al cargar las solicitudes",
-    );
-  });
-
-  test("muestra envíos de la sesión en el modo de ejemplos vacíos", async () => {
-    const store = createDemoStudentAreaStore();
-    store.addRequest({
-      id: "SOL-DEMO-006",
-      status: "received",
-      createdAt: "2026-09-28T12:00:00.000Z",
-      accessNeeds: "Comunicación escrita",
-    });
-
-    const snapshot = await createDemoStudentAreaReader({ mode: "empty", store }).readStudentArea();
-
-    expect(snapshot.requests).toMatchObject([{ id: "SOL-DEMO-006", status: "received" }]);
-    expect(snapshot.accompaniments).toEqual([]);
-  });
 });

@@ -1,13 +1,10 @@
+import { loginAs } from "./fixtures/router-dependencies";
 import path from "node:path";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react-native";
 import type { PropsWithChildren } from "react";
 import { renderRouter } from "expo-router/testing-library";
 import type { AuthSession } from "../src/domain/auth-models";
-import type { AuthPort } from "../src/application/auth-port";
-import {
-  createDemoAuthAdapter,
-  demoAuthCredentials,
-} from "../src/infrastructure/demo-auth-adapter";
+import { createAuthStub } from "./fixtures/auth";
 import { RoleHome } from "../src/presentation/components/role-home";
 import { LoginScreen as Login } from "../src/presentation/auth/login-screen";
 import {
@@ -15,13 +12,6 @@ import {
   useNavigationSession,
 } from "../src/presentation/navigation/session";
 import { internRoutes } from "../src/presentation/navigation/intern-routes";
-
-const loginProps = {
-  unassignedInternCredentials: {
-    email: "practicante-sin-asignacion@cereti.test",
-    password: "cereti-demo",
-  },
-} as const;
 
 interface Deferred<T> {
   readonly promise: Promise<T>;
@@ -46,30 +36,33 @@ const fakeSession: AuthSession = {
   },
 };
 
+function ReadyLogin() {
+  const { isRestoring } = useNavigationSession();
+  return isRestoring ? null : <Login />;
+}
+
 function SessionContent() {
-  const { session } = useNavigationSession();
+  const { session, isRestoring } = useNavigationSession();
+  if (isRestoring) return null;
   return session ? (
     <RoleHome title="Inicio ficticio" description="Sesión activa." />
   ) : (
-    <Login {...loginProps} />
+    <ReadyLogin />
   );
 }
 
-describe("autenticación mobile simulada", () => {
+describe("ciclo de sesión de Mobile", () => {
   test("volver al proveedor anterior no recupera su sesión descartada", async () => {
-    const first = createDemoAuthAdapter();
-    const second = createDemoAuthAdapter();
+    const first = createAuthStub();
+    const second = createAuthStub();
     let current = first;
     function Wrapper({ children }: PropsWithChildren) {
-      return (
-        <NavigationSessionProvider authPort={current} demoCredentials={demoAuthCredentials}>
-          {children}
-        </NavigationSessionProvider>
-      );
+      return <NavigationSessionProvider authPort={current}>{children}</NavigationSessionProvider>;
     }
     const { result, rerender } = renderHook(() => useNavigationSession(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.isRestoring).toBe(false));
     await act(async () => {
-      await result.current.signIn(demoAuthCredentials.estudiante);
+      await result.current.signInInstitutional("estudiante");
     });
     expect(result.current.status).toBe("authenticated");
     current = second;
@@ -77,76 +70,50 @@ describe("autenticación mobile simulada", () => {
     expect(result.current.session).toBeNull();
     current = first;
     rerender({});
-    expect(result.current.status).toBe("unauthenticated");
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
     expect(result.current.session).toBeNull();
   });
   test("expone loading mientras prepara el rol seleccionado", async () => {
     const result = deferred<AuthSession>();
-    const authPort: AuthPort = {
-      login: jest.fn(() => result.promise),
+    const authPort = createAuthStub({
+      signInInstitutional: jest.fn(() => result.promise),
       logout: jest.fn(async () => undefined),
-    };
+    });
 
     render(
-      <NavigationSessionProvider authPort={authPort} demoCredentials={demoAuthCredentials}>
-        <Login {...loginProps} />
+      <NavigationSessionProvider authPort={authPort}>
+        <ReadyLogin />
       </NavigationSessionProvider>,
     );
-    await act(async () => {
-      fireEvent.press(screen.getByRole("button", { name: "Entrar como Estudiante" }));
-      await Promise.resolve();
+    const loginButton = await screen.findByRole("button", {
+      name: "Continuar con cuenta @alu.uct.cl",
     });
-    expect(screen.getByText("Preparando la experiencia…")).toBeOnTheScreen();
-    expect(authPort.login).toHaveBeenCalledTimes(1);
+    await act(async () => fireEvent.press(loginButton));
+    expect(screen.getByText("Verificando tu cuenta…")).toBeOnTheScreen();
+    expect(authPort.signInInstitutional).toHaveBeenCalledTimes(1);
     await act(async () => {
       result.resolve(fakeSession);
       await result.promise;
     });
-    expect(screen.queryByText("Preparando la experiencia…")).not.toBeOnTheScreen();
-  });
-
-  test("no muestra campos de credenciales en el selector de roles", async () => {
-    render(
-      <NavigationSessionProvider
-        authPort={createDemoAuthAdapter()}
-        demoCredentials={demoAuthCredentials}
-      >
-        <Login {...loginProps} />
-      </NavigationSessionProvider>,
-    );
-    expect(screen.queryByLabelText("Correo electrónico")).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText("Contraseña")).not.toBeOnTheScreen();
-    expect(screen.getByText("Elige un rol")).toBeOnTheScreen();
-  });
-
-  test.each([
-    ["estudiante", "Estudiante"],
-    ["profesional", "Profesional"],
-    ["practicante", "Practicante"],
-    ["administrador", "Administrador"],
-  ] as const)("el mock permite iniciar sesión como %s", async (role, _label) => {
-    const authPort = createDemoAuthAdapter();
-    await expect(authPort.login(demoAuthCredentials[role])).resolves.toMatchObject({
-      user: { role },
-    });
+    expect(screen.queryByText("Verificando tu cuenta…")).not.toBeOnTheScreen();
   });
 
   test("logout usa el adapter y no limpia la sesión antes de que termine", async () => {
     const logoutResult = deferred<void>();
-    const authPort: AuthPort = {
-      login: jest.fn(async () => fakeSession),
+    const authPort = createAuthStub({
+      signInInstitutional: jest.fn(async () => fakeSession),
       logout: jest.fn(() => logoutResult.promise),
-    };
+    });
 
     render(
-      <NavigationSessionProvider authPort={authPort} demoCredentials={demoAuthCredentials}>
+      <NavigationSessionProvider authPort={authPort}>
         <SessionContent />
       </NavigationSessionProvider>,
     );
-    await act(async () => {
-      fireEvent.press(screen.getByRole("button", { name: "Entrar como Estudiante" }));
-      await Promise.resolve();
+    const loginButton = await screen.findByRole("button", {
+      name: "Continuar con cuenta @alu.uct.cl",
     });
+    await act(async () => fireEvent.press(loginButton));
     await waitFor(() => expect(screen.getByText("Inicio ficticio")).toBeOnTheScreen());
 
     const logoutButton = screen.getByRole("button", { name: "Cerrar sesión" });
@@ -164,28 +131,28 @@ describe("autenticación mobile simulada", () => {
       logoutResult.resolve(undefined);
       await logoutResult.promise;
     });
-    expect(await screen.findByText("Elige un rol")).toBeOnTheScreen();
+    expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
   });
 
   test("conserva la sesión, muestra el error y permite reintentar el logout", async () => {
     const retryResult = deferred<void>();
-    const authPort: AuthPort = {
-      login: jest.fn(async () => fakeSession),
+    const authPort = createAuthStub({
+      signInInstitutional: jest.fn(async () => fakeSession),
       logout: jest
         .fn<Promise<void>, []>()
         .mockRejectedValueOnce(new Error("Detalle interno del SDK"))
         .mockReturnValueOnce(retryResult.promise),
-    };
+    });
 
     render(
-      <NavigationSessionProvider authPort={authPort} demoCredentials={demoAuthCredentials}>
+      <NavigationSessionProvider authPort={authPort}>
         <SessionContent />
       </NavigationSessionProvider>,
     );
-    await act(async () => {
-      fireEvent.press(screen.getByRole("button", { name: "Entrar como Estudiante" }));
-      await Promise.resolve();
+    const loginButton = await screen.findByRole("button", {
+      name: "Continuar con cuenta @alu.uct.cl",
     });
+    await act(async () => fireEvent.press(loginButton));
     await waitFor(() => expect(screen.getByText("Inicio ficticio")).toBeOnTheScreen());
 
     await act(async () => {
@@ -207,37 +174,22 @@ describe("autenticación mobile simulada", () => {
       retryResult.resolve(undefined);
       await retryResult.promise;
     });
-    expect(await screen.findByText("Elige un rol")).toBeOnTheScreen();
+    expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
   });
 
-  test("muestra los dos estados de asignación del practicante", async () => {
+  test("cambiar de cuenta de Practicante descarta el listado de la sesión anterior", async () => {
     const appDirectory = path.resolve(__dirname, "../app");
     const navigation = renderRouter(appDirectory);
-    await act(async () => {
-      fireEvent.press(
-        screen.getByRole("button", { name: "Entrar como Practicante sin asignación" }),
-      );
-      await Promise.resolve();
-    });
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          "No existe una asignación válida para tu cuenta. Sólo puedes consultar acompañamientos que un profesional te haya asignado.",
-        ),
-      ).toBeOnTheScreen(),
-    );
-    expect(navigation.getPathname()).toBe(internRoutes.unassigned);
-    await act(async () => {
-      fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
-      await Promise.resolve();
-    });
-    await waitFor(() => expect(screen.getByText("Elige un rol")).toBeOnTheScreen());
-    await act(async () => {
-      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Practicante" }));
-      await Promise.resolve();
-    });
-    await waitFor(() => expect(screen.getByText("Acompañamientos asignados")).toBeOnTheScreen());
-    expect(screen.queryByText(/Consulta sólo los acompañamientos/)).not.toBeOnTheScreen();
+    await loginAs("Practicante");
+    const objective = "Organizar apoyos para participar en actividades académicas.";
+    expect(await screen.findByText(objective)).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
+    await screen.findByText("Ingresa a CERETI");
+
+    await loginAs("Practicante sin asignación");
+    expect(await screen.findByText("No tienes acompañamientos asignados")).toBeOnTheScreen();
+    expect(screen.queryByText(objective)).not.toBeOnTheScreen();
     expect(navigation.getPathname()).toBe(internRoutes.assigned);
   });
 });

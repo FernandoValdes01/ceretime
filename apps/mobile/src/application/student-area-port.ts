@@ -87,10 +87,8 @@ export interface StudentAreaReader {
   subscribe?(onChange: () => void): () => void;
 }
 
-/** Envío de contenido completo con el adaptador del modo de ingreso. */
+/** Envío de una solicitud del Estudiante. */
 export interface StudentRequestSubmitter {
-  /** Verdadero solo si el envío llega al servidor; sin indicarlo, la interfaz avisa que es una simulación. */
-  readonly persistsToServer?: boolean;
   readonly requestActions?: StudentRequestActions;
   submitStudentRequest(
     command: SubmitStudentRequestCommand,
@@ -99,8 +97,6 @@ export interface StudentRequestSubmitter {
 
 /** Acciones inyectadas; una respuesta confirma solamente la escritura del adaptador elegido. */
 export interface StudentRequestActions {
-  /** Verdadero solo si las acciones llegan al servidor; sin indicarlo, la interfaz avisa que son de prueba. */
-  readonly persistsToServer?: boolean;
   execute(command: StudentRequestActionCommand): Promise<StudentRequest>;
 }
 

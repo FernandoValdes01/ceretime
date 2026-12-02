@@ -30,7 +30,7 @@ Entrega del 4 de noviembre de 2026 en `jmunoz/ti4-fix-coherencia-mobile`, autori
 | Habilitar cuentas                                 | `administrator-users-screen` → `useAdministratorAccounts`                          | `AdministratorAccountsPort` → adaptador demo                      | Habilitación ficticia separada de la asignación de acompañamientos. No concede acceso general al Administrador.                                            |
 | Preferencias y voz                                | Proveedores existentes                                                             | Almacenamiento local y adaptadores nativos existentes             | Código conservado. Su ejecución nativa no se comprobó en esta pasada.                                                                                      |
 
-El escenario local ahora comparte las solicitudes creadas entre Estudiante y Profesional y conserva el vínculo al acompañamiento aceptado en ambos roles. El reinicio desde el acceso reemplaza los almacenes y adaptadores del escenario; el [guion de demostración](demostracion.md) delimita el recorrido. No hay sincronización ni persistencia remota. Importar tipos de Convex permite verificar formas de datos, pero no establece una conexión de red.
+El escenario local ahora comparte las solicitudes creadas entre Estudiante y Profesional y conserva el vínculo al acompañamiento aceptado en ambos roles. El reinicio desde el acceso reemplaza los almacenes y adaptadores del escenario. No hay sincronización ni persistencia remota. Importar tipos de Convex permite verificar formas de datos, pero no establece una conexión de red.
 
 ## Contratos existentes que TI2 debe preservar
 

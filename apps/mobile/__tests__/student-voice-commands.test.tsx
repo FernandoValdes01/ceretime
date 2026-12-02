@@ -1,9 +1,10 @@
+import { loginAs } from "./fixtures/router-dependencies";
 import path from "node:path";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import type { SpeechRecognitionResult } from "@/application/speech-port";
 
 jest.mock("../src/composition/mobile-dependencies", () => {
-  const actual = jest.requireActual("../src/composition/mobile-dependencies");
+  const actual = jest.requireActual("./fixtures/router-dependencies");
   const recognize = jest.fn();
   const stop = jest.fn().mockResolvedValue(undefined);
   return {
@@ -27,7 +28,7 @@ const appDirectory = path.resolve(__dirname, "../app");
 
 async function enterStudent() {
   const navigation = renderRouter(appDirectory);
-  fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+  await loginAs("Estudiante");
   await waitFor(() => expect(navigation.getPathname()).toBe("/estudiante"));
   return navigation;
 }

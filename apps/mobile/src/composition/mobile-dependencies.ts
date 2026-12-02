@@ -1,6 +1,6 @@
-import { createDemoStudentAvailabilityAdapter } from "../infrastructure/demo-student-availability-adapter";
 import { createConvexStudentAvailabilityAdapter } from "../infrastructure/convex-student-availability-adapter";
 import { createConvexProfessionalAgendaReader } from "../infrastructure/convex-professional-agenda-reader";
+import type { StudentIdentity } from "../domain/student-area-models";
 import type { AuthPort } from "../application/auth-port";
 import {
   createAuthTokenSupplier,
@@ -8,86 +8,21 @@ import {
 } from "../infrastructure/convex-authentication";
 import { createInstitutionalAuthClient } from "../infrastructure/institutional-auth-client";
 import { createMobileConvexClient, type MobileConvexClient } from "../infrastructure/convex-client";
-import {
-  createDemoAuthAdapter,
-  demoAuthCredentials,
-  unassignedInternCredentials,
-} from "../infrastructure/demo-auth-adapter";
-import { createDemoAdministratorAccountsAdapter } from "../infrastructure/demo-administrator-accounts-adapter";
-import { createDemoProfessionalAgendaReader } from "../infrastructure/demo-professional-agenda-reader";
-import { createDemoProfessionalAccompanimentReader } from "../infrastructure/demo-professional-accompaniment-reader";
-import { createDemoProfessionalAccompanimentStore } from "../infrastructure/demo-professional-accompaniment-data";
-import { createDemoProfessionalReviewAdapter } from "../infrastructure/demo-professional-review-adapter";
-import { createDemoInternAccompanimentReader } from "../infrastructure/demo-intern-accompaniment-reader";
 import { createLocalAccessibilityPreferencesAdapter } from "../infrastructure/local-accessibility-preferences-adapter";
 import { createNativeSpeechAdapter } from "../infrastructure/native-speech-adapter";
 import { createNativeSpeechRecognitionAdapter } from "../infrastructure/native-speech-recognition-adapter";
-import { createDemoStudentAreaReader } from "../infrastructure/demo-student-area-reader";
-import { createDemoStudentRequestSubmitter } from "../infrastructure/demo-student-request-submitter";
-import { createDemoStudentAreaStore } from "../infrastructure/demo-student-area-store";
 import { createConvexAdministratorAccountsAdapter } from "../infrastructure/convex-administrator-accounts-adapter";
-import { createSessionStudentAreaReader } from "../infrastructure/convex-student-area-reader";
+import {
+  createConvexStudentAreaReader,
+  createSessionStudentAreaReader,
+} from "../infrastructure/convex-student-area-reader";
 import { createConvexStudentRequestSubmitter } from "../infrastructure/convex-student-request-submitter";
 import { createConvexProfessionalReviewAdapter } from "../infrastructure/convex-professional-review-adapter";
 import { createConvexProfessionalAccompanimentReader } from "../infrastructure/convex-professional-accompaniment-reader";
 import { createConvexPractitionerAccompanimentReader } from "../infrastructure/convex-practitioner-accompaniment-reader";
 
-type DemoReadMode = "success" | "empty" | "error";
-
-// Las variables EXPO_PUBLIC_* permiten forzar estados vacíos, errores o demoras para probar la interfaz.
-function readDemoMode(value: string | undefined): DemoReadMode {
-  return value === "empty" || value === "error" ? value : "success";
-}
-
-function readDelayMs(value: string | undefined): number {
-  const delay = Number.parseInt(value ?? "0", 10);
-  return Number.isFinite(delay) && delay > 0 ? delay : 0;
-}
-
-// Las claves públicas conservan «PRACTITIONER» para no romper los .env existentes.
-const internDemoMode = process.env.EXPO_PUBLIC_PRACTITIONER_ACCOMPANIMENT_MODE;
-const internDemoDelay = process.env.EXPO_PUBLIC_PRACTITIONER_ACCOMPANIMENT_DELAY_MS;
-
-// Crea los adaptadores con datos de demostración; `resetDemo` los vuelve a crear para reiniciar el estado.
-export function createDemoDataDependencies() {
-  const demoStudentAreaStore = createDemoStudentAreaStore();
-  const professionalAccompanimentStore = createDemoProfessionalAccompanimentStore();
-  return {
-    studentAvailabilityPort: createDemoStudentAvailabilityAdapter(),
-    studentAreaReader: createDemoStudentAreaReader({
-      delayMs: readDelayMs(process.env.EXPO_PUBLIC_STUDENT_AREA_DELAY_MS),
-      mode: readDemoMode(process.env.EXPO_PUBLIC_STUDENT_AREA_DEMO_MODE),
-      store: demoStudentAreaStore,
-    }),
-    studentRequestSubmitter: createDemoStudentRequestSubmitter({
-      failureMode:
-        process.env.EXPO_PUBLIC_STUDENT_REQUEST_DEMO_MODE === "fail-once" ? "once" : "never",
-      store: demoStudentAreaStore,
-    }),
-    administratorAccountsPort: createDemoAdministratorAccountsAdapter(),
-    professionalAgendaReader: createDemoProfessionalAgendaReader(),
-    professionalAccompanimentReader: createDemoProfessionalAccompanimentReader({
-      delayMs: readDelayMs(process.env.EXPO_PUBLIC_PROFESSIONAL_ACCOMPANIMENT_DELAY_MS),
-      mode: readDemoMode(process.env.EXPO_PUBLIC_PROFESSIONAL_ACCOMPANIMENT_MODE),
-      store: professionalAccompanimentStore,
-    }),
-    professionalReviewPort: createDemoProfessionalReviewAdapter({
-      accompanimentStore: professionalAccompanimentStore,
-      studentStore: demoStudentAreaStore,
-    }),
-    internAccompanimentReader: createDemoInternAccompanimentReader({
-      delayMs: readDelayMs(internDemoDelay),
-      mode: readDemoMode(internDemoMode),
-    }),
-  };
-}
-
 const convexSiteUrl = process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.trim();
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL?.trim();
-
-// Los escenarios ficticios se conservan para las pruebas de pantallas.
-export const authMode: "institutional" | "demo" =
-  process.env.NODE_ENV === "test" && !convexSiteUrl && !convexUrl ? "demo" : "institutional";
 
 let institutionalAuth:
   | {
@@ -110,13 +45,14 @@ function getInstitutionalAuth() {
   return institutionalAuth;
 }
 
-function createDataDependencies(): DataDependencies {
-  if (authMode === "demo") return createDemoDataDependencies();
+function createDataDependencies() {
   const client = lazyConvexClient();
   const professionalAccompanimentReader = createConvexProfessionalAccompanimentReader(client);
   return {
     studentAvailabilityPort: createConvexStudentAvailabilityAdapter(client),
     studentAreaReader: createSessionStudentAreaReader(client),
+    createStudentAreaReader: ({ id, displayName, email }: StudentIdentity) =>
+      createConvexStudentAreaReader({ client, student: { id, displayName, email } }),
     studentRequestSubmitter: createConvexStudentRequestSubmitter({ client }),
     administratorAccountsPort: createConvexAdministratorAccountsAdapter(client),
     professionalAgendaReader: createConvexProfessionalAgendaReader(
@@ -139,7 +75,6 @@ function lazyConvexClient(): MobileConvexClient {
 }
 
 function createAuthPort(): AuthPort {
-  if (authMode === "demo") return createDemoAuthAdapter();
   const { authClient, tokens } = getInstitutionalAuth();
   return createConvexAuthAdapter({ authClient, convexClient: lazyConvexClient(), tokens });
 }
@@ -150,21 +85,13 @@ export const mobileDependencies = {
   speechPort: createNativeSpeechAdapter(),
   speechRecognitionPort: createNativeSpeechRecognitionAdapter(),
   authPort: createAuthPort(),
-  demoCredentials: demoAuthCredentials,
-  unassignedInternCredentials,
-  resetDemo(): void {
-    Object.assign(mobileDependencies, createDataDependencies());
-  },
 };
 
 let convexClient: MobileConvexClient | undefined;
 
 export function getMobileConvexClient(): MobileConvexClient {
   convexClient ??= createMobileConvexClient(convexUrl, {
-    getAuthToken:
-      authMode === "institutional" ? getInstitutionalAuth().tokens.getAuthToken : undefined,
+    getAuthToken: getInstitutionalAuth().tokens.getAuthToken,
   });
   return convexClient;
 }
-
-type DataDependencies = ReturnType<typeof createDemoDataDependencies>;

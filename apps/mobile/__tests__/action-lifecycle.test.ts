@@ -1,12 +1,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type { ProfessionalReviewPort } from "@/application/professional-review-port";
-import { createDemoProfessionalReviewAdapter } from "@/infrastructure/demo-professional-review-adapter";
+import { receivedRequest, reviewStarted } from "./fixtures/router-dependencies";
 import { useProfessionalReview } from "@/presentation/hooks/use-professional-review";
 
 test("no duplica acciones sobre una solicitud ni aplica una respuesta de otro adaptador", async () => {
-  const adapter = createDemoProfessionalReviewAdapter();
-  const rows = await adapter.readProfessionalRequests();
-  const receipt = await adapter.performProfessionalRequestAction(rows[0].id, "startReview");
+  const rows = [receivedRequest];
+  const receipt = reviewStarted;
   let finish!: (result: typeof receipt) => void;
   const pending = new Promise<typeof receipt>((resolve) => {
     finish = resolve;

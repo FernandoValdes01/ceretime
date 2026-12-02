@@ -1,6 +1,7 @@
+import { UserFacingError } from "@/application/user-facing-error";
+import { accountsPort, loginAs, pendingAccount } from "./fixtures/router-dependencies";
 import type { AdministratorAccountsPort } from "@/application/administrator-accounts-port";
 import { mobileDependencies } from "@/composition/mobile-dependencies";
-import { createDemoAdministratorAccountsAdapter } from "@/infrastructure/demo-administrator-accounts-adapter";
 import { useAdministratorAccount } from "@/presentation/hooks/use-administrator-accounts";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
@@ -17,7 +18,7 @@ const appDirectory = path.resolve(__dirname, "../app");
 
 async function openAccounts() {
   const navigation = renderRouter(appDirectory);
-  fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
+  await loginAs("Administrador");
   fireEvent.press(await screen.findByRole("button", { name: "Abrir cuentas de personal" }));
   await screen.findByRole("header", { name: "Cuentas de personal" });
   return navigation;
@@ -25,6 +26,15 @@ async function openAccounts() {
 
 describe("cuentas de personal del Administrador", () => {
   test("una cuenta pendiente se habilita y el detalle muestra el nuevo estado desde el servidor", async () => {
+    const port = mobileDependencies.administratorAccountsPort;
+    const enabled = {
+      account: { ...pendingAccount, status: "enabled" as const },
+      history: [{ id: "enable-1", enabledAt: Date.UTC(2026, 10, 5), enabledByName: "Laura Núñez" }],
+    };
+    const readAccount = jest.spyOn(port, "readStaffAccount");
+    const enable = jest.spyOn(port, "enableStaffAccount").mockImplementation(async () => {
+      readAccount.mockResolvedValue(enabled);
+    });
     const navigation = await openAccounts();
 
     fireEvent.press(await screen.findByRole("button", { name: /Alex Rojas/ }));
@@ -34,26 +44,57 @@ describe("cuentas de personal del Administrador", () => {
     fireEvent.press(screen.getByRole("button", { name: "Habilitar cuenta" }));
 
     expect(await screen.findByText("La cuenta quedó habilitada.")).toBeOnTheScreen();
+    expect(enable).toHaveBeenCalledWith(pendingAccount.id);
     expect(await screen.findByLabelText("Estado: Habilitada")).toBeOnTheScreen();
     expect(screen.getByText(/Habilitada el .* por Laura Núñez/)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Revocar acceso" })).toBeOnTheScreen();
   });
 
   test("la revocación guarda el motivo en el historial y deja habilitar de nuevo", async () => {
+    const port = mobileDependencies.administratorAccountsPort;
+    const account = { ...pendingAccount, status: "enabled" as const };
+    const event = { id: "enable-1", enabledAt: Date.UTC(2026, 10, 5) };
+    const readAccount = jest
+      .spyOn(port, "readStaffAccount")
+      .mockResolvedValue({ account, history: [event] });
+    const revoke = jest.spyOn(port, "revokeStaffAccount").mockImplementation(async () => {
+      readAccount.mockResolvedValue({
+        account: { ...account, status: "revoked" },
+        history: [
+          { ...event, revokedAt: Date.UTC(2026, 10, 6), revocationReason: "Término del convenio" },
+        ],
+      });
+    });
     await openAccounts();
 
-    fireEvent.press(await screen.findByRole("button", { name: /Valentina Rojas/ }));
+    fireEvent.press(await screen.findByRole("button", { name: /Alex Rojas/ }));
     fireEvent.press(await screen.findByRole("button", { name: "Revocar acceso" }));
     fireEvent.changeText(screen.getByLabelText("Motivo de la revocación"), "Término del convenio");
     fireEvent.press(screen.getByRole("button", { name: "Confirmar revocación" }));
 
     expect(await screen.findByText("La cuenta quedó revocada.")).toBeOnTheScreen();
+    expect(revoke).toHaveBeenCalledWith(account.id, "Término del convenio");
     expect(await screen.findByLabelText("Estado: Revocada")).toBeOnTheScreen();
     expect(screen.getByText("Motivo: Término del convenio")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Habilitar de nuevo" })).toBeOnTheScreen();
   });
 
   test("revocar la propia cuenta se rechaza con su motivo y la cuenta no cambia", async () => {
+    const port = mobileDependencies.administratorAccountsPort;
+    const admin = {
+      ...pendingAccount,
+      id: "admin-1",
+      displayName: "Laura Núñez",
+      role: "admin" as const,
+      status: "enabled" as const,
+    };
+    jest
+      .spyOn(port, "readStaffAccounts")
+      .mockImplementation(async (role) => (role === "admin" ? [admin] : [pendingAccount]));
+    jest.spyOn(port, "readStaffAccount").mockResolvedValue({ account: admin, history: [] });
+    jest
+      .spyOn(port, "revokeStaffAccount")
+      .mockRejectedValue(new UserFacingError("No puedes revocar tu propia cuenta."));
     await openAccounts();
 
     fireEvent.press(screen.getByRole("button", { name: "Administradores" }));
@@ -74,7 +115,7 @@ describe("cuentas de personal del Administrador", () => {
       .mockRejectedValue({ data: { code: "unauthorized", message: "No autorizado" } });
     try {
       renderRouter(appDirectory);
-      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Administrador" }));
+      await loginAs("Administrador");
       fireEvent.press(await screen.findByRole("button", { name: "Abrir cuentas de personal" }));
 
       expect(await screen.findByRole("header", { name: "Acceso denegado" })).toBeOnTheScreen();
@@ -92,7 +133,7 @@ describe("cuentas de personal del Administrador", () => {
     );
     try {
       const navigation = renderRouter(appDirectory);
-      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Estudiante" }));
+      await loginAs("Estudiante");
       await screen.findByText("Inicio de Estudiante");
       readAccounts.mockClear();
 
@@ -112,7 +153,7 @@ describe("cuentas de personal del Administrador", () => {
 
 describe("acciones sobre una cuenta", () => {
   test("una segunda pulsación mientras la primera sigue en curso no repite la habilitación", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
+    const adapter = accountsPort();
     let finish!: () => void;
     const enableStaffAccount = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     const port: AdministratorAccountsPort = { ...adapter, enableStaffAccount };
@@ -136,7 +177,7 @@ describe("acciones sobre una cuenta", () => {
   });
 
   test("un rechazo de permiso al actuar se distingue de un fallo y no cambia nada", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
+    const adapter = accountsPort();
     const onChanged = jest.fn();
     const port: AdministratorAccountsPort = {
       ...adapter,
@@ -156,7 +197,7 @@ describe("acciones sobre una cuenta", () => {
   });
 
   test("un error inesperado se oculta tras un mensaje propio y el reintento funciona", async () => {
-    const adapter = createDemoAdministratorAccountsAdapter();
+    const adapter = accountsPort();
     const onChanged = jest.fn();
     const enableStaffAccount = jest
       .fn()

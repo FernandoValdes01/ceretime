@@ -21,11 +21,6 @@ export interface DemoAccessAccount {
   readonly email: string;
 }
 
-export interface AuthCredentials {
-  readonly email: string;
-  readonly password: string;
-}
-
 export interface AssignedAccompanimentSummary {
   readonly id: string;
   readonly title: string;

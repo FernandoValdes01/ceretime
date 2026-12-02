@@ -68,7 +68,7 @@ Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege la
 
 - Agrega las pantallas de cada rol dentro de su carpeta. El control del layout superior cubre las rutas nuevas de esa carpeta.
 - Mantén componentes reutilizables y estado de navegación en `src/presentation/`, fuera de `app/`, para que Expo Router no los convierta en rutas.
-- El punto de composición inyecta la sesión institucional y los adaptadores de Convex. Las pruebas inyectan perfiles y adaptadores ficticios.
+- El punto de composición inyecta la sesión institucional y los adaptadores de Convex. Las pruebas de navegación inyectan sesiones y respuestas controladas.
 - Los identificadores de `roles.ts` son locales a la navegación. No definen contratos compartidos con el backend.
 - El acceso de prueba de [la evaluación](../../docs/operaciones/acceso-de-prueba.md) también funciona en Mobile. Después del ingreso con Google, a quien figura en `DEMO_ALLOWED_EMAILS` se le muestra «Acceso de prueba»: cada botón reemplaza su sesión por la cuenta ficticia de un rol y «Seguir con mi cuenta» abre su portal. Para volver a elegir, cierra sesión y entra otra vez con tu cuenta.
 - Esta protección controla la navegación del cliente. Convex autoriza cada operación.
@@ -130,7 +130,7 @@ la identidad de la cuenta autenticada.
 
 ## Envío de solicitudes
 
-Durante el envío, los campos y las acciones quedan deshabilitados. Si el envío falla, los campos vuelven a quedar editables. Cuando Convex confirma el registro, la pantalla muestra el comprobante. Las pruebas de Jest usan los adaptadores ficticios para cubrir los estados de carga, error y éxito.
+Durante el envío, los campos y las acciones quedan deshabilitados. Si el envío falla, los campos vuelven a quedar editables. Cuando Convex confirma el registro, la pantalla muestra el comprobante. Las pruebas de Jest cubren los estados de carga, error y éxito con respuestas controladas.
 
 La presentación toma como referencia **Inicio - Portal Estudiante (Móvil)** del [proyecto de Stitch](https://stitch.withgoogle.com/projects/9057834843157775417), pantalla `8eba1da09323417bac7d8f939c65ea79`. No hay una vista específica de Nueva solicitud: el flujo de estudiante adapta la tipografía Fira Sans, los colores y las superficies al formulario de TI4-8, sin incorporar agendas, perfiles ni datos de los mockups de otros roles.
 Los tokens utilizados viven en `tailwind.config.js` y sólo se aplican al flujo del
@@ -162,7 +162,7 @@ Para verificar el formulario:
 7. Volver al inicio, cambiar de rol y verificar que otros roles no abren la ruta.
 8. En dispositivo, comprobar teclado, desplazamiento, etiquetas accesibles y texto ampliado. Adjuntar evidencia al PR identificando el commit probado.
 
-Las pruebas `student-request.test.tsx` y `student-request-demo-mode.test.tsx` ejercitan las rutas reales, el contrato con tipos, el adaptador configurable y la prevención de doble envío. También deben seguir pasando las pruebas de navegación de TI4-6.
+Las pruebas de solicitudes comprueban las rutas, la recuperación tras un fallo y la prevención de doble envío.
 
 ## Listado y detalle de solicitudes: TI4-19
 

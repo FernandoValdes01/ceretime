@@ -1,16 +1,9 @@
 import type {
-  AuthCredentials,
   AuthRole,
   AuthSession,
   DemoAccessAccount,
   InstitutionalPopulation,
 } from "../domain/auth-models";
-
-// Ingreso local con datos ficticios (`createDemoAuthAdapter`); no persiste nada fuera del provider.
-export interface DemoAuthPort {
-  login(credentials: AuthCredentials): Promise<AuthSession>;
-  logout(session: AuthSession | null): Promise<void>;
-}
 
 // Ingreso real con la cuenta institucional. El servidor decide el rol y la sesión sobrevive al cierre de la app.
 export interface InstitutionalAuthPort {
@@ -25,8 +18,4 @@ export interface InstitutionalAuthPort {
   signInDemo(role: AuthRole): Promise<AuthSession | null>;
 }
 
-export type AuthPort = DemoAuthPort | InstitutionalAuthPort;
-
-export function isInstitutionalAuthPort(port: AuthPort): port is InstitutionalAuthPort {
-  return "signInInstitutional" in port;
-}
+export type AuthPort = InstitutionalAuthPort;

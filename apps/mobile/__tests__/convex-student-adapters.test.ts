@@ -1,4 +1,3 @@
-import { studentRequestSubmissionMessages } from "../src/presentation/estudiante/student-request-submission-messages";
 import { ConvexError } from "convex/values";
 import { getFunctionName, type FunctionReference } from "convex/server";
 
@@ -309,14 +308,5 @@ describe("envío y acciones estudiantiles sobre Convex", () => {
       .catch((caught: unknown) => caught);
 
     expect((error as Error).message).not.toContain("interno");
-  });
-});
-
-describe("textos del envío según el adaptador", () => {
-  it("el envío real no se presenta como simulación y el demo sí", () => {
-    const { client } = fakeClient({});
-    expect(createConvexStudentRequestSubmitter({ client }).persistsToServer).toBe(true);
-    expect(studentRequestSubmissionMessages(false).success).toBe("Solicitud enviada.");
-    expect(studentRequestSubmissionMessages(true).success).toBe("Solicitud ficticia enviada.");
   });
 });

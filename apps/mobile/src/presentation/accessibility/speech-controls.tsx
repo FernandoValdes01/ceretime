@@ -18,9 +18,8 @@ import {
 
 function submissionSpeechText(
   submission: Pick<StudentRequestSubmissionState, "status" | "receipt">,
-  simulated: boolean,
 ): string {
-  const messages = studentRequestSubmissionMessages(simulated);
+  const messages = studentRequestSubmissionMessages;
   switch (submission.status) {
     case "submitting":
     case "error":
@@ -38,16 +37,11 @@ function submissionSpeechText(
 export function StudentRequestSpeechControls({
   speechPort,
   submission,
-  simulated = true,
 }: {
   readonly speechPort: SpeechPort;
   readonly submission: Pick<StudentRequestSubmissionState, "status" | "receipt">;
-  /** Falso cuando el envío llegó al servidor real. */
-  readonly simulated?: boolean;
 }) {
-  return (
-    <SpeechControls speechPort={speechPort} text={submissionSpeechText(submission, simulated)} />
-  );
+  return <SpeechControls speechPort={speechPort} text={submissionSpeechText(submission)} />;
 }
 
 // Consulta el estado del lector y coordina cada solicitud de voz; las versiones descartan respuestas obsoletas.

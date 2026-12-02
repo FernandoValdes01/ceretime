@@ -1,16 +1,10 @@
+import { loginAs } from "./fixtures/router-dependencies";
 import path from "node:path";
 import { router } from "expo-router";
 import { act, render } from "@testing-library/react-native";
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import type { ProfessionalAccompaniment } from "../src/domain/professional-accompaniment-models";
-import { AccompanimentAccessDeniedError } from "../src/domain/accompaniment-access-denied-error";
-import { createDemoProfessionalAccompanimentReader } from "../src/infrastructure/demo-professional-accompaniment-reader";
-import {
-  createDemoProfessionalAccompanimentStore,
-  demoOtherProfessionalAccompaniments,
-} from "../src/infrastructure/demo-professional-accompaniment-data";
-import { createDemoProfessionalReviewAdapter } from "../src/infrastructure/demo-professional-review-adapter";
 import { ProfessionalAccompanimentsContent } from "../src/presentation/profesional/professional-accompaniments-screen";
 import { ProfessionalAccompanimentDetailContent } from "../src/presentation/profesional/professional-accompaniment-detail-screen";
 
@@ -22,61 +16,6 @@ const accompaniment: ProfessionalAccompaniment = {
   objective: "Coordinar apoyos para participar en las evaluaciones del semestre.",
   status: "active",
 };
-
-describe("lector de acompañamientos del Profesional", () => {
-  test("devuelve sólo el conjunto autorizado", async () => {
-    const reader = createDemoProfessionalAccompanimentReader();
-    const accompaniments = await reader.readAccompaniments();
-
-    expect(accompaniments).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: "ACO-PRO-001" })]),
-    );
-    expect(accompaniments).not.toEqual(
-      expect.arrayContaining(
-        demoOtherProfessionalAccompaniments.map(({ id }) => expect.objectContaining({ id })),
-      ),
-    );
-    await expect(reader.readAccompaniment("ACO-PRO-001")).resolves.toEqual(
-      expect.objectContaining({ id: "ACO-PRO-001", studentName: "Camila Muñoz" }),
-    );
-    await expect(reader.readAccompaniment("ACO-OTRO-PROFESIONAL-001")).rejects.toBeInstanceOf(
-      AccompanimentAccessDeniedError,
-    );
-    await expect(reader.readAccompaniment("ACO-NO-EXISTE")).rejects.toThrow(
-      "No puedes acceder a este acompañamiento.",
-    );
-  });
-
-  test("expone escenarios vacío y error controlado", async () => {
-    await expect(
-      createDemoProfessionalAccompanimentReader({ mode: "empty" }).readAccompaniments(),
-    ).resolves.toEqual([]);
-    await expect(
-      createDemoProfessionalAccompanimentReader({ mode: "error" }).readAccompaniments(),
-    ).rejects.toThrow("No pudimos cargar tus acompañamientos.");
-    await expect(
-      createDemoProfessionalAccompanimentReader({ mode: "error" }).readAccompaniment("ACO-PRO-001"),
-    ).rejects.toThrow("No pudimos cargar el acompañamiento.");
-  });
-
-  test("comparte el acompañamiento creado al aceptar una solicitud", async () => {
-    const store = createDemoProfessionalAccompanimentStore([]);
-    const reader = createDemoProfessionalAccompanimentReader({ store });
-    const reviewAdapter = createDemoProfessionalReviewAdapter({ accompanimentStore: store });
-
-    await reviewAdapter.performProfessionalRequestAction("SOL-PRO-003", "accept", {
-      objective: "Acordar apoyos accesibles",
-    });
-
-    await expect(reader.readAccompaniments()).resolves.toEqual([
-      expect.objectContaining({
-        id: "ACO-SOL-PRO-003",
-        studentName: "Estudiante",
-        objective: "Acordar apoyos accesibles",
-      }),
-    ]);
-  });
-});
 
 describe("pantalla de acompañamientos del Profesional", () => {
   test("muestra sólo los datos mínimos y convierte toda la tarjeta en navegación", () => {
@@ -177,10 +116,7 @@ describe("pantalla de acompañamientos del Profesional", () => {
 
   test("permite navegar desde el listado al detalle autorizado", async () => {
     const navigation = renderRouter(appDirectory);
-    await act(async () => {
-      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Profesional" }));
-      await Promise.resolve();
-    });
+    await loginAs("Profesional");
 
     await act(async () => {
       router.push("/profesional/acompanamientos");
@@ -211,10 +147,7 @@ describe("pantalla de acompañamientos del Profesional", () => {
 
   test("deniega enlaces directos a acompañamientos ajenos o inexistentes", async () => {
     const navigation = renderRouter(appDirectory);
-    await act(async () => {
-      fireEvent.press(await screen.findByRole("button", { name: "Entrar como Profesional" }));
-      await Promise.resolve();
-    });
+    await loginAs("Profesional");
 
     await act(async () => {
       router.push({

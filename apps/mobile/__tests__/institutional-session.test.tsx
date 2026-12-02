@@ -4,7 +4,6 @@ import type { PropsWithChildren } from "react";
 import type { InstitutionalAuthPort } from "../src/application/auth-port";
 import { UserFacingError } from "../src/application/user-facing-error";
 import type { AuthSession, DemoAccessAccount } from "../src/domain/auth-models";
-import { demoAuthCredentials } from "../src/infrastructure/demo-auth-adapter";
 import { LoginScreen } from "../src/presentation/auth/login-screen";
 import {
   NavigationSessionProvider,
@@ -50,11 +49,7 @@ function createPort(overrides: Partial<InstitutionalAuthPort> = {}) {
 
 function renderSession(port: InstitutionalAuthPort) {
   function Wrapper({ children }: PropsWithChildren) {
-    return (
-      <NavigationSessionProvider authPort={port} demoCredentials={demoAuthCredentials}>
-        {children}
-      </NavigationSessionProvider>
-    );
+    return <NavigationSessionProvider authPort={port}>{children}</NavigationSessionProvider>;
   }
   return renderHook(() => useNavigationSession(), { wrapper: Wrapper });
 }
@@ -165,17 +160,6 @@ describe("sesión institucional", () => {
     expect(result.current.error).toBe("No pudimos iniciar sesión con tu cuenta institucional.");
   });
 
-  test("las credenciales de demostración nunca abren una cuenta ficticia", async () => {
-    const { result } = renderSession(createPort());
-    await waitFor(() => expect(result.current.isRestoring).toBe(false));
-
-    await act(async () => {
-      await expect(result.current.signIn(demoAuthCredentials.administrador)).resolves.toBe(false);
-      await expect(result.current.selectRole("administrador")).resolves.toBe(false);
-    });
-    expect(result.current.session).toBeNull();
-  });
-
   test("cerrar sesión llama al puerto y no conserva datos de la cuenta", async () => {
     const port = createPort({ restoreSession: jest.fn(async () => professionalSession) });
     const { result } = renderSession(port);
@@ -194,11 +178,8 @@ describe("sesión institucional", () => {
 describe("pantalla de ingreso institucional", () => {
   function renderLogin(port: InstitutionalAuthPort) {
     return render(
-      <NavigationSessionProvider authPort={port} demoCredentials={demoAuthCredentials}>
-        <LoginScreen
-          mode="institutional"
-          unassignedInternCredentials={demoAuthCredentials.practicante}
-        />
+      <NavigationSessionProvider authPort={port}>
+        <LoginScreen />
       </NavigationSessionProvider>,
     );
   }

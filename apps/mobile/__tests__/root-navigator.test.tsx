@@ -3,7 +3,6 @@ import { AccessibilityInfo, Button } from "react-native";
 
 import type { InstitutionalAuthPort } from "../src/application/auth-port";
 import type { AuthSession, DemoAccessAccount } from "../src/domain/auth-models";
-import { demoAuthCredentials } from "../src/infrastructure/demo-auth-adapter";
 import { RootNavigator } from "../src/presentation/navigation/root-navigator";
 import {
   NavigationSessionProvider,
@@ -31,7 +30,7 @@ function renderNavigator(
     signInDemo: jest.fn(async () => null),
   };
   return render(
-    <NavigationSessionProvider authPort={port} demoCredentials={demoAuthCredentials}>
+    <NavigationSessionProvider authPort={port}>
       <SignInButton />
       <RootNavigator />
     </NavigationSessionProvider>,
