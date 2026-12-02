@@ -25,6 +25,7 @@ import {
 } from "../../domain/errors/api_error";
 import {
   authorizeAppointmentCalendar,
+  authorizeAppointmentCalendarFile,
   type AuthorizableAppointment,
   type AuthorizationReader,
 } from "../authorization/authorize";
@@ -32,6 +33,8 @@ import { getCalendarLinkStatus, type CalendarLinkMetadataReader } from "./calend
 
 /** Fila de atención que necesita el calendario, ya autorizada por pertenencia. */
 export type CalendarAppointmentRow = AuthorizableAppointment & {
+  /** Profesionales de la atención distintos del responsable, para el `.ics`. */
+  readonly additionalProfessionalIds: readonly string[];
   readonly status: AppointmentStatus;
   readonly startAt: number;
   readonly endAt: number;
@@ -146,6 +149,35 @@ export async function loadCalendarAppointment(
     privacyCategory: "calendar",
   });
   if (grant.status === "error") return null;
+  return toCalendarAppointmentContext(appointment);
+}
+
+/**
+ * Carga la atención para su `.ics` y autoriza al Estudiante dueño o a
+ * cualquiera de sus profesionales. Lo ajeno o inexistente responde `null`
+ * igual que en `loadCalendarAppointment`.
+ */
+export async function loadCalendarFileAppointment(
+  deps: {
+    readonly auth: AuthorizationReader;
+    readonly appointments: Pick<CalendarAppointmentReader, "getAppointment">;
+  },
+  input: { readonly tokenIdentifier: string | null; readonly appointmentId: string },
+): Promise<CalendarAppointmentContext | null> {
+  const appointment = await deps.appointments.getAppointment(input.appointmentId);
+  if (appointment === null) return null;
+  const grant = await authorizeAppointmentCalendarFile(deps.auth, {
+    tokenIdentifier: input.tokenIdentifier,
+    appointment,
+    privacyCategory: "calendar",
+  });
+  if (grant.status === "error") return null;
+  return toCalendarAppointmentContext(appointment);
+}
+
+function toCalendarAppointmentContext(
+  appointment: CalendarAppointmentRow,
+): CalendarAppointmentContext {
   const reference =
     appointment.calendarEventId === undefined
       ? null

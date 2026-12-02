@@ -29,29 +29,15 @@ export async function readAllKeysetPages<Item, Cursor extends string>(
     hasMore: boolean;
     lastId: Cursor | null;
   }>,
-  pageSize = PAGE_SIZE,
 ): Promise<Item[]> {
   const items: Item[] = [];
   let after: Cursor | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await readPage(pageSize, after);
+    const result = await readPage(PAGE_SIZE, after);
     items.push(...result.items);
     if (!result.hasMore) return items;
     if (!result.lastId || result.lastId === after) break;
     after = result.lastId;
   }
   throw new Error(tooManyPagesMessage);
-}
-
-export function readAllCursorPages<Item>(
-  readPage: (
-    limit: number,
-    cursor: string | undefined,
-  ) => Promise<{ items: readonly Item[]; hasMore: boolean; nextCursor: string | null }>,
-  pageSize = PAGE_SIZE,
-): Promise<Item[]> {
-  return readAllKeysetPages(async (limit, after) => {
-    const { items, hasMore, nextCursor } = await readPage(limit, after);
-    return { items, hasMore, lastId: nextCursor };
-  }, pageSize);
 }

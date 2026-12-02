@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -105,6 +105,23 @@ function AppointmentCard({
   );
 }
 
+// La pausa de almuerzo es fija en el prototipo: no viene del lector y se dibuja tras la segunda actividad.
+const lunchBreakAfterIndex = 1;
+
+function LunchBreakRow({ timeColumnWidth }: { readonly timeColumnWidth: number }) {
+  return (
+    <View style={styles.lunchRow}>
+      <View style={[styles.timeColumn, { width: timeColumnWidth }]}>
+        <StudentText style={styles.lunchTime}>13:00</StudentText>
+      </View>
+      <View style={styles.markerColumn} />
+      <View style={styles.cardColumn}>
+        <StudentText style={styles.lunchLabel}>Almuerzo</StudentText>
+      </View>
+    </View>
+  );
+}
+
 // Línea de tiempo del día ordenada por hora de inicio; la columna de horas crece con la escala de letra.
 function Timeline({
   appointments,
@@ -121,7 +138,7 @@ function Timeline({
   return (
     <View style={styles.timeline}>
       <View pointerEvents="none" style={[styles.timelineLine, { left: 34.5 + timeColumnWidth }]} />
-      {orderedAppointments.map((appointment) => (
+      {orderedAppointments.map((appointment, index) => (
         <View key={appointment.id}>
           <View style={styles.timelineRow}>
             <View style={[styles.timeColumn, { width: timeColumnWidth }]}>
@@ -138,6 +155,9 @@ function Timeline({
               <AppointmentCard appointment={appointment} />
             </View>
           </View>
+          {index === lunchBreakAfterIndex ? (
+            <LunchBreakRow timeColumnWidth={timeColumnWidth} />
+          ) : null}
         </View>
       ))}
     </View>
@@ -147,7 +167,6 @@ function Timeline({
 export function ProfessionalAgendaScreen() {
   const { status, data, appointments, error, reload, goToPreviousDay, goToNextDay } =
     useProfessionalAgendaContext();
-  useFocusEffect(reload);
   const { accessDeniedRole, dismissAccessDenied } = useNavigationSession();
 
   return (
@@ -196,7 +215,7 @@ export function ProfessionalAgendaScreen() {
           </Pressable>
           <View style={styles.dayCopy}>
             <StudentText accessibilityRole="header" weight="bold" style={styles.dayTitle}>
-              {data?.weekdayLabel ?? "Agenda"}
+              {data?.weekdayLabel ?? "Agenda de demostración"}
             </StudentText>
             <StudentText style={styles.dateLabel}>
               {data?.dateLabel ?? "Cargando fecha…"}
@@ -275,6 +294,9 @@ const styles = StyleSheet.create({
   studentName: { flex: 1, color: "#182C31", fontSize: 18, lineHeight: 23 },
   appointmentMetaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   appointmentMeta: { flex: 1, color: "#42565B", fontSize: 15, lineHeight: 21 },
+  lunchRow: { minHeight: 59, flexDirection: "row", alignItems: "center" },
+  lunchTime: { color: "#42565B", fontSize: 11, textAlign: "right" },
+  lunchLabel: { color: "#42565B", fontSize: 13, textAlign: "center" },
   stateCard: {
     marginHorizontal: 16,
     padding: 20,

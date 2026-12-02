@@ -53,6 +53,19 @@ export function useRevokeInternAccess() {
   return useAction(api.presentation.accompaniments.revokeAccompanimentAccess);
 }
 
+/**
+ * Retira de una vez los accesos del practicante en los acompañamientos a
+ * cargo de la sesión (RF-39). Los que asignó otro profesional no cambian.
+ */
+export function useRevokeAllInternAccess() {
+  return useAction(api.presentation.accompaniments.revokeAllInternAccess);
+}
+
+/** Verdadero cuando la cuenta pudo recibir accesos: ya pasó por la habilitación. */
+export function canHoldInternAccess(status: string): boolean {
+  return status !== "pending";
+}
+
 /** Página paginada de cuentas practicantes, derivada del contrato generado. */
 export type InternAccountsPage = NonNullable<
   FunctionReturnType<typeof api.presentation.accounts.listInternAccounts>

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import {
   assignAccompaniment,
@@ -1381,4 +1381,119 @@ test("practicante no escribe ni ve notas internas por la vía pública", async (
       paginationOpts: { numItems: 10, cursor: null },
     }),
   ).rejects.toThrow("No autorizado");
+});
+
+test("retirar todos los accesos de un practicante solo toca los acompañamientos propios", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.UTC(2026, 11, 1, 12));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const t = convexTest(schema, modules);
+  const pro = await seedUser(t, {
+    subject: "all-pro-1",
+    email: "all-pro-1@uct.cl",
+    role: "professional",
+  });
+  const otherPro = await seedUser(t, {
+    subject: "all-pro-2",
+    email: "all-pro-2@uct.cl",
+    role: "professional",
+  });
+  await seedUser(t, { subject: "all-boot", email: "all-boot@uct.cl", role: "professional" });
+  const student = await seedUser(t, {
+    subject: "all-est-1",
+    email: "all-est-1@alu.uct.cl",
+    role: "student",
+  });
+  const intern = await seedUser(t, {
+    subject: "all-int-1",
+    email: "all-int-1@alu.uct.cl",
+    role: "intern",
+  });
+  const bootstrap = { subject: "all-boot", email: "all-boot@uct.cl" };
+  const own = [await seedAccompaniment(t, student.id), await seedAccompaniment(t, student.id)];
+  const foreign = await seedAccompaniment(t, student.id);
+  for (const accompanimentId of own) {
+    await authorizeProfessional(t, { accompanimentId, professionalId: pro.id }, bootstrap);
+  }
+  await authorizeProfessional(
+    t,
+    { accompanimentId: foreign, professionalId: otherPro.id },
+    bootstrap,
+  );
+
+  const asPro = t.withIdentity(identityFor("all-pro-1", "all-pro-1@uct.cl"));
+  const asOtherPro = t.withIdentity(identityFor("all-pro-2", "all-pro-2@uct.cl"));
+  for (const accompanimentId of own) {
+    await asPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
+      accompanimentId,
+      userId: intern.id,
+      assignedRole: "intern",
+    });
+  }
+  await asOtherPro.action(api.presentation.accompaniments.assignAccompanimentAccess, {
+    accompanimentId: foreign,
+    userId: intern.id,
+    assignedRole: "intern",
+  });
+
+  const first = await asPro.action(api.presentation.accompaniments.revokeAllInternAccess, {
+    userId: intern.id,
+  });
+  const repeated = await asPro.action(api.presentation.accompaniments.revokeAllInternAccess, {
+    userId: intern.id,
+  });
+
+  expect(first).toEqual({ revokedCount: 2 });
+  expect(repeated).toEqual({ revokedCount: 0 });
+  const asIntern = t.withIdentity(identityFor("all-int-1", "all-int-1@alu.uct.cl"));
+  const list = await asIntern.query(api.presentation.accompaniments.listAssignedAccompaniments, {
+    limit: 10,
+  });
+  expect(list.items.map((item) => item._id)).toEqual([foreign]);
+
+  const revocations = await t.run(async (ctx) =>
+    (await ctx.db.query("appointmentAuditEvents").collect()).filter(
+      (event) => event.action === "assignment:revoked" && event.result === "succeeded",
+    ),
+  );
+  expect(revocations.map((event) => event.resourceId).sort()).toEqual([...own].sort());
+  expect(revocations.every((event) => event.occurredAt === Date.UTC(2026, 11, 1, 12))).toBe(true);
+});
+
+test("retirar todos los accesos exige un profesional y un practicante", async () => {
+  expect.hasAssertions();
+  const t = convexTest(schema, modules);
+  await seedUser(t, { subject: "all-pro-3", email: "all-pro-3@uct.cl", role: "professional" });
+  const student = await seedUser(t, {
+    subject: "all-est-3",
+    email: "all-est-3@alu.uct.cl",
+    role: "student",
+  });
+  const intern = await seedUser(t, {
+    subject: "all-int-3",
+    email: "all-int-3@alu.uct.cl",
+    role: "intern",
+  });
+
+  await expectPublicError(
+    t
+      .withIdentity(identityFor("all-est-3", "all-est-3@alu.uct.cl"))
+      .action(api.presentation.accompaniments.revokeAllInternAccess, { userId: intern.id }),
+    UNAUTHORIZED.code,
+    UNAUTHORIZED.message,
+  );
+  await expectPublicError(
+    t.action(api.presentation.accompaniments.revokeAllInternAccess, { userId: intern.id }),
+    UNAUTHORIZED.code,
+    UNAUTHORIZED.message,
+  );
+  await expectPublicError(
+    t
+      .withIdentity(identityFor("all-pro-3", "all-pro-3@uct.cl"))
+      .action(api.presentation.accompaniments.revokeAllInternAccess, { userId: student.id }),
+    "conflict",
+    "El rol del usuario no coincide con el rol asignado",
+  );
 });

@@ -129,8 +129,8 @@ export function StudentRequestActions({
 
 const DENIED_MESSAGE =
   "No puedes hacer esto con esta solicitud. Si crees que es un error, comunícate con CERETI por los canales oficiales.";
-// No atribuye la causa: `failed` llega por un error del servidor o un código
-// inesperado, no por una red caída (esa queda en espera, ver `WAITING_MESSAGE`).
+// No atribuye una única causa: `failed` cubre un fallo del servidor, un código
+// inesperado o un corte de conexión cuando la acción ya iba en curso.
 const FAILED_MESSAGE =
   "No pudimos completar la acción. Lo que escribiste se conserva: inténtalo de nuevo o comunícate con CERETI por los canales oficiales.";
 const WAITING_MESSAGE =
@@ -152,9 +152,10 @@ function failureMessage(outcome: Exclude<OwnRequestActionOutcome, { status: "don
  * Diálogo de confirmación con un texto obligatorio. No valida el texto: el
  * Backend lo exige y su rechazo se muestra junto al campo.
  *
- * Con conexión, el envío bloquea el cierre hasta tener respuesta. Sin
- * conexión, Convex retiene la mutación hasta que vuelve la conexión: el
- * diálogo lo avisa y deja salir. Si el desenlace llega con el diálogo ya
+ * Con conexión, el envío bloquea el cierre hasta tener respuesta. Si se envía
+ * sin conexión previa, Convex encola la acción hasta reconectar: el diálogo lo
+ * avisa y deja salir; si la conexión se pierde con la acción ya en vuelo, el
+ * SDK la rechaza al reconectar. Cuando el desenlace llega con el diálogo ya
  * cerrado, un éxito sigue por `onDone` y un fallo por `onFailureAfterClose`,
  * para no perderlo.
  */

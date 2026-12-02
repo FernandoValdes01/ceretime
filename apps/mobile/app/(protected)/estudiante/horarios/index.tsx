@@ -1,14 +1,9 @@
-import { useLocalSearchParams } from "expo-router";
-import { mobileDependencies } from "../../../../src/composition/mobile-dependencies";
+import { createDemoStudentAvailabilityAdapter } from "../../../../src/infrastructure/demo-student-availability-adapter";
 import StudentAvailabilityScreen from "../../../../src/presentation/estudiante/student-availability-screen";
 
+// Horarios de demostración hasta «Conectar disponibilidad y confirmación de reserva», que compone el adaptador real.
+const availabilityPort = createDemoStudentAvailabilityAdapter();
+
 export default function StudentAvailability() {
-  const { accompanimentId } = useLocalSearchParams<{ accompanimentId?: string }>();
-  return (
-    <StudentAvailabilityScreen
-      port={mobileDependencies.studentAvailabilityPort}
-      accompanimentId={accompanimentId}
-      refreshWhenFocused
-    />
-  );
+  return <StudentAvailabilityScreen port={availabilityPort} />;
 }

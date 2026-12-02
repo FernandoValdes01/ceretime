@@ -127,6 +127,12 @@
   border-radius: 0.75rem;
 }
 
+/* Se enfoca con Tab para desplazarla con el teclado (TI2-178). */
+.admin-reports__table-wrap:focus-visible {
+  outline: 3px solid var(--ct-ring);
+  outline-offset: 2px;
+}
+
 .admin-reports__table {
   width: 100%;
   border-collapse: collapse;

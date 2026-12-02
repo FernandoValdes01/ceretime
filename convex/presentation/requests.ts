@@ -1,14 +1,5 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
-import { recordOperationAudit } from "../application/audit/recorder";
-import {
-  acceptRequest as acceptRequestUseCase,
-  cancelRequest as cancelRequestUseCase,
-  registerRequest,
-  requestAdditionalInformation as requestAdditionalInformationUseCase,
-  takeRequest as takeRequestUseCase,
-} from "../application/requests/commands";
-import { respondToInformationRequest as respondToInformationRequestUseCase } from "../application/requests/respond";
 import {
   listAuthorizedRequestsUseCase,
   listOpenRequestsUseCase,
@@ -16,7 +7,7 @@ import {
   getRequestDetailUseCase,
 } from "../application/requests/queries";
 import { internal } from "../_generated/api";
-import { action, mutation, query } from "../_generated/server";
+import { action, query } from "../_generated/server";
 import {
   accessNeedSelectionValidator,
   generalAvailabilityValidator,
@@ -24,19 +15,13 @@ import {
   requestProvenanceChannelUnion,
   requestStatusUnion,
 } from "../infrastructure/validators";
-import {
-  accompanimentOpener,
-  resultingAccompanimentReader,
-} from "../infrastructure/accompaniments/repository";
-import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
+import { resultingAccompanimentReader } from "../infrastructure/accompaniments/repository";
 import {
   activeProfessionalReader,
   activeRequestViewerReader,
   activeStudentReader,
   requestReader,
-  requestStore,
 } from "../infrastructure/requests/repository";
-import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import { acceptedAccompanimentValidator } from "./accompaniments";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
@@ -49,17 +34,17 @@ import { unwrapApiResult } from "./session";
  * con `ctx.auth.getUserIdentity()` y delega en Aplicación. Nunca acepta un
  * `userId` del cliente como prueba ni toca `ctx.db` directamente.
  *
- * Toda operación compone los adaptadores de Infraestructura con su `ctx` y
+ * Toda consulta compone los adaptadores de Infraestructura con su `ctx` y
  * traduce el `ApiResult` de Aplicación con `unwrapApiResult` (TI2-181): la
  * denegación llega como `{ code: "unauthorized" }`, sin exponer el motivo, y
- * los rechazos con su código del contrato común. Opera con datos ficticios.
+ * los rechazos con su código del contrato común. Las escrituras corren como
+ * `action` respaldada por su mutación interna auditada (TI2-176, TI2-190), que
+ * persiste `denied` antes de lanzar `unauthorized`. Opera con datos ficticios.
  *
  * TI2-26: `createRequest`, `takeRequest`, `requestAdditionalInformation` y
  * `acceptRequest` son la escritura pública del Sprint 1; la habilitación de
  * cuentas y la concesión de accesos siguen en las vías internas guardadas
- * (`internal.operations.accounts`, `internal.operations.assignments`) y el
- * Sprint 1 no usa `action` (sin integraciones que lo requieran: OAuth corre
- * por las rutas HTTP de Better Auth).
+ * (`internal.operations.accounts`, `internal.operations.assignments`).
  *
  * TI2-141: suma la cancelación y el cierre sin acompañamiento, y el estado
  * de toda respuesta puede ser cualquiera de los siete del contrato
@@ -70,7 +55,7 @@ import { unwrapApiResult } from "./session";
  * con otra unidad: eso ocurre fuera de la aplicación.
  *
  * TI2-150: cada registro y cada cambio de estado deja su aviso en el sistema
- * por `notificationEventRecorder`, en la misma mutation.
+ * por `notificationEventRecorder`, en la misma mutación interna.
  */
 
 const requestBaseFields = {
@@ -85,9 +70,18 @@ const requestValidator = v.object({
   accessNeeds: v.string(),
 });
 
-const minimizedRequestValidator = v.object(requestBaseFields);
+// Bandeja de triage: sin `accessNeeds` ni textos libres, con la logística del
+// envío (modalidad y disponibilidad) y la procedencia para decidir quién la
+// toma. Los campos son opcionales: Mobile y las filas anteriores no cambian.
+const triageRequestValidator = v.object({
+  ...requestBaseFields,
+  modalityPreference: v.optional(modalityUnion),
+  generalAvailability: v.optional(generalAvailabilityValidator),
+  provenanceChannel: v.optional(requestProvenanceChannelUnion),
+});
 
-// Detalle (TI2-141): suma los textos del intercambio y la razón de cierre.
+// Detalle (TI2-141): suma la descripción de la necesidad, el resultado
+// esperado, los textos del intercambio y la razón de cierre.
 // Solo lo entrega `getRequest`, a quien ya puede leer la solicitud. TI2-143
 // suma el canal de procedencia y las derivaciones, sin identificadores de
 // personal. El canal siempre viaja, pero se declara opcional: Mobile reutiliza
@@ -96,6 +90,11 @@ const minimizedRequestValidator = v.object(requestBaseFields);
 const requestDetailValidator = v.object({
   ...requestBaseFields,
   accessNeeds: v.string(),
+  needSummary: v.optional(v.string()),
+  expectedOutcome: v.optional(v.string()),
+  modalityPreference: v.optional(modalityUnion),
+  generalAvailability: v.optional(generalAvailabilityValidator),
+  preferredAccessibleInformationChannel: v.optional(v.string()),
   informationRequest: v.optional(v.string()),
   informationResponse: v.optional(v.string()),
   closureReason: v.optional(v.string()),
@@ -120,7 +119,7 @@ const requestDetailValidator = v.object({
 });
 
 const requestPageValidator = paginationResultValidator(requestValidator);
-const minimizedRequestPageValidator = paginationResultValidator(minimizedRequestValidator);
+const triageRequestPageValidator = paginationResultValidator(triageRequestValidator);
 
 // Los handlers declaran el tipo del validador y no el que infiere TypeScript
 // desde la fila: así Web y Mobile derivan los siete estados del contrato
@@ -128,7 +127,7 @@ const minimizedRequestPageValidator = paginationResultValidator(minimizedRequest
 type PublicRequest = Infer<typeof requestValidator>;
 type PublicRequestDetail = Infer<typeof requestDetailValidator>;
 type PublicRequestPage = Infer<typeof requestPageValidator>;
-type PublicMinimizedRequestPage = Infer<typeof minimizedRequestPageValidator>;
+type PublicTriageRequestPage = Infer<typeof triageRequestPageValidator>;
 
 /**
  * Argumentos del envío (TI2-141). Convex exige un objeto, así que las dos
@@ -152,33 +151,20 @@ const createRequestArgs = {
  * cuenta de Estudiante habilitada y vigente puede registrar; otro rol o una
  * cuenta sin vigencia recibe denegación.
  */
-export const createRequest = mutation({
+export const createRequest = action({
   args: createRequestArgs,
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
-    const identity = await ctx.auth.getUserIdentity();
-    const created = unwrapApiResult(
-      await registerRequest(
-        {
-          students: activeStudentReader(ctx),
-          requests: requestStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-          now: Date.now,
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, submission: args },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "request:created",
-        resourceType: "request",
-        resourceId: created._id,
-        result: "succeeded",
-      },
-    );
-    return created;
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.requests.createRequest, {
+      tokenIdentifier,
+      ...args,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "request:created",
+      resourceType: "request",
+    });
   },
 });
 
@@ -245,14 +231,15 @@ export const listAuthorizedRequests = query({
 });
 
 /**
- * Bandeja de triage para el Profesional, paginado y con vista minimizada
- * (sin `accessNeeds`). Solo descubrir, no autoriza a operar. Cualquier otro
- * rol recibe denegación.
+ * Bandeja de triage para el Profesional, paginada y con vista minimizada:
+ * sin `accessNeeds` ni textos libres, con la modalidad, la disponibilidad
+ * general y la procedencia. Solo descubrir, no autoriza a operar. Cualquier
+ * otro rol recibe denegación.
  */
 export const listOpenRequests = query({
   args: { paginationOpts: paginationOptsValidator },
-  returns: minimizedRequestPageValidator,
-  handler: async (ctx, args): Promise<PublicMinimizedRequestPage> => {
+  returns: triageRequestPageValidator,
+  handler: async (ctx, args): Promise<PublicTriageRequestPage> => {
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await listOpenRequestsUseCase(
@@ -268,33 +255,20 @@ export const listOpenRequests = query({
  * vigente; una solicitud que ya no está recibida, o ya tomada, responde
  * `conflict` (TI2-181).
  */
-export const takeRequest = mutation({
+export const takeRequest = action({
   args: { requestId: v.id("requests") },
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
-    const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrapApiResult(
-      await takeRequestUseCase(
-        {
-          professionals: activeProfessionalReader(ctx),
-          requests: requestStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-          now: Date.now,
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "request:taken",
-        resourceType: "request",
-        resourceId: updated._id,
-        result: "succeeded",
-      },
-    );
-    return updated;
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.requests.takeRequest, {
+      tokenIdentifier,
+      requestId: args.requestId,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "request:taken",
+      resourceType: "request",
+    });
   },
 });
 
@@ -326,33 +300,20 @@ export const releaseRequest = action({
  * Solo un Profesional con toma activa y cuenta vigente; el motivo es
  * obligatorio.
  */
-export const requestAdditionalInformation = mutation({
+export const requestAdditionalInformation = action({
   args: { requestId: v.id("requests"), reason: v.string() },
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
-    const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrapApiResult(
-      await requestAdditionalInformationUseCase(
-        {
-          professionals: activeProfessionalReader(ctx),
-          requests: requestStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-          now: Date.now,
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
-      ),
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(
+      internal.operations.requests.requestAdditionalInformation,
+      { tokenIdentifier, requestId: args.requestId, reason: args.reason },
     );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "request:info_requested",
-        resourceType: "request",
-        resourceId: updated._id,
-        result: "succeeded",
-      },
-    );
-    return updated;
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "request:info_requested",
+      resourceType: "request",
+    });
   },
 });
 
@@ -361,34 +322,21 @@ export const requestAdditionalInformation = mutation({
  * Solo el Profesional con toma activa y cuenta vigente; el objetivo es
  * obligatorio. Repetir la aceptación se rechaza sin duplicar.
  */
-export const acceptRequest = mutation({
+export const acceptRequest = action({
   args: { requestId: v.id("requests"), objective: v.string() },
   returns: acceptedAccompanimentValidator,
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const accepted = unwrapApiResult(
-      await acceptRequestUseCase(
-        {
-          professionals: activeProfessionalReader(ctx),
-          requests: requestStore(ctx),
-          accompaniments: accompanimentOpener(ctx),
-          notifications: notificationEventRecorder(ctx),
-          now: Date.now,
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "request:accepted",
-        resourceType: "request",
-        resourceId: args.requestId,
-        result: "succeeded",
-      },
-    );
-    return accepted;
+  handler: async (ctx, args): Promise<Infer<typeof acceptedAccompanimentValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.requests.acceptRequest, {
+      tokenIdentifier,
+      requestId: args.requestId,
+      objective: args.objective,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "request:accepted",
+      resourceType: "request",
+    });
   },
 });
 
@@ -397,33 +345,21 @@ export const acceptRequest = mutation({
  * vigente y mientras siga abierta; el motivo es obligatorio. Una solicitud
  * ajena o inexistente recibe la misma denegación.
  */
-export const cancelRequest = mutation({
+export const cancelRequest = action({
   args: { requestId: v.id("requests"), reason: v.string() },
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
-    const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrapApiResult(
-      await cancelRequestUseCase(
-        {
-          students: activeStudentReader(ctx),
-          requests: requestStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-          now: Date.now,
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "request:cancelled",
-        resourceType: "request",
-        resourceId: updated._id,
-        result: "succeeded",
-      },
-    );
-    return updated;
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.requests.cancelRequest, {
+      tokenIdentifier,
+      requestId: args.requestId,
+      reason: args.reason,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "request:cancelled",
+      resourceType: "request",
+    });
   },
 });
 
@@ -452,36 +388,24 @@ export const closeRequestWithoutAccompaniment = action({
 /**
  * Responde a la información pedida (TI2-141). Solo el Estudiante dueño con
  * cuenta vigente y mientras la solicitud espera respuesta; la solicitud
- * vuelve a revisión. Compone los adaptadores de los puertos con el mismo
- * `ctx`: la operación sigue siendo una sola mutation.
+ * vuelve a revisión. La mutación interna ejecuta validación, escritura y
+ * aviso en una sola transacción, y la acción persiste `denied` ante rechazo.
  */
-export const respondToInformationRequest = mutation({
+export const respondToInformationRequest = action({
   args: { requestId: v.id("requests"), response: v.string() },
   returns: requestValidator,
   handler: async (ctx, args): Promise<PublicRequest> => {
-    const identity = await ctx.auth.getUserIdentity();
-    const updated = unwrapApiResult(
-      await respondToInformationRequestUseCase(
-        {
-          students: activeStudentReader(ctx),
-          requests: requestStore(ctx),
-          notifications: notificationEventRecorder(ctx),
-          now: Date.now,
-        },
-        { tokenIdentifier: identity?.tokenIdentifier ?? null, ...args },
-      ),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "request:info_responded",
-        resourceType: "request",
-        resourceId: updated._id,
-        result: "succeeded",
-      },
-    );
-    return updated;
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.requests.respondToInformationRequest, {
+      tokenIdentifier,
+      requestId: args.requestId,
+      response: args.response,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "request:info_responded",
+      resourceType: "request",
+    });
   },
 });
 

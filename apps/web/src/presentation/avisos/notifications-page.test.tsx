@@ -92,7 +92,7 @@ function aviso(overrides: Partial<Record<string, unknown>> = {}): OwnNotificatio
 
 /** Router con la bandeja y los destinos a los que puede navegar. */
 async function renderPage(
-  audience: "student" | "professional" = "student",
+  audience: "student" | "professional" | "practitioner" = "student",
   calendarStatus?: "connected" | "error",
   initialPath = "/",
 ) {
@@ -107,6 +107,7 @@ async function renderPage(
     "/estudiante/solicitudes/$requestId",
     "/profesional/agenda/$appointmentId",
     "/profesional/solicitudes/$requestId",
+    "/practicante/atenciones/$appointmentId",
   ].map((path) =>
     createRoute({
       getParentRoute: () => rootRoute,
@@ -185,9 +186,32 @@ describe("bandeja de avisos", () => {
     store.markRead.mockResolvedValue({ id: "n-1", readStatus: "read", readAt: 1 });
     const router = await renderPage("professional");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() => expect(store.markRead).toHaveBeenCalledWith("n-1"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/profesional/agenda/apt-1"));
+  });
+
+  test("el Practicante abre un aviso de atención en su propia área", async () => {
+    store.page = { results: [aviso()], status: "Exhausted" };
+    store.open.mockResolvedValue(aviso());
+    store.markRead.mockResolvedValue({ id: "n-1", readStatus: "read", readAt: 1 });
+    const router = await renderPage("practitioner");
+
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/practicante/atenciones/apt-1"),
+    );
+  });
+
+  test("el Practicante no ve el vínculo con Google Calendar ni menciona solicitudes", async () => {
+    await renderPage("practitioner");
+
+    expect(screen.getByRole("heading", { name: "Todos los avisos" })).toBeDefined();
+    expect(
+      screen.getByText(/Novedades de las atenciones de tus acompañamientos asignados/),
+    ).toBeDefined();
+    expect(screen.queryByText(/tus solicitudes/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Conectar Google Calendar" })).toBeNull();
   });
 
   test("si marcarlo falla, el aviso igual se abre y queda pendiente", async () => {
@@ -196,7 +220,7 @@ describe("bandeja de avisos", () => {
     store.markRead.mockRejectedValue(new Error("fallo temporal"));
     const router = await renderPage("student");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/estudiante/atenciones/apt-1"),
     );
@@ -210,7 +234,7 @@ describe("bandeja de avisos", () => {
     store.open.mockResolvedValue(solicitud);
     const router = await renderPage("student");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/estudiante/solicitudes/req-9"),
     );
@@ -224,7 +248,7 @@ describe("bandeja de avisos", () => {
     );
     const router = await renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /Ya no tienes acceso al detalle de este aviso/,
     );

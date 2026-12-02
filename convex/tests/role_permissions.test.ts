@@ -98,7 +98,7 @@ async function seedRequests(t: TestConvex) {
     status: "received",
     accessNeeds: "Necesidad de acceso ficticia",
   });
-  await asRole(t, "professional").mutation(api.presentation.requests.takeRequest, {
+  await asRole(t, "professional").action(api.presentation.requests.takeRequest, {
     requestId: underReview,
   });
   return { ids, received, underReview };
@@ -123,7 +123,7 @@ const TAKE_REQUEST: RequestOperation = {
   name: "tomar una solicitud",
   allowed: "professional",
   call: (caller, scenario) =>
-    caller.mutation(api.presentation.requests.takeRequest, { requestId: scenario.received }),
+    caller.action(api.presentation.requests.takeRequest, { requestId: scenario.received }),
 };
 
 const REQUEST_OPERATIONS: Array<RequestOperation> = [
@@ -131,7 +131,7 @@ const REQUEST_OPERATIONS: Array<RequestOperation> = [
     name: "registrar una solicitud",
     allowed: "student",
     call: (caller) =>
-      caller.mutation(api.presentation.requests.createRequest, {
+      caller.action(api.presentation.requests.createRequest, {
         accessNeeds: "Necesidad de acceso ficticia",
       }),
   },
@@ -153,7 +153,7 @@ const REQUEST_OPERATIONS: Array<RequestOperation> = [
     name: "pedir información adicional",
     allowed: "professional",
     call: (caller, scenario) =>
-      caller.mutation(api.presentation.requests.requestAdditionalInformation, {
+      caller.action(api.presentation.requests.requestAdditionalInformation, {
         requestId: scenario.underReview,
         reason: "Falta el horario disponible",
       }),
@@ -162,7 +162,7 @@ const REQUEST_OPERATIONS: Array<RequestOperation> = [
     name: "aceptar una solicitud",
     allowed: "professional",
     call: (caller, scenario) =>
-      caller.mutation(api.presentation.requests.acceptRequest, {
+      caller.action(api.presentation.requests.acceptRequest, {
         requestId: scenario.underReview,
         objective: "Objetivo ficticio",
       }),
@@ -241,7 +241,7 @@ describe("perfil propio del personal (TI2-12)", () => {
  */
 async function seedAccompaniment(t: TestConvex) {
   const { ids, underReview } = await seedRequests(t);
-  const accompaniment = await asRole(t, "professional").mutation(
+  const accompaniment = await asRole(t, "professional").action(
     api.presentation.requests.acceptRequest,
     { requestId: underReview, objective: "Objetivo ficticio" },
   );

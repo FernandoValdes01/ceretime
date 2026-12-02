@@ -33,6 +33,7 @@ import {
   type StaffAccountsRole,
 } from "./admin-accounts-data.ts";
 import { RowMenu } from "./row-menu.tsx";
+import { Toast } from "./toast.tsx";
 import { useToast } from "./use-toast.ts";
 import { ModalDialog } from "../shared/modal-dialog.tsx";
 import {
@@ -61,7 +62,7 @@ const ACCOUNTS_DENIED_HINT =
 
 export function AdminAccountsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const { toast, showToast } = useToast();
+  const { toast, showToast, dismissToast } = useToast();
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -86,11 +87,7 @@ export function AdminAccountsPage() {
       <PanelErrorBoundary subject="las cuentas de administración" tone="admin">
         <StaffAccountsSection role="admin" notify={showToast} />
       </PanelErrorBoundary>
-      {toast !== null ? (
-        <p role="status" className="toast">
-          {toast}
-        </p>
-      ) : null}
+      {toast !== null ? <Toast message={toast} onDismiss={dismissToast} /> : null}
     </section>
   );
 }

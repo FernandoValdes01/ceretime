@@ -2,9 +2,10 @@
    por rol sobre los tokens de DESIGN.md. */
 
 /* Encabezado fijo: el desplazamiento del ancla reserva su altura para que el
-   foco del teclado no quede oculto (WCAG 2.2, 2.4.11). */
+   foco del teclado no quede oculto (WCAG 2.2, 2.4.11). Con la navegación en
+   su propia fila (TI2-177) mide unos 7.9rem; en rem crece con el texto. */
 html {
-  scroll-padding-top: 5.5rem;
+  scroll-padding-top: 8.5rem;
 }
 
 .app-shell {
@@ -47,11 +48,19 @@ html {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  max-width: 64rem;
+  max-width: 75rem;
   margin: 0 auto;
   padding: 0.75rem 1rem;
   box-sizing: border-box;
   flex-wrap: wrap;
+}
+
+/* Segunda fila del encabezado: secciones del rol con el mismo ancho. */
+.app-shell__navbar {
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: 0 1rem 0.75rem;
+  box-sizing: border-box;
 }
 
 .app-shell__brand {
@@ -114,10 +123,12 @@ html {
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   color: var(--ct-primary);
   font-size: 1rem;
   font-weight: 600;
@@ -128,8 +139,10 @@ html {
   background: var(--ct-tonal);
 }
 
-/* La sección actual se distingue por fondo y subrayado, no solo por color. */
+/* La sección actual se distingue por borde, fondo y subrayado, no solo por
+   color: el borde imita los botones con contorno del mockup. */
 .app-shell__nav a[aria-current="page"] {
+  border-color: var(--ct-line);
   background: var(--ct-tonal);
   text-decoration: underline;
   text-underline-offset: 0.25rem;
@@ -146,7 +159,7 @@ html {
   box-sizing: border-box;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.5rem 0.9rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--ct-line);
   border-radius: 0.5rem;
   background: var(--ct-card);
@@ -188,19 +201,19 @@ html {
   margin: 0 auto;
 }
 
+/* Mismo ancho y márgenes en todos los roles (TI2-177): una columna de
+   60rem centrada, algo más ancha que la lectura del estudiante para que las
+   tablas del personal quepan, y margen lateral de 1rem en móvil hasta los
+   40px de escritorio de DESIGN.md. */
 .app-shell__main {
+  max-width: 60rem;
+  padding: 2.5rem clamp(1rem, 4vw, 2.5rem);
+}
+
+/* Aviso de privacidad, denegado y no encontrado: una columna legible. */
+.app-shell__public {
   max-width: 50rem;
   padding: 2.5rem 1rem;
-}
-
-/* Las vistas del personal conservan el ancho de trabajo que tenían antes. */
-.app-shell__main--wide {
-  max-width: 70rem;
-  padding: 2rem 1rem;
-}
-
-.app-shell__public {
-  padding: 1rem;
 }
 
 /* Menú lateral del portal de Administración (TI2-169): navegación vertical
@@ -260,6 +273,7 @@ html {
 
 .app-shell__nav--sidebar a {
   justify-content: flex-start;
+  border-radius: 0.5rem;
   color: inherit;
   font-weight: 400;
 }
@@ -271,6 +285,7 @@ html {
 /* La sección actual se distingue por fondo más oscuro y negrita, como la
    referencia: peso y fondo, no solo color. */
 .app-shell__nav--sidebar a[aria-current="page"] {
+  border-color: transparent;
   background: var(--ct-primary-hover);
   color: var(--ct-primary-ink);
   font-weight: 700;
@@ -310,24 +325,11 @@ html {
   color: inherit;
 }
 
-/* El contenido de Administración ocupa todo el ancho disponible, con
-   respiro a los lados para que no se pegue a los bordes. */
+/* El contenido de Administración usa la misma columna de 60rem que los demás
+   roles (TI2-177), centrada en el espacio que deja el menú lateral. */
 .app-shell--sidebar .app-shell__main {
-  max-width: none;
   flex: 1;
   min-width: 0;
-  padding: 2rem 3rem;
-}
-
-/* Administración a ancho completo (TI2-169): levanta el tope heredado de la
-   plantilla (`#root` a 1126px) solo cuando el menú lateral está presente; el
-   resto de los portales conserva su ancho. El texto vuelve a alineación
-   inicial porque el centrado heredado pierde legibilidad a ancho completo. */
-#root:has(.app-shell--sidebar) {
-  width: 100%;
-  max-width: none;
-  border-inline: none;
-  text-align: initial;
 }
 
 /* El panel de accesibilidad abre hacia arriba dentro del lateral: el botón
@@ -347,19 +349,10 @@ html {
     flex-direction: column;
   }
 
-  .app-shell--sidebar .app-shell__main {
-    padding: 2rem 1rem;
-  }
-
   .app-shell__sidebar {
     position: static;
     height: auto;
     width: 100%;
-  }
-
-  .app-shell__nav--sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
   }
 
   .app-shell__sidebar-foot {
@@ -391,8 +384,230 @@ html {
   }
 }
 
+/* En pantallas estrechas la navegación ocupa varias filas: un encabezado
+   fijo taparía más de un cuarto de la pantalla (TI2-177). Pasa a fluir con
+   el contenido, así que el ancla ya no necesita reservar su altura. */
 @media (max-width: 40rem) {
   html {
-    scroll-padding-top: 8rem;
+    scroll-padding-top: 1rem;
+  }
+
+  .app-shell__header {
+    position: static;
+  }
+
+  /* El panel de accesibilidad se alineaba al borde derecho de su botón, que
+     no está en el borde de la pantalla: con 320 px se salía por la izquierda
+     y ocultaba sus propios controles (WCAG 1.4.10, TI2-178). En pantallas
+     estrechas se ancla a la fila de marca y acciones, con 1rem a cada lado. */
+  .app-shell__bar {
+    position: relative;
+  }
+
+  .app-shell__bar .a11y-wrap {
+    position: static;
+  }
+
+  .app-shell__bar .a11y-panel {
+    top: calc(100% - 0.25rem);
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+  }
+
+  /* Navegación en una sola fila que se desliza (TI2-177): apilada ocupaba
+     hasta cuatro filas, casi media pantalla. La barra queda visible y el
+     enlace cortado en el borde indica que hay más; con teclado, cada enlace
+     enfocado se desplaza a la vista, y la sección actual se muestra al cargar. */
+  .app-shell__nav,
+  .app-shell__nav--sidebar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding-bottom: 0.375rem;
+  }
+
+  .app-shell__nav a {
+    flex-shrink: 0;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+
+  /* Sobre el lateral teal, la barra en blanco translúcido para que se vea. */
+  .app-shell__nav--sidebar {
+    scrollbar-color: rgb(255 255 255 / 0.6) transparent;
+  }
+}
+
+/* Pie de página institucional del portal del Estudiante (TI2-188). */
+.app-shell__footer {
+  width: 100%;
+  background: var(--ct-card);
+  border-top: 1px solid var(--ct-line);
+  color: var(--ct-ink);
+  text-align: left;
+}
+
+.app-shell__footer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2.25rem 1rem 2.5rem;
+  box-sizing: border-box;
+}
+
+.app-shell__footer-grid > section {
+  min-width: 0;
+}
+
+.app-shell__footer-heading {
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: normal;
+  margin: 0 0 0.75rem;
+  color: var(--ct-ink);
+}
+
+.app-shell__footer-text,
+.app-shell__footer-note {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ct-muted);
+  overflow-wrap: anywhere;
+}
+
+.app-shell__footer-note {
+  margin-top: 0.625rem;
+  font-size: 0.875rem;
+}
+
+.app-shell__footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.app-shell__footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  border-radius: 0.375rem;
+  color: var(--ct-ink);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ct-line);
+  overflow-wrap: anywhere;
+}
+
+.app-shell__footer-link:hover {
+  color: var(--ct-primary);
+  text-decoration-color: currentColor;
+}
+
+.app-shell__footer-link:focus-visible,
+.app-shell__footer-privacy:focus-visible {
+  outline: 3px solid var(--ct-ring);
+  outline-offset: 2px;
+}
+
+.app-shell__footer-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: 0;
+  padding-block: 0.375rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ct-ink);
+  overflow-wrap: anywhere;
+}
+
+.app-shell__footer-row .app-shell__footer-icon {
+  margin-top: 0.125rem;
+}
+
+.app-shell__footer-hours {
+  padding-top: 0;
+}
+
+.app-shell__footer-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  color: var(--ct-primary);
+}
+
+.app-shell__footer-privacy-wrap {
+  margin: 0.5rem 0 0;
+}
+
+.app-shell__footer-privacy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: 0.375rem;
+  color: var(--ct-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.app-shell__footer-privacy:hover {
+  color: var(--ct-primary-hover);
+}
+
+@media (min-width: 48rem) {
+  .app-shell__footer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+}
+
+.hc .app-shell__footer {
+  border-top: 2px solid var(--ct-ink);
+}
+
+.hc .app-shell__footer-text,
+.hc .app-shell__footer-note,
+.hc .app-shell__footer-icon,
+.hc .app-shell__footer-link,
+.hc .app-shell__footer-privacy {
+  color: var(--ct-ink);
+}
+
+.hc .app-shell__footer-link {
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-contrast: more) {
+  .app-shell__footer {
+    border-top: 2px solid var(--ct-ink);
+  }
+
+  .app-shell__footer-text,
+  .app-shell__footer-note,
+  .app-shell__footer-icon,
+  .app-shell__footer-link,
+  .app-shell__footer-privacy {
+    color: var(--ct-ink);
+  }
+
+  .app-shell__footer-link {
+    text-decoration-color: currentColor;
   }
 }

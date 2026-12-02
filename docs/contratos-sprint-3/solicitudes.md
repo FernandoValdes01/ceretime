@@ -18,7 +18,7 @@ Fuente: `CONTEXT.md` (solicitud de acompañamiento y sus estados), sección «So
 
 `referred` es la derivación de salida: CERETI derivó al estudiante a otra unidad. Está en el contrato desde TI2-141 y una solicitud lo trae desde TI2-143 (ver «Canal oficial y derivaciones»). Hasta TI2-141 el contrato tenía solo los cuatro primeros, así que un cliente con un mapeo exhaustivo de cuatro estados deja de compilar.
 
-## Mutations públicas
+## Actions públicas
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Fuente: `CONTEXT.md` (solicitud de acompañamiento y sus estados), sección «So
 | `presentation/requests.recordReferralAcceptance` | `requestId` | Solicitud sin cambio de estado | Profesional vigente con toma activa | `unauthorized`; sin toma o inexistente responde igual |
 | `presentation/requests.referRequest` | `requestId`, `destinationUnit`, `reason` | Solicitud en `referred` | Profesional vigente con toma activa | `unauthorized`; sin toma o inexistente responde igual |
 
-Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeeds` y `createdAt`. Las cuatro últimas son de TI2-143 y se describen en «Canal oficial y derivaciones».
+Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeeds` y `createdAt`. Las cuatro últimas son de TI2-143 y se describen en «Canal oficial y derivaciones». Desde TI2-176 y TI2-190 todas las escrituras públicas de solicitudes (`takeRequest`, `requestAdditionalInformation` y `acceptRequest` incluidas) se publican como `action` para registrar tanto éxitos como rechazos (`denied`) en la bitácora.
 
 ## Queries públicas
 
@@ -47,8 +47,18 @@ Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeed
 
 Los listados conservan los cinco campos de la entidad y ya no omiten las solicitudes canceladas ni las cerradas. La página conserva la forma de `paginate`: `{ page, isDone, continueCursor }`.
 
-El detalle suma campos que no viajan en los listados ni en la bandeja. Tres son opcionales y de texto libre:
+La bandeja de triage (`listOpenRequests`) la ven todos los Profesionales antes de tomar una solicitud. Sigue sin `accessNeeds` ni textos libres, y suma la logística del envío para decidir quién la toma: `modalityPreference` y `generalAvailability` (opcionales, ausentes en las solicitudes anteriores a TI2-141) y `provenanceChannel`. La Web los muestra en cada fila como «Prefiere», «Disponible» y la procedencia. Son campos opcionales: Mobile compila sin cambios.
 
+El detalle suma campos que no viajan en los listados. Del formulario del Estudiante entrega todo lo que el Profesional a cargo necesita para decidir:
+
+- `modalityPreference`, opcional: `"inPerson"` o `"online"`.
+- `generalAvailability`, opcional: `{ preferredWeekdays, preferredTimeRange? }`, con los días 0 a 6 (0 es domingo) y el rango `HH:mm`.
+- `preferredAccessibleInformationChannel`, opcional: el medio accesible por el que el Estudiante prefiere recibir información.
+
+Las condiciones de acceso elegidas viajan unidas en `accessNeeds`. Estos tres campos, igual que la descripción y el resultado esperado, no están en las solicitudes anteriores a TI2-141. Además, cinco campos son opcionales y de texto libre:
+
+- `needSummary`: la descripción de la necesidad que escribió el Estudiante en el envío completo. El Profesional la lee para decidir; no está en las solicitudes anteriores a TI2-141.
+- `expectedOutcome`: el resultado que el Estudiante espera lograr, con la misma condición que `needSummary`.
 - `informationRequest`: lo que pidió el Profesional. Solo está mientras la solicitud espera respuesta.
 - `informationResponse`: la respuesta del Estudiante al último pedido. Si el Profesional vuelve a pedir información, la respuesta anterior deja de venir hasta que llegue la nueva, así una pregunta pendiente nunca aparece junto a una respuesta vieja.
 - `closureReason`: la razón de cierre, legible para el Estudiante. Solo aparece en una solicitud `closed_without_accompaniment` y sale del registro del cierre en `requestTransitions`, como `motivo?` de TRANSICIONES_SOLICITUD en el MER (TI2-165).
@@ -59,7 +69,7 @@ Desde TI2-143 suma además la procedencia y las derivaciones, sin identificadore
 - `incomingReferral`, opcional: `{ originUnit, referredAt, contactedAt?, acceptedAt? }`. Está cuando otra unidad derivó al estudiante a CERETI. `contactedAt` y `acceptedAt` aparecen cuando se registran.
 - `outgoingReferral`, opcional: `{ destinationUnit, referredAt, reason }`. Está cuando la solicitud quedó `referred`. Es lo que el Estudiante lee: a qué unidad y por qué.
 
-Las fechas son milisegundos de época. Los tres campos son opcionales en el tipo, así que Web y Mobile compilan sin cambios.
+Las fechas son milisegundos de época. Todos estos campos son opcionales en el tipo, así que Web y Mobile compilan sin cambios.
 
 ```json
 {
@@ -68,6 +78,11 @@ Las fechas son milisegundos de época. Los tres campos son opcionales en el tipo
   "status": "closed_without_accompaniment",
   "accessNeeds": "Comunicación escrita\nMás tiempo para comunicarme",
   "createdAt": 1762900000000,
+  "needSummary": "Necesito apoyo para seguir las clases en línea",
+  "expectedOutcome": "Acordar ajustes de comunicación con mis docentes",
+  "modalityPreference": "online",
+  "generalAvailability": { "preferredWeekdays": [1, 3], "preferredTimeRange": { "from": "09:00", "to": "12:00" } },
+  "preferredAccessibleInformationChannel": "Correo con letra grande",
   "informationResponse": "Puedo asistir los martes por la tarde",
   "closureReason": "La necesidad corresponde a otra unidad de la universidad",
   "provenanceChannel": "student"
@@ -213,7 +228,7 @@ Hasta TI4-84 estas cuatro operaciones denegaban con `ConvexError("No autorizado"
 
 ## Errores
 
-Todas las operaciones de `api.presentation.requests.*`, mutations y consultas, rechazan con el contrato común de TI2-88, `ConvexError({ code, message })`, también al denegar: los clientes distinguen por `error.data.code` y muestran `error.data.message`, que ya está en español. Desde TI2-181 incluye las operaciones de Sprint 1 y la forma anterior de `createRequest`.
+Todas las operaciones de `api.presentation.requests.*`, acciones y consultas, rechazan con el contrato común de TI2-88, `ConvexError({ code, message })`, también al denegar: los clientes distinguen por `error.data.code` y muestran `error.data.message`, que ya está en español. Desde TI2-181 incluye las operaciones de Sprint 1 y la forma anterior de `createRequest`.
 
 | Código | Cuándo | Mensajes |
 | --- | --- | --- |
@@ -238,10 +253,10 @@ Hasta TI2-181, la forma anterior de `createRequest` y las operaciones de Sprint 
 
 ```ts
 import { ConvexError } from "convex/values";
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { api } from "./_generated/api";
 
-const createRequest = useMutation(api.presentation.requests.createRequest);
+const createRequest = useAction(api.presentation.requests.createRequest);
 
 try {
   const request = await createRequest({
@@ -281,10 +296,10 @@ function mensajeDeError(error: unknown): string {
 ```
 
 ```ts
-const respond = useMutation(api.presentation.requests.respondToInformationRequest);
+const respond = useAction(api.presentation.requests.respondToInformationRequest);
 await respond({ requestId, response: "Puedo asistir los martes por la tarde" });
 
-const cancel = useMutation(api.presentation.requests.cancelRequest);
+const cancel = useAction(api.presentation.requests.cancelRequest);
 await cancel({ requestId, reason: "Ya recibí el apoyo por otra vía" });
 ```
 

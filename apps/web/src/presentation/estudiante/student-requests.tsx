@@ -12,6 +12,7 @@ import {
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
+import { DeniedState, LoadingState } from "../shared/view-states.tsx";
 import {
   PAGE_SIZE,
   useOwnRequestDetail,
@@ -107,14 +108,7 @@ function OwnRequestsBody() {
         </div>
       );
     }
-    return (
-      <p
-        role="status"
-        className="rounded-lg bg-surface-container-low p-6 text-lg text-on-surface-variant"
-      >
-        Cargando tus solicitudes…
-      </p>
-    );
+    return <LoadingState label="Cargando tus solicitudes…" />;
   }
 
   const open = results.filter((request) => isOpenRequestState(request.status));
@@ -263,7 +257,9 @@ function RequestCard({ request }: { request: OwnRequestItem }) {
             <span
               // El texto libre puede repetir una etiqueta: la posición es la clave estable.
               key={index}
-              className="max-w-full truncate rounded-full bg-surface-container px-3 py-1 text-sm text-on-surface"
+              // Se ajusta en vez de truncarse: con espaciado de texto ampliado
+              // el chip cortaba la necesidad (WCAG 1.4.12, TI2-178).
+              className="max-w-full rounded-full [overflow-wrap:anywhere] bg-surface-container px-3 py-1 text-sm text-on-surface"
             >
               {need}
             </span>
@@ -421,26 +417,17 @@ function OwnRequestDetailBody({ requestId }: { requestId: string }) {
   } catch (error) {
     if (isAuthorizationDenial(error)) {
       return (
-        <div className="rounded-lg border-t-4 border-secondary-container bg-surface-container-low p-6 text-on-surface-variant">
-          <p role="alert" className="mb-2 font-semibold text-on-surface">
-            No tienes acceso a esta solicitud.
-          </p>
-          <p>Si crees que deberías verla, comunícate con CERETI por los canales oficiales.</p>
-        </div>
+        <DeniedState
+          title="No tienes acceso a esta solicitud."
+          description="Si crees que deberías verla, comunícate con CERETI por los canales oficiales."
+        />
       );
     }
     throw error;
   }
 
   if (request === undefined) {
-    return (
-      <p
-        role="status"
-        className="rounded-lg bg-surface-container-low p-6 text-lg text-on-surface-variant"
-      >
-        Cargando el detalle…
-      </p>
-    );
+    return <LoadingState label="Cargando el detalle…" />;
   }
 
   return <OwnRequestDetailContent request={request} />;
@@ -505,6 +492,12 @@ function OwnRequestDetailContent({ request }: { request: OwnRequestDetail }) {
       </div>
       <dl className="m-0 flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-6">
         <DetailRow term="Enviada">{formatPanelDate(request.createdAt)}</DetailRow>
+        {request.needSummary === undefined ? null : (
+          <DetailRow term="Lo que necesitas">{request.needSummary}</DetailRow>
+        )}
+        {request.expectedOutcome === undefined ? null : (
+          <DetailRow term="Lo que esperas lograr">{request.expectedOutcome}</DetailRow>
+        )}
         <DetailRow term="Necesidades de acceso">{request.accessNeeds}</DetailRow>
         {request.informationResponse === undefined ? null : (
           <DetailRow term="Tu última respuesta">{request.informationResponse}</DetailRow>

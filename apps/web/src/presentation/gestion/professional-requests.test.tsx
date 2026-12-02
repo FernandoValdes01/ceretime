@@ -60,7 +60,7 @@ const registerOfficialMock = vi.fn();
 /** Denegación del contrato común (TI2-181), tal como la entrega el SDK. */
 const UNAUTHORIZED_ERROR = new ConvexError({ code: "unauthorized", message: "No autorizado" });
 /** Error del SDK con texto técnico: nunca debe llegar a la pantalla. */
-const SDK_ERROR = new Error("[CONVEX M(presentation/requests:acceptRequest)] Server Error");
+const SDK_ERROR = new Error("[CONVEX A(presentation/requests:acceptRequest)] Server Error");
 
 let mockedSession: WebSessionState;
 let mockedPair:
@@ -220,7 +220,7 @@ function filaTomada(
 }
 
 function paginaAbierta(
-  items: ReturnType<typeof filaAbierta>[],
+  items: OpenRequestsPage["page"],
   done: boolean,
   continueCursor = "c1",
 ): OpenRequestsPage {
@@ -292,6 +292,33 @@ describe("bandeja del Profesional (TI2-91)", () => {
     // La bandeja minimizada no expone necesidades de acceso.
     expect(screen.queryByText("Necesidad ficticia")).toBeNull();
     expect(await screen.findByText("No tienes solicitudes tomadas.")).toBeDefined();
+  });
+
+  test("la bandeja muestra la logística y la procedencia sin textos libres", async () => {
+    comoProfesional();
+    mockedOpen = paginaAbierta(
+      [
+        {
+          ...filaAbierta({ _id: "req-1" }),
+          modalityPreference: "online",
+          generalAvailability: {
+            preferredWeekdays: [5, 1, 3],
+            preferredTimeRange: { from: "14:00", to: "18:00" },
+          },
+          provenanceChannel: "student",
+        },
+      ],
+      true,
+    );
+    mockedAuthorized = paginaTomadas([], true);
+    renderAt("/profesional/solicitudes");
+
+    expect(await screen.findByText("Prefiere: En línea")).toBeDefined();
+    expect(
+      screen.getByText("Disponible: Lunes, Miércoles y Viernes · de 14:00 a 18:00"),
+    ).toBeDefined();
+    expect(screen.getByText("Enviada por el estudiante")).toBeDefined();
+    expect(screen.queryByText("Necesidad ficticia")).toBeNull();
   });
 
   test("pro con toma ve ambas listas con enlaces al detalle", async () => {
@@ -1223,6 +1250,46 @@ describe("revisión completa del Profesional (TI2-157)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Aceptar y abrir acompañamiento" }));
     return await screen.findByRole("dialog", { name: "Aceptar y abrir acompañamiento" });
   }
+
+  test("el detalle muestra la descripción de la necesidad y el resultado esperado, y los omite si faltan", async () => {
+    comoProfesional();
+    mockedDetail = {
+      ...DETALLE,
+      needSummary: "Necesito apoyo ficticio para seguir las clases",
+      expectedOutcome: "Acordar ajustes ficticios con mis docentes",
+    };
+    const { unmount } = renderAt("/profesional/solicitudes/req-9");
+
+    expect(await screen.findByText("Descripción de la necesidad")).toBeDefined();
+    expect(screen.getByText("Necesito apoyo ficticio para seguir las clases")).toBeDefined();
+    expect(screen.getByText("Resultado esperado")).toBeDefined();
+    expect(screen.getByText("Acordar ajustes ficticios con mis docentes")).toBeDefined();
+    unmount();
+
+    mockedDetail = DETALLE;
+    renderAt("/profesional/solicitudes/req-9");
+    expect(await screen.findByText("Necesidades de acceso")).toBeDefined();
+    expect(screen.queryByText("Descripción de la necesidad")).toBeNull();
+    expect(screen.queryByText("Resultado esperado")).toBeNull();
+  });
+
+  test("el detalle muestra la modalidad, la disponibilidad y el medio accesible del formulario", async () => {
+    comoProfesional();
+    mockedDetail = {
+      ...DETALLE,
+      modalityPreference: "inPerson",
+      generalAvailability: { preferredWeekdays: [2] },
+      preferredAccessibleInformationChannel: "Correo con letra grande",
+    };
+    renderAt("/profesional/solicitudes/req-9");
+
+    expect(await screen.findByText("Modalidad preferida")).toBeDefined();
+    expect(screen.getByText("Presencial")).toBeDefined();
+    expect(screen.getByText("Disponibilidad", { selector: "dt" })).toBeDefined();
+    expect(screen.getByText("Martes")).toBeDefined();
+    expect(screen.getByText("Medio accesible preferido")).toBeDefined();
+    expect(screen.getByText("Correo con letra grande")).toBeDefined();
+  });
 
   test("la aceptación muestra necesidades y profesional asignado y exige objetivo", async () => {
     comoProfesional();

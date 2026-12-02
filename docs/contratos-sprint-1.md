@@ -17,31 +17,32 @@ Superficie pública versionada del Backend para los flujos comprometidos en Spri
 | `presentation/accompaniments.listOwnedAccompaniments`    | `paginationOpts`                    | Página de acompañamientos propios                                                            | Estudiante vigente                                          | Error genérico                                                                                   |
 | `presentation/accompaniments.listAssignedAccompaniments` | `limit`, `after?`                   | Acompañamientos asignados con paginado keyset                                                | Profesional o Practicante asignado                          | Error genérico; Administrador denegado                                                           |
 
-## Mutations públicas
-
-| Operación                                            | Argumentos                                        | Devuelve                                                               | Quién                       | Denegación                                                                                                                                                                |
-| ---------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presentation/requests.createRequest`                | `accessNeeds: string` (texto 1–2000 tras recorte) | Solicitud en `received`                                                | Estudiante vigente          | Vacío: "Se requiere describir la necesidad de acceso"; exceso: "La necesidad de acceso supera el máximo permitido (2000 caracteres)"; resto: error genérico               |
-| `presentation/requests.takeRequest`                  | `requestId`                                       | Solicitud tomada                                                       | Profesional vigente         | "Solo se pueden tomar solicitudes recibidas"; "Ya tomaste esta solicitud"; "La solicitud no admite iniciar la revisión en su estado actual"; resto: error genérico        |
-| `presentation/requests.requestAdditionalInformation` | `requestId`, `reason` (motivo obligatorio)        | Solicitud en espera                                                    | Profesional con toma activa | "Se requiere el motivo para pedir información adicional"; "La solicitud no admite pedir información adicional en su estado actual"; resto: error genérico                 |
-| `presentation/requests.acceptRequest`                | `requestId`, `objective`                          | Vista completa del acompañamiento aceptado; crea la asignación inicial | Profesional con toma activa | "La solicitud ya fue aceptada"; "La solicitud no admite la aceptación en su estado actual"; "Se requiere el objetivo para abrir el acompañamiento"; resto: error genérico |
-
 ## Actions públicas
 
-| Operación                                                | Argumentos                          | Devuelve                                                                                     | Quién                                                       | Denegación                                                                                       |
-| -------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `presentation/accompaniments.getInternalNotes`           | `accompanimentId`, `paginationOpts` | Página de notas internas                                                                     | Profesional asignado                                        | Error genérico; Estudiante, Practicante y Administrador denegados                                |
+| Operación                                                | Argumentos                                        | Devuelve                                                               | Quién                       | Denegación                                                                                                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `presentation/requests.createRequest`                    | `accessNeeds: string` (texto 1–2000 tras recorte) | Solicitud en `received`                                                | Estudiante vigente          | Vacío: "Se requiere describir la necesidad de acceso"; exceso: "La necesidad de acceso supera el máximo permitido (2000 caracteres)"; resto: error genérico               |
+| `presentation/requests.takeRequest`                      | `requestId`                                       | Solicitud tomada                                                       | Profesional vigente         | "Solo se pueden tomar solicitudes recibidas"; "Ya tomaste esta solicitud"; "La solicitud no admite iniciar la revisión en su estado actual"; resto: error genérico        |
+| `presentation/requests.requestAdditionalInformation`     | `requestId`, `reason` (motivo obligatorio)        | Solicitud en espera                                                    | Profesional con toma activa | "Se requiere el motivo para pedir información adicional"; "La solicitud no admite pedir información adicional en su estado actual"; resto: error genérico                 |
+| `presentation/requests.acceptRequest`                    | `requestId`, `objective`                          | Vista completa del acompañamiento aceptado; crea la asignación inicial | Profesional con toma activa | "La solicitud ya fue aceptada"; "La solicitud no admite la aceptación en su estado actual"; "Se requiere el objetivo para abrir el acompañamiento"; resto: error genérico |
+| `presentation/accompaniments.getInternalNotes`           | `accompanimentId`, `paginationOpts`               | Página de notas internas                                               | Profesional asignado        | Error genérico; Estudiante, Practicante y Administrador denegados                                                                                                         |
 
-Desde TI2-176, esta lectura se entrega desde una `action` que registra el acceso permitido o rechazado en la bitácora; el cliente la invoca con `useAction`, no con `useQuery`.
+Desde TI2-176, `getInternalNotes` se entrega desde una `action` que registra el acceso permitido o rechazado en la bitácora; el cliente la invoca con `useAction`, no con `useQuery`.
 
-Desde TI2-176, las 24 escrituras auditadas de Web también son acciones públicas: cada una invoca una mutación interna que devuelve `ApiResult` y registra el éxito en la misma transacción, y la acción persiste el rechazo (`denied`) en `appointmentAuditEvents` antes de lanzar `unauthorized` (una `mutation` perdería el rechazo en el rollback). El cliente las invoca con `useAction` o `client.action`, no con `useMutation` ni `client.mutation`.
+Desde TI2-176 y TI2-190, las 32 escrituras auditadas de Web y Mobile son acciones públicas: cada una invoca una mutación interna que devuelve `ApiResult` y registra el éxito en la misma transacción, y la acción persiste el rechazo (`denied`) en `appointmentAuditEvents` antes de lanzar `unauthorized` (una `mutation` perdería el rechazo en el rollback). El cliente las invoca con `useAction` o `client.action`, no con `useMutation` ni `client.mutation`.
 
 | Operación | Acción de auditoría |
 | --- | --- |
-| `presentation/accounts.enableIntern`, `presentation/accounts.enableTestProfessional` | `account:enabled` sobre `account` |
+| `presentation/accounts.enableAccount`, `presentation/accounts.enableIntern`, `presentation/accounts.enableTestProfessional` | `account:enabled` sobre `account` |
+| `presentation/accounts.revokeAccount` | `account:revoked` sobre `account` |
+| `presentation/requests.createRequest`, `presentation/requests.registerOfficialRequest` | `request:created` sobre `request` |
+| `presentation/requests.takeRequest` | `request:taken` sobre `request` |
 | `presentation/requests.releaseRequest` | `request:released` sobre `request` |
+| `presentation/requests.requestAdditionalInformation` | `request:info_requested` sobre `request` |
+| `presentation/requests.respondToInformationRequest` | `request:info_responded` sobre `request` |
+| `presentation/requests.acceptRequest` | `request:accepted` sobre `request` |
+| `presentation/requests.cancelRequest` | `request:cancelled` sobre `request` |
 | `presentation/requests.closeRequestWithoutAccompaniment` | `request:closed` sobre `request` |
-| `presentation/requests.registerOfficialRequest` | `request:created` sobre `request` |
 | `presentation/requests.recordReferralContact`, `presentation/requests.recordReferralAcceptance` | `request:referral_updated` sobre `request` |
 | `presentation/requests.referRequest` | `request:referred` sobre `request` |
 | `presentation/accompaniments.assignAccompanimentAccess` | `assignment:granted` sobre `assignment` |
@@ -58,8 +59,6 @@ Desde TI2-176, las 24 escrituras auditadas de Web también son acciones pública
 | `presentation/appointments.setOnlineAccessLink` | `appointment:online_access_updated` sobre `appointment` |
 | `presentation/notifications.activatePushSubscription` | `push_subscription:activated` sobre `push_subscription` |
 | `presentation/calendar.confirmCalendarLink` | `calendar:linked` sobre `calendar` |
-
-Las 8 escrituras compartidas con Mobile (`presentation/accounts.enableAccount`, `presentation/accounts.revokeAccount`, `presentation/requests.createRequest`, `presentation/requests.takeRequest`, `presentation/requests.requestAdditionalInformation`, `presentation/requests.acceptRequest`, `presentation/requests.cancelRequest`, `presentation/requests.respondToInformationRequest`) siguen siendo mutations y se convierten con coordinación de TI4 (TI4-98).
 
 ## Operaciones internas (solo servidor)
 

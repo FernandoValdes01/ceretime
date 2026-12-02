@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { AGENDA_TIME_ZONE, civilRangeToInstantRange } from "../domain/availability/availability";
 import { unauthorizedError } from "../domain/errors/api_error";
@@ -401,7 +401,25 @@ test("las atenciones sembradas se consultan con la vista y el alcance de cada ro
   ).toStrictEqual(unauthorizedError());
 });
 
+/**
+ * Fija solo `Date` en `instant` hasta que termine la prueba: la búsqueda y la
+ * reserva descartan los cupos ya iniciados, y estas fechas fijas quedarían en
+ * el pasado con el reloj real. Los temporizadores siguen reales para no
+ * detener `convex-test`.
+ */
+function fixDateAt(instant: number): void {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(instant);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+/** Antes de la semana sembrada del 2026-10-12, para que sus cupos sigan por venir. */
+const SEEDED_WEEK_NOW = Date.UTC(2026, 9, 1, 12);
+
 test("la disponibilidad sembrada distingue el bloque cancelado y la ventana agregada", async () => {
+  fixDateAt(SEEDED_WEEK_NOW);
   vi.stubEnv("TEST_SEEDS_ENABLED", "true");
   const t = convexTest(schema, modules);
   await t.mutation(internal.operations.fictitiousData.load, {});

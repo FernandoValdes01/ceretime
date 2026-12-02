@@ -1,12 +1,8 @@
-import type { AppointmentStatus } from "../../../../convex/domain/appointments/appointment";
-
 /** Modelos de vista provisionales: el lector entrega colores, etiquetas y horarios civiles ya preparados. */
 export type ProfessionalAgendaAppointmentColor = "teal" | "ochre" | "green";
 
 export interface ProfessionalAgendaAppointmentViewModel {
   readonly id: string;
-  readonly endAt?: number;
-  readonly status?: AppointmentStatus;
   /** Horas civiles HH:MM de CERETI, sin convertirlas en instantes ni usar la zona del dispositivo. */
   readonly startTime: string;
   readonly endTime: string;

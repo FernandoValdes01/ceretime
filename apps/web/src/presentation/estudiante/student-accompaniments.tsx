@@ -4,6 +4,7 @@ import { toCalendarCallbackStatus } from "../../application/calendar/calendar-li
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
+import { DeniedState, LoadingState } from "../shared/view-states.tsx";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { AccessNeedsEditor } from "./access-needs-editor.tsx";
 import { StudentAppointmentsSection } from "./student-appointments.tsx";
@@ -91,26 +92,17 @@ function OwnAccompanimentDetailBody({
   } catch (error) {
     if (isAuthorizationDenial(error)) {
       return (
-        <div className="rounded-lg border-t-4 border-secondary-container bg-surface-container-low p-6 text-on-surface-variant">
-          <p role="alert" className="mb-2 font-semibold text-on-surface">
-            No tienes acceso a este acompañamiento.
-          </p>
-          <p>Si crees que deberías verlo, consulta los canales oficiales de CERETI.</p>
-        </div>
+        <DeniedState
+          title="No tienes acceso a este acompañamiento."
+          description="Si crees que deberías verlo, consulta los canales oficiales de CERETI."
+        />
       );
     }
     throw error;
   }
 
   if (accompaniment === undefined) {
-    return (
-      <p
-        role="status"
-        className="rounded-lg bg-surface-container-low p-6 text-lg text-on-surface-variant"
-      >
-        Cargando el detalle…
-      </p>
-    );
+    return <LoadingState label="Cargando el detalle…" />;
   }
 
   const closed = accompaniment.status === "closed";

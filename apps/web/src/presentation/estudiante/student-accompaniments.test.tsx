@@ -329,7 +329,7 @@ describe("calendario por atención (TI2-122)", () => {
     expect(await screen.findByText("Google Calendar no está conectado.")).toBeDefined();
     expect(screen.getByRole("button", { name: "Conectar Google Calendar" })).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: /descargar el archivo .ics/i }));
+    fireEvent.click(screen.getByRole("button", { name: /descargar .ics de la atención/i }));
     await waitFor(() => expect(downloadedFiles).toEqual([ARCHIVO_ICS]));
     expect(fileCalls).toEqual(["apt-1"]);
     expect(await screen.findByText("Descargamos el archivo .ics de esta atención.")).toBeDefined();
@@ -445,7 +445,7 @@ describe("calendario por atención (TI2-122)", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: /descargar el archivo .ics de la atención del .*10 de marzo/i,
+        name: /descargar .ics de la atención del .*10 de marzo/i,
       }),
     ).toBeDefined();
     expect(screen.getByText(/agregada a google calendar/i)).toBeDefined();
@@ -466,7 +466,7 @@ describe("calendario por atención (TI2-122)", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: /descargar el archivo .ics de la atención del .*11 de marzo/i,
+        name: /descargar .ics de la atención del .*11 de marzo/i,
       }),
     ).toBeDefined();
     expect(screen.getByText(/evento de google calendar desactualizado/i)).toBeDefined();
@@ -493,7 +493,7 @@ describe("calendario por atención (TI2-122)", () => {
     expect(
       screen.queryByRole("button", { name: /agregar a google calendar la atención/i }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: /descargar el archivo .ics/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /descargar .ics de la atención/i })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Volver a conectar Google Calendar" }));
     await waitFor(() => expect(linkSocialCalls).toHaveLength(1));
@@ -540,7 +540,7 @@ describe("calendario por atención (TI2-122)", () => {
     expect(
       screen.queryByRole("button", { name: /agregar a google calendar la atención/i }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: /descargar el archivo .ics/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /descargar .ics de la atención/i })).toBeNull();
     expect(screen.getByText(/solo las atenciones programadas o reagendadas/i)).toBeDefined();
   });
 
@@ -554,7 +554,7 @@ describe("calendario por atención (TI2-122)", () => {
     expect(
       screen.queryByRole("button", { name: /agregar a google calendar la atención/i }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: /descargar el archivo .ics/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /descargar .ics de la atención/i })).toBeDefined();
   });
 
   test("el acompañamiento cerrado muestra las atenciones sin acciones de calendario", async () => {
@@ -564,7 +564,7 @@ describe("calendario por atención (TI2-122)", () => {
 
     expect(await screen.findByText(/sin acciones de calendario/i)).toBeDefined();
     expect(screen.getByText(/Programada · En línea/)).toBeDefined();
-    expect(screen.queryByRole("button", { name: /descargar el archivo .ics/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /descargar .ics de la atención/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /conectar google calendar/i })).toBeNull();
   });
 
@@ -629,7 +629,7 @@ describe("calendario por atención (TI2-122)", () => {
 
     expect(await screen.findByText("Google Calendar perdió el acceso.")).toBeDefined();
     expect(screen.getByRole("button", { name: "Volver a conectar Google Calendar" })).toBeDefined();
-    expect(screen.getByRole("button", { name: /descargar el archivo .ics/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /descargar .ics de la atención/i })).toBeDefined();
   });
 
   test("un error de una atención pasada o cancelada no pide volver a vincular (TI2-172)", async () => {
@@ -673,7 +673,7 @@ describe("calendario por atención (TI2-122)", () => {
     renderAt("/estudiante/acompanamientos/acc-1?calendar=error");
 
     expect(await screen.findByText(/no pudimos conectar google calendar/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /descargar el archivo .ics/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /descargar .ics de la atención/i })).toBeDefined();
   });
 });
 

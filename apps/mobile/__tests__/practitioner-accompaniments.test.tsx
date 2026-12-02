@@ -79,35 +79,12 @@ describe("lector Convex de acompañamientos del Practicante", () => {
 
   test("el detalle pide solo el ID recibido y no envía la identidad de la app", async () => {
     const { query, reader } = setup();
-    query.mockResolvedValueOnce(full).mockResolvedValueOnce({
-      items: [
-        { view: "professional", internalNote: "privada" },
-        {
-          view: "minimized",
-          appointmentId: "appointment-1",
-          appointmentStartsAt: 1000,
-          agreements: [{ description: "Acuerdo" }],
-          tasks: [],
-          nextSteps: "Próximo paso",
-        },
-      ],
-      hasMore: false,
-      nextCursor: null,
-    });
+    query.mockResolvedValue(full);
 
     const detail = await reader.readAssignedAccompaniment("otra-cuenta@uct.cl", "accompaniments:2");
 
     expect(detail).toEqual({
       id: "accompaniments:2",
-      followUp: [
-        {
-          appointmentId: "appointment-1",
-          appointmentStartsAt: 1000,
-          agreements: [{ description: "Acuerdo" }],
-          tasks: [],
-          nextSteps: "Próximo paso",
-        },
-      ],
       objective: "Apoyo en evaluaciones",
       status: "active",
       view: "minimized",
@@ -124,10 +101,7 @@ describe("lector Convex de acompañamientos del Practicante", () => {
 
     try {
       const { query, reader } = setup();
-      query
-        .mockResolvedValueOnce(minimized)
-        .mockResolvedValueOnce({ items: [], hasMore: false, nextCursor: null })
-        .mockRejectedValueOnce(deniedError);
+      query.mockResolvedValueOnce(minimized).mockRejectedValueOnce(deniedError);
 
       const { result } = renderHook(() =>
         useInternAccompaniment(reader, "practicante@uct.cl", minimized._id),
@@ -139,8 +113,8 @@ describe("lector Convex de acompañamientos del Practicante", () => {
         jest.advanceTimersByTime(INTERN_ACCESS_REVALIDATION_MS);
       });
 
-      expect(query).toHaveBeenCalledTimes(3);
-      expect(query.mock.calls[2]).toEqual(query.mock.calls[0]);
+      expect(query).toHaveBeenCalledTimes(2);
+      expect(query.mock.calls[1]).toEqual(query.mock.calls[0]);
       expect(result.current.status).toBe("access-denied");
       expect(result.current.data).toBeNull();
     } finally {
@@ -159,7 +133,6 @@ describe("lector Convex de acompañamientos del Practicante", () => {
       let rejectRefresh!: (error: unknown) => void;
       query
         .mockResolvedValueOnce(minimized)
-        .mockResolvedValueOnce({ items: [], hasMore: false, nextCursor: null })
         .mockImplementationOnce(() => new Promise((_resolve, reject) => (rejectRefresh = reject)))
         .mockRejectedValueOnce(deniedError);
       const { result } = renderHook(() =>
@@ -171,7 +144,7 @@ describe("lector Convex de acompañamientos del Practicante", () => {
       await act(async () => rejectRefresh(new Error("Sin conexión")));
       expect(result.current.data?.id).toBe(minimized._id);
       await act(async () => jest.advanceTimersByTime(INTERN_ACCESS_REVALIDATION_MS));
-      expect(query).toHaveBeenCalledTimes(4);
+      expect(query).toHaveBeenCalledTimes(3);
       expect(result.current.status).toBe("access-denied");
       expect(result.current.data).toBeNull();
     } finally {

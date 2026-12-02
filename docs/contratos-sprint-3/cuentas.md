@@ -10,12 +10,14 @@ Fuente: `CONTEXT.md` (Administrador sin acceso irrestricto, Practicante con asig
 | `presentation/accounts.getAccount` | `userId` | Detalle mínimo de la cuenta | Administrador vigente, solo personal | `unauthorized`; el `_id` de estudiante o practicante se deniega igual que uno inexistente |
 | `presentation/accounts.listAccountEnablements` | `userId`, `paginationOpts` (`numItems` entero entre 1 y 100) | Página del historial de habilitaciones y revocaciones (TI4-84) | Administrador vigente, solo personal | `unauthorized`, igual que `getAccount` |
 
-## Mutations públicas
+## Actions públicas
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
 | `presentation/accounts.enableAccount` | `userId` | `{ userId }` habilitado | Administrador vigente, objetivo profesional o administrador de personal, pendiente o revocado | `unauthorized` sin permiso o con objetivo inexistente o fuera de esta vía; `conflict` con tránsito inválido |
 | `presentation/accounts.revokeAccount` | `userId`, `reason?` (hasta 500 caracteres) | `{ userId }` revocado | Administrador vigente, objetivo profesional o administrador habilitado | `unauthorized` sin permiso o con objetivo inexistente o fuera de esta vía; `account_fields_invalid` con un motivo de más de 500 caracteres; `conflict` con tránsito inválido o auto-revocación |
+
+Desde TI2-190, `enableAccount` y `revokeAccount` se publican como `action` para persistir los rechazos (`denied`) en `appointmentAuditEvents` antes de responder `unauthorized`; Web y Mobile las invocan con `useAction` y `client.action`.
 
 ## Detalle mínimo y resultados
 
@@ -81,7 +83,7 @@ Los errores usan el contrato común de TI2-88 (`ConvexError({ code, message })`)
 ## Ejemplos para Web y Mobile
 
 ```ts
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useAction, usePaginatedQuery } from "convex/react";
 import { api } from "./_generated/api";
 
 const { results, status, loadMore } = usePaginatedQuery(
@@ -90,10 +92,10 @@ const { results, status, loadMore } = usePaginatedQuery(
   { initialNumItems: 20 },
 );
 
-const enableAccount = useMutation(api.presentation.accounts.enableAccount);
+const enableAccount = useAction(api.presentation.accounts.enableAccount);
 const { userId } = await enableAccount({ userId: targetId });
 
-const revokeAccount = useMutation(api.presentation.accounts.revokeAccount);
+const revokeAccount = useAction(api.presentation.accounts.revokeAccount);
 await revokeAccount({ userId: targetId });
 ```
 
@@ -140,6 +142,7 @@ Better Auth confía en el esquema `ceretime://` (`scheme` de `apps/mobile/app.js
 | `presentation/accompaniments.assignAccompanimentAccess` | `accompanimentId`, `userId`, `assignedRole` (`professional` o `intern`), `validFrom?`, `validUntil?` | `Id<"accompanimentAssignments">` | Profesional de personal autorizado sobre el mismo acompañamiento, objetivo habilitado y vigente | `unauthorized` genérico sin permiso de personal, identidad, vigencia, alcance o existencia; `conflict` ante rol distinto o fila duplicada; `assignment_fields_invalid` ante vigencia incoherente (`validFrom` posterior a `validUntil` o instante inválido) |
 | `presentation/accompaniments.updateAccompanimentAccess` | `accompanimentId`, `userId`, `assignedRole`, `validFrom?` (`number` o `null`), `validUntil?` (`number` o `null`) | `Id<"accompanimentAssignments">` | Profesional de personal autorizado sobre el mismo acompañamiento | `unauthorized` genérico ante permiso de personal, alcance, existencia o fila inactiva; `conflict` ante rol distinto; `assignment_fields_invalid` ante ventana incoherente; `null` quita el extremo y omitido conserva el valor actual |
 | `presentation/accompaniments.revokeAccompanimentAccess` | `accompanimentId`, `userId`, `assignedRole` | `number` revocadas o `null` si ya estaba sin acceso | Profesional de personal autorizado sobre el mismo acompañamiento (practicante y cuenta de prueba) | `unauthorized` genérico ante permiso de personal, alcance o existencia; `conflict` ante rol distinto o filas sin revocar; idempotente ante fila ya revocada |
+| `presentation/accompaniments.revokeAllInternAccess` | `userId` | `{revokedCount}`: acompañamientos donde se retiró el acceso | Profesional de personal; retira solo en los acompañamientos donde tiene asignación profesional activa | `unauthorized` genérico sin permiso de personal o con un usuario inexistente; `conflict` si el usuario no es practicante o tiene más de 200 filas activas; idempotente: sin accesos que retirar responde `{revokedCount: 0}` |
 
 ## Alcance, vigencia y cuenta de prueba — TI2-140
 
@@ -166,6 +169,8 @@ El practicante asignado lee la vista minimizada (`_id`, `status`, `objective`, `
 - No entrega correo ni estado de las cuentas.
 
 La Web del Profesional habilita con `enableIntern`, asigna con `assignAccompanimentAccess` (`assignedRole: "intern"` con `validFrom?`/`validUntil?` opcionales), modifica la vigencia con `updateAccompanimentAccess` (`null` quita el extremo) y retira con `revokeAccompanimentAccess`. Las fechas civiles se convierten en la zona de la agenda: el inicio es la medianoche del día elegido en Santiago y el fin, el último instante de ese día. Un acompañamiento cerrado no admite conceder ni modificar (`conflict`); retirar sigue permitido. Quien se retira pierde el acceso en la consulta siguiente aunque conserve el enlace: la vista del practicante reemplaza el contenido por el aviso de acceso denegado (TI2-116).
+
+Desde `/profesional/practicantes`, el Profesional retira de una vez todos los accesos de un practicante con `revokeAllInternAccess` (RF-39), previa confirmación. La operación recorre las asignaciones activas de Practicante, incluidas las programadas, y revoca con la misma regla que el retiro por acompañamiento solo las de los acompañamientos donde quien llama tiene asignación profesional activa; las que concedió otro profesional sobre sus propios acompañamientos se conservan. Cada acompañamiento retirado queda auditado como `assignment:revoked` con el instante del servidor.
 
 ## Ejemplos TI2-140 para Web
 

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import schema from "../schema";
@@ -122,10 +122,39 @@ async function seedAppointment(
 
 const CREATED_AT = Date.UTC(2026, 10, 1, 12, 0, 0);
 
-const START_AT = Date.UTC(2026, 11, 1, 16, 0, 0);
-const END_AT = Date.UTC(2026, 11, 1, 17, 0, 0);
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * Martes a las 16:00 UTC (13:00 en la zona de la agenda), dos semanas o más
+ * después de hoy: cae en el bloque del martes que siembra `seedAgenda` y la
+ * reserva nunca queda en el pasado, como pasaba con una fecha fija.
+ */
+function upcomingTuesdayStart(): number {
+  const today = new Date();
+  const base = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 14, 16);
+  const daysToTuesday = (2 - new Date(base).getUTCDay() + 7) % 7;
+  return base + daysToTuesday * DAY_MS;
+}
+
+const START_AT = upcomingTuesdayStart();
+const END_AT = START_AT + 60 * 60_000;
+
+/**
+ * Fija solo `Date` en `instant` hasta que termine la prueba: la búsqueda y la
+ * reserva descartan los cupos ya iniciados, y estas fechas fijas quedarían en
+ * el pasado con el reloj real. Los temporizadores siguen reales para no
+ * detener `convex-test`.
+ */
+function fixDateAt(instant: number): void {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(instant);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
 
 test("TI2-162 API: reservar deja pendiente sin deshacer ante fallo externo", async () => {
+  fixDateAt(CREATED_AT);
   const t = convexTest(schema, modules);
   const agenda = await seedAgenda(t, "pending");
   const asStudent = t.withIdentity(agenda.studentIdentity);
@@ -154,6 +183,7 @@ test("TI2-162 API: reservar deja pendiente sin deshacer ante fallo externo", asy
 }, 20_000);
 
 test("TI2-162 API: reagendar deja pendiente con la última fecha", async () => {
+  fixDateAt(CREATED_AT);
   const t = convexTest(schema, modules);
   const agenda = await seedAgenda(t, "cambio");
   const asStudent = t.withIdentity(agenda.studentIdentity);
@@ -167,8 +197,8 @@ test("TI2-162 API: reagendar deja pendiente con la última fecha", async () => {
     version: "v1",
   });
 
-  const newStart = START_AT + 7 * 24 * 60 * 60_000;
-  const newEnd = END_AT + 7 * 24 * 60 * 60_000;
+  const newStart = START_AT + 7 * DAY_MS;
+  const newEnd = END_AT + 7 * DAY_MS;
   await asStudent.mutation(api.presentation.appointments.rescheduleAppointment, {
     appointmentId: booked.appointmentId,
     professionalId: agenda.pro,

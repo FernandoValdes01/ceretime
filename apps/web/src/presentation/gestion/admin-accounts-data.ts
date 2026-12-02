@@ -1,4 +1,4 @@
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useAction, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -43,12 +43,12 @@ export function useAdminAccounts(cursor: string | null) {
 
 /** Habilita una cuenta profesional o administrativa pendiente o revocada. */
 export function useEnableStaffAccount() {
-  return useMutation(api.presentation.accounts.enableAccount);
+  return useAction(api.presentation.accounts.enableAccount);
 }
 
 /** Revoca una cuenta profesional o administrativa habilitada. */
 export function useRevokeStaffAccount() {
-  return useMutation(api.presentation.accounts.revokeAccount);
+  return useAction(api.presentation.accounts.revokeAccount);
 }
 
 /** Eventos del historial por página, del más reciente al más antiguo. */

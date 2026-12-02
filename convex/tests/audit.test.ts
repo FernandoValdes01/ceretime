@@ -596,19 +596,19 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     const asStudent = t.withIdentity(STUDENT_IDENTITY);
 
     // 1. Flujo de solicitud -> acompañamiento -> seguimiento -> cambio de estado
-    const createdReq = await asStudent.mutation(api.presentation.requests.createRequest, {
+    const createdReq = await asStudent.action(api.presentation.requests.createRequest, {
       accessNeeds: "necesidad-confidencial-176",
     });
-    await asPro.mutation(api.presentation.requests.takeRequest, { requestId: createdReq._id });
-    await asPro.mutation(api.presentation.requests.requestAdditionalInformation, {
+    await asPro.action(api.presentation.requests.takeRequest, { requestId: createdReq._id });
+    await asPro.action(api.presentation.requests.requestAdditionalInformation, {
       requestId: createdReq._id,
       reason: "motivo-privado-176",
     });
-    await asStudent.mutation(api.presentation.requests.respondToInformationRequest, {
+    await asStudent.action(api.presentation.requests.respondToInformationRequest, {
       requestId: createdReq._id,
       response: "respuesta-sensible-176",
     });
-    const accepted = await asPro.mutation(api.presentation.requests.acceptRequest, {
+    const accepted = await asPro.action(api.presentation.requests.acceptRequest, {
       requestId: createdReq._id,
       objective: "objetivo-clinico-176",
     });
@@ -1043,11 +1043,11 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     const asIntern = t.withIdentity(INTERN_IDENTITY);
 
     // Fixtures reales: solicitud aceptada (acompañamiento), espacio con bloque y atención vigente.
-    const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+    const created = await asStudent.action(api.presentation.requests.createRequest, {
       accessNeeds: "necesidad neutra de auditoría",
     });
-    await asPro.mutation(api.presentation.requests.takeRequest, { requestId: created._id });
-    const accepted = await asPro.mutation(api.presentation.requests.acceptRequest, {
+    await asPro.action(api.presentation.requests.takeRequest, { requestId: created._id });
+    const accepted = await asPro.action(api.presentation.requests.acceptRequest, {
       requestId: created._id,
       objective: "objetivo neutro de auditoría",
     });
@@ -1261,6 +1261,139 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     for (const sentinel of SENSITIVE_SENTINELS) {
       expect(serialized).not.toContain(sentinel);
     }
+  });
+
+  test("persiste denied en las 8 acciones de solicitudes y cuentas compartidas con Mobile (TI2-190)", async () => {
+    const t = convexTest(schema, modules);
+    const users = await seedUsers(t);
+    const asPro = t.withIdentity(PROFESSIONAL_IDENTITY);
+    const asStudent = t.withIdentity(STUDENT_IDENTITY);
+
+    const openRequest = await asStudent.action(api.presentation.requests.createRequest, {
+      accessNeeds: "necesidad neutra de auditoría",
+    });
+
+    const denied = async (attempt: Promise<unknown>) => {
+      await expect(attempt).rejects.toThrow("No autorizado");
+    };
+
+    // Cuentas de personal: el Estudiante no habilita ni revoca.
+    await denied(
+      asStudent.action(api.presentation.accounts.enableAccount, {
+        userId: users.professionalId,
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.accounts.revokeAccount, {
+        userId: users.professionalId,
+        reason: "motivo-privado-176",
+      }),
+    );
+
+    // Solicitudes del Estudiante: el Profesional no registra por esta vía, ni cancela ni responde.
+    await denied(
+      asPro.action(api.presentation.requests.createRequest, {
+        accessNeeds: "necesidad-confidencial-176",
+      }),
+    );
+    await denied(
+      asPro.action(api.presentation.requests.cancelRequest, {
+        requestId: openRequest._id,
+        reason: "motivo-privado-176",
+      }),
+    );
+    await denied(
+      asPro.action(api.presentation.requests.respondToInformationRequest, {
+        requestId: openRequest._id,
+        response: "respuesta-sensible-176",
+      }),
+    );
+
+    // Solicitudes del Profesional: el Estudiante no toma, pide información ni acepta.
+    await denied(
+      asStudent.action(api.presentation.requests.takeRequest, { requestId: openRequest._id }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.requestAdditionalInformation, {
+        requestId: openRequest._id,
+        reason: "motivo-privado-176",
+      }),
+    );
+    await denied(
+      asStudent.action(api.presentation.requests.acceptRequest, {
+        requestId: openRequest._id,
+        objective: "objetivo-sensible-176",
+      }),
+    );
+
+    const rows = await readAllAuditRows(t);
+    const deniedRows = rows.filter((row) => row.result === "denied");
+    expect(deniedRows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: "account:enabled",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "account",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "account:revoked",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "account",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "request:created",
+          actorId: users.professionalId,
+          actorRole: "professional",
+          resourceType: "request",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "request:cancelled",
+          actorId: users.professionalId,
+          actorRole: "professional",
+          resourceType: "request",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "request:info_responded",
+          actorId: users.professionalId,
+          actorRole: "professional",
+          resourceType: "request",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "request:taken",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "request",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "request:info_requested",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "request",
+          result: "denied",
+        }),
+        expect.objectContaining({
+          action: "request:accepted",
+          actorId: users.studentId,
+          actorRole: "student",
+          resourceType: "request",
+          result: "denied",
+        }),
+      ]),
+    );
+
+    const serialized = JSON.stringify(rows);
+    for (const sentinel of SENSITIVE_SENTINELS) {
+      expect(serialized).not.toContain(sentinel);
+    }
+    expect(serialized).not.toContain("objetivo-sensible-176");
   });
 
   test("conserva una sola tabla de auditoría y ninguna función modifica o borra registros", () => {

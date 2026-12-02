@@ -7,6 +7,7 @@ import {
   AdminPrivacyDetailRouteComponent,
   AdminPrivacyRouteComponent,
   AdminReportsRouteComponent,
+  AdminRetentionRouteComponent,
   AdminSpacesRouteComponent,
 } from "./route-components.tsx";
 import { rootRoute } from "./root-route.ts";
@@ -55,6 +56,12 @@ const adminPrivacyDetailRoute = createRoute({
   component: AdminPrivacyDetailRouteComponent,
 });
 
+const adminRetentionRoute = createRoute({
+  getParentRoute: () => adminLayoutRoute,
+  path: "conservacion",
+  component: AdminRetentionRouteComponent,
+});
+
 const adminReportsRoute = createRoute({
   getParentRoute: () => adminLayoutRoute,
   path: "reportes",
@@ -74,6 +81,7 @@ export const adminRoutes = [
     adminSpacesRoute,
     adminPrivacyRoute,
     adminPrivacyDetailRoute,
+    adminRetentionRoute,
     adminReportsRoute,
     adminAuditRoute,
   ]),

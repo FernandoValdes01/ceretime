@@ -15,14 +15,16 @@ import type {
   SlotModalityFilter,
   SlotSearchContext,
 } from "../../application/agenda/agenda-port.ts";
+import { Icon } from "../shared/icon.tsx";
 import { useNow } from "../shared/use-now.ts";
-import { ErrorState } from "../shared/view-states.tsx";
+import { EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import {
   appointmentStatusLabel,
   formatAppointmentDateTime,
   formatSlotDateTime,
   modalityLabel,
 } from "./agenda-labels.ts";
+import { BookingSteps } from "./booking-steps.tsx";
 import { CancelAppointmentForm } from "./cancel-appointment-form.tsx";
 import { useReservationSlot } from "./reservation-form-data.ts";
 import { getAgendaPort } from "./schedule-search-data.ts";
@@ -285,162 +287,160 @@ function ReservationFormArea({
   const showScheduleReturn =
     outcome?.status !== "conflict" && !(rescheduling && reservationId !== null) && !targetBlocked;
 
+  // Tras confirmar, la tarjeta adopta la cabecera de éxito del mockup
+  // (TI2-177); el título sigue diciendo el estado en texto.
+  const confirmedNow = reservationId !== null && !cancelled && outcome === null;
+
   return (
-    <section aria-labelledby="reservation-form-title" className="student-portal__res">
-      <h1 id="reservation-form-title" ref={titleRef} tabIndex={-1}>
-        {pageTitle}
-      </h1>
+    <>
+      {reservationId === null ? <BookingSteps current={2} /> : null}
+      <section
+        aria-labelledby="reservation-form-title"
+        className={
+          confirmedNow ? "student-portal__res student-portal__res--done" : "student-portal__res"
+        }
+      >
+        <h1 id="reservation-form-title" ref={titleRef} tabIndex={-1}>
+          {confirmedNow ? (
+            <Icon name="circle-check-big" className="student-portal__res-done-icon" />
+          ) : null}
+          {pageTitle}
+        </h1>
 
-      {state.status === "loading" && (
-        <p role="status" className="student-portal__loading">
-          Cargando el cupo…
-        </p>
-      )}
+        {state.status === "loading" && <LoadingState label="Cargando el cupo…" />}
 
-      {state.status === "read-error" && (
-        <div>
-          <p role="alert" className="student-portal__error">
-            No pudimos cargar el cupo. Inténtalo de nuevo.
-          </p>
-          <div className="student-portal__cta">
-            <button
-              type="button"
-              className="student-portal__btn student-portal__btn--primary"
-              onClick={retry}
-            >
-              Reintentar
-            </button>
-          </div>
-        </div>
-      )}
+        {state.status === "read-error" && (
+          <ErrorState message="No pudimos cargar el cupo. Inténtalo de nuevo." onRetry={retry} />
+        )}
 
-      {state.status === "missing" && (
-        <div className="student-portal__empty">
-          <p className="student-portal__empty-title">Cupo no disponible.</p>
-          <p>El cupo elegido ya no está publicado o el enlace es inválido.</p>
-        </div>
-      )}
+        {state.status === "missing" && (
+          <EmptyState title="Cupo no disponible.">
+            <p>El cupo elegido ya no está publicado o el enlace es inválido.</p>
+          </EmptyState>
+        )}
 
-      {slot !== null && state.status === "ready" && (
-        <>
-          {reservationId !== null && outcome === null ? (
-            rescheduleAppointmentId === undefined ? (
-              <ReservationReceiptBody
-                slot={slot}
-                reservationId={reservationId}
-                cancelled={cancelled}
-                onCancelled={() => setCancelled(true)}
-              />
-            ) : (
-              <RescheduleReceiptBody slot={slot} appointmentId={rescheduleAppointmentId} />
-            )
-          ) : outcome?.status === "denied" ? (
-            /* Denegación de la reserva: estado permanente y sin reintento
+        {slot !== null && state.status === "ready" && (
+          <>
+            {reservationId !== null && outcome === null ? (
+              rescheduleAppointmentId === undefined ? (
+                <ReservationReceiptBody
+                  slot={slot}
+                  reservationId={reservationId}
+                  cancelled={cancelled}
+                  onCancelled={() => setCancelled(true)}
+                />
+              ) : (
+                <RescheduleReceiptBody slot={slot} appointmentId={rescheduleAppointmentId} />
+              )
+            ) : outcome?.status === "denied" ? (
+              /* Denegación de la reserva: estado permanente y sin reintento
                 (reintentar no sana la autorización) y sin motivo interno: la
                 autorización efectiva la comprueba el Backend. Reemplaza al
                 formulario; el encabezado del panel es el destino del foco y
                 su único anuncio. */
-            <section
-              aria-labelledby="reservation-denied-title"
-              className="student-portal__error student-portal__res-state"
-            >
-              <h2 id="reservation-denied-title" tabIndex={-1} ref={resultRef}>
-                No tienes acceso a esta reserva.
-              </h2>
-            </section>
-          ) : outcome?.status === "no_availability" ? (
-            /* Falta de cupo tras el comando: el mensaje canónico dirige a la
+              <section
+                aria-labelledby="reservation-denied-title"
+                className="student-portal__error student-portal__res-state"
+              >
+                <h2 id="reservation-denied-title" tabIndex={-1} ref={resultRef}>
+                  No tienes acceso a esta reserva.
+                </h2>
+              </section>
+            ) : outcome?.status === "no_availability" ? (
+              /* Falta de cupo tras el comando: el mensaje canónico dirige a la
                 coordinación por canal oficial. Reemplaza al formulario:
                 obtener un cupo exige una búsqueda nueva, no reintentar. */
-            <section
-              aria-labelledby="reservation-no-availability-title"
-              className="student-portal__error student-portal__res-state"
-            >
-              <h2 id="reservation-no-availability-title" tabIndex={-1} ref={resultRef}>
-                Cupo no disponible.
-              </h2>
-              <p className="student-portal__res-state-note">
-                {NO_AVAILABILITY_ERROR_MESSAGE}
-                {keepsCurrent}
-              </p>
-            </section>
-          ) : rescheduleAppointmentId !== undefined &&
-            target !== null &&
-            target.status !== "ready" ? (
-            <RescheduleTargetNotice
-              target={target}
-              appointmentId={rescheduleAppointmentId}
-              onRetry={() => setTargetAttempt((value) => value + 1)}
-            />
-          ) : (
-            <>
-              {/* Conflicto y fallo técnico dejan el formulario operativo con
+              <section
+                aria-labelledby="reservation-no-availability-title"
+                className="student-portal__error student-portal__res-state"
+              >
+                <h2 id="reservation-no-availability-title" tabIndex={-1} ref={resultRef}>
+                  Cupo no disponible.
+                </h2>
+                <p className="student-portal__res-state-note">
+                  {NO_AVAILABILITY_ERROR_MESSAGE}
+                  {keepsCurrent}
+                </p>
+              </section>
+            ) : rescheduleAppointmentId !== undefined &&
+              target !== null &&
+              target.status !== "ready" ? (
+              <RescheduleTargetNotice
+                target={target}
+                appointmentId={rescheduleAppointmentId}
+                onRetry={() => setTargetAttempt((value) => value + 1)}
+              />
+            ) : (
+              <>
+                {/* Conflicto y fallo técnico dejan el formulario operativo con
                   la selección íntegra: reintentar repite el mismo comando, sin
                   rehacer búsqueda ni formulario. Cada alerta aparece una vez
                   por envío; el conflicto agrega la salida para elegir otro
                   horario con la modalidad y el cambio en curso. */}
-              {outcome?.status === "conflict" && (
-                <div role="alert" className="student-portal__error student-portal__res-state">
-                  <p className="student-portal__res-state-note">
-                    {CONFLICT_ERROR_MESSAGE}{" "}
-                    {rescheduling ? KEEPS_CURRENT_SCHEDULE : "La selección se conserva."}
-                  </p>
-                  <p className="student-portal__res-state-actions">
-                    <Link to="/estudiante/horarios" search={schedule}>
-                      Elegir otro horario
-                    </Link>
-                  </p>
-                </div>
-              )}
-              {outcome?.status === "error" && (
-                <p role="alert" className="student-portal__error">
-                  {outcome.message}
-                  {keepsCurrent}
-                </p>
-              )}
-              {target?.status === "ready" ? (
-                <CurrentAppointmentSummary appointment={target.appointment} />
-              ) : null}
-              <form onSubmit={handleConfirm}>
-                <SlotDetails slot={slot} title={rescheduling ? "Nuevo horario" : undefined} />
-                <div className="student-portal__res-confirm">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={confirmed}
-                      onChange={(event) => setConfirmed(event.target.checked)}
-                      disabled={pending}
-                    />{" "}
-                    {copy.consent}
-                  </label>
-                  <div className="student-portal__cta">
-                    <button
-                      type="submit"
-                      className="student-portal__btn student-portal__btn--primary"
-                      disabled={!confirmed || pending}
-                      aria-busy={pending}
-                    >
-                      {pending ? copy.submitting : copy.submit}
-                    </button>
+                {outcome?.status === "conflict" && (
+                  <div role="alert" className="student-portal__error student-portal__res-state">
+                    <p className="student-portal__res-state-note">
+                      {CONFLICT_ERROR_MESSAGE}{" "}
+                      {rescheduling ? KEEPS_CURRENT_SCHEDULE : "La selección se conserva."}
+                    </p>
+                    <p className="student-portal__res-state-actions">
+                      <Link to="/estudiante/horarios" search={schedule}>
+                        Elegir otro horario
+                      </Link>
+                    </p>
                   </div>
-                </div>
-              </form>
-            </>
-          )}
-        </>
-      )}
+                )}
+                {outcome?.status === "error" && (
+                  <p role="alert" className="student-portal__error">
+                    {outcome.message}
+                    {keepsCurrent}
+                  </p>
+                )}
+                {target?.status === "ready" ? (
+                  <CurrentAppointmentSummary appointment={target.appointment} />
+                ) : null}
+                <form onSubmit={handleConfirm}>
+                  <SlotDetails slot={slot} title={rescheduling ? "Nuevo horario" : undefined} />
+                  <div className="student-portal__res-confirm">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={(event) => setConfirmed(event.target.checked)}
+                        disabled={pending}
+                      />{" "}
+                      {copy.consent}
+                    </label>
+                    <div className="student-portal__cta">
+                      <button
+                        type="submit"
+                        className="student-portal__btn student-portal__btn--primary"
+                        disabled={!confirmed || pending}
+                        aria-busy={pending}
+                      >
+                        {pending ? copy.submitting : copy.submit}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </>
+            )}
+          </>
+        )}
 
-      {/* Una sola salida a horarios al final de la tarjeta; con conflicto la
+        {/* Una sola salida a horarios al final de la tarjeta; con conflicto la
           salida ya vive junto al mensaje como Elegir otro horario. Tras
           cambiar el horario, la salida es la propia atención. */}
-      {showScheduleReturn && (
-        <p className="student-portal__res-return">
-          <Link to="/estudiante/horarios" search={schedule}>
-            Volver a horarios
-          </Link>
-        </p>
-      )}
-    </section>
+        {showScheduleReturn && (
+          <p className="student-portal__res-return">
+            <Link to="/estudiante/horarios" search={schedule}>
+              <Icon name="arrow-left" />
+              Volver a horarios
+            </Link>
+          </p>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -450,30 +450,42 @@ function ReservationFormArea({
  */
 function SlotDetails({ slot, title }: { slot: AgendaSlot; title?: string }) {
   const headingId = `${useId()}-access`;
+  // Sin título propio el bloque cuelga del h1 de la pantalla: «Cómo llegar»
+  // baja un solo nivel para no saltarse el h2 (WCAG 1.3.1, TI2-178).
+  const AccessHeading = title === undefined ? "h2" : "h3";
   return (
     <>
       {title === undefined ? null : <h2 className={SECTION_TITLE_CLASS}>{title}</h2>}
       <dl className="student-portal__res-dl">
         <div>
-          <dt>Fecha y hora</dt>
+          <dt>
+            <Icon name="clock" />
+            Fecha y hora
+          </dt>
           <dd>{formatSlotDateTime(slot.startAt, slot.endAt)}</dd>
         </div>
         <div>
-          <dt>Modalidad</dt>
+          <dt>
+            <Icon name={slot.modality === "online" ? "video" : "map-pin"} />
+            Modalidad
+          </dt>
           <dd>{modalityLabel(slot.modality)}</dd>
         </div>
         {slot.spaceLabel !== undefined && (
           <div>
-            <dt>Espacio</dt>
+            <dt>
+              <Icon name="building" />
+              Espacio
+            </dt>
             <dd>{slot.spaceLabel}</dd>
           </div>
         )}
       </dl>
       {slot.space === undefined ? null : (
         <section aria-labelledby={headingId} className="mt-4 mb-4 flex flex-col gap-2">
-          <h3 id={headingId} className="m-0! text-lg! font-semibold! text-on-surface!">
+          <AccessHeading id={headingId} className="m-0! text-lg! font-semibold! text-on-surface!">
             Cómo llegar
-          </h3>
+          </AccessHeading>
           <SpaceAccessDetails space={slot.space} includePlace={slot.spaceLabel === undefined} />
         </section>
       )}
@@ -493,15 +505,24 @@ function CurrentAppointmentSummary({ appointment }: { appointment: AgendaAppoint
       </h2>
       <dl className="student-portal__res-dl">
         <div>
-          <dt>Fecha y hora</dt>
+          <dt>
+            <Icon name="clock" />
+            Fecha y hora
+          </dt>
           <dd>{formatAppointmentDateTime(appointment.startAt, appointment.endAt)}</dd>
         </div>
         <div>
-          <dt>Modalidad</dt>
+          <dt>
+            <Icon name={appointment.modality === "online" ? "video" : "map-pin"} />
+            Modalidad
+          </dt>
           <dd>{modalityLabel(appointment.modality)}</dd>
         </div>
         <div>
-          <dt>Estado</dt>
+          <dt>
+            <Icon name="circle-check" />
+            Estado
+          </dt>
           <dd>{appointmentStatusLabel(appointment.status)}</dd>
         </div>
       </dl>
@@ -523,11 +544,7 @@ function RescheduleTargetNotice({
   onRetry: () => void;
 }) {
   if (target.status === "loading") {
-    return (
-      <p role="status" className="student-portal__loading">
-        Cargando tu atención…
-      </p>
-    );
+    return <LoadingState label="Cargando tu atención…" />;
   }
   if (target.status === "error") {
     return (
@@ -611,15 +628,24 @@ function ReservationReceiptBody({
     <>
       <dl className="student-portal__res-dl">
         <div>
-          <dt>Código</dt>
+          <dt>
+            <Icon name="clipboard-check" />
+            Código
+          </dt>
           <dd>{reservationId}</dd>
         </div>
         <div>
-          <dt>Fecha y hora</dt>
+          <dt>
+            <Icon name="clock" />
+            Fecha y hora
+          </dt>
           <dd>{formatSlotDateTime(slot.startAt, slot.endAt)}</dd>
         </div>
         <div>
-          <dt>Modalidad</dt>
+          <dt>
+            <Icon name={slot.modality === "online" ? "video" : "map-pin"} />
+            Modalidad
+          </dt>
           <dd>{modalityLabel(slot.modality)}</dd>
         </div>
       </dl>

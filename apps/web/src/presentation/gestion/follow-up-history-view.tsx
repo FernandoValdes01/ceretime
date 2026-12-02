@@ -16,3 +16,15 @@ export const PROFESSIONAL_FOLLOW_UP_HISTORY: FollowUpHistoryAudience = {
   ),
   emptyHint: "El seguimiento se registra desde el detalle de una atención realizada en la agenda.",
 };
+
+/**
+ * Historial de seguimiento visto por el Practicante asignado: acuerdos,
+ * tareas y próximos pasos de la vista `minimized`, sin nota interna. Su área
+ * no tiene detalle de atenciones, así que no enlaza a ninguna.
+ */
+export const PRACTITIONER_FOLLOW_UP_HISTORY: FollowUpHistoryAudience = {
+  audience: "practitioner",
+  appointmentStatusLabel,
+  renderAppointmentLink: () => null,
+  emptyHint: "El Profesional a cargo registra el seguimiento después de cada atención.",
+};

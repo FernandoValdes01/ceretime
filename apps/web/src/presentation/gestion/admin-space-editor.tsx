@@ -14,7 +14,9 @@ import {
   type SpaceFormState,
 } from "./admin-space-editor-data.ts";
 import { toSpaceLabel, type Space } from "../../../../../convex/domain/index.ts";
+import { ACCOMPANIMENT_BACK_LINK } from "./assigned-accompaniments-list.tsx";
 import { RowMenu } from "./row-menu.tsx";
+import { Toast } from "./toast.tsx";
 import { useToast } from "./use-toast.ts";
 import { ModalDialog } from "../shared/modal-dialog.tsx";
 import {
@@ -26,25 +28,16 @@ import {
 } from "../shared/view-states.tsx";
 
 /**
- * Clases Tailwind de las filas y campos de gestión (TI2-103): 44px de alto
- * táctil mínimo, foco visible de 3px según DESIGN.md y reflujo en ventanas
- * estrechas. `flex-wrap` evita que la fila imponga su ancho de contenido y
- * `min-w-0` permite que la cuadrícula del portal la contraiga sin
- * desbordar la página.
- */
-const GESTION_ROW = "flex flex-wrap items-center gap-2 min-h-[44px] min-w-0 px-3 py-2 text-inherit";
-const GESTION_FOCUS_VISIBLE =
-  "focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-[2px]";
-
-/**
  * Campos de gestión (TI2-04, línea visible TI2-169): alto táctil mínimo de
  * 44px, ancho fluido y `min-w-0` para que la cuadrícula estrecha los contraiga.
  * La línea inferior marca dónde escribir; al enfocar se engrosa en primario y
  * con error va en peligro, además del aviso de texto (nunca solo color). Sin
- * anillo exterior: el foco se ve en la propia línea.
+ * anillo exterior: el foco se ve en la propia línea. La línea usa `outline`:
+ * la de `--ct-line` tenía 1,2:1 y era el único límite del campo (WCAG 1.4.11,
+ * TI2-178).
  */
 const GESTION_FIELD =
-  "min-h-[44px] w-full min-w-0 box-border border-b-2 border-b-(--ct-line) bg-transparent px-3 py-2 text-base text-inherit focus:border-b-[3px] focus:border-b-(--ct-primary) focus:outline-none aria-invalid:border-b-(--ct-danger)";
+  "min-h-[44px] w-full min-w-0 box-border border-b-2 border-b-outline bg-transparent px-3 py-2 text-base text-inherit focus:border-b-[3px] focus:border-b-(--ct-primary) focus:outline-none aria-invalid:border-b-(--ct-danger)";
 
 /**
  * Cuadros de texto de condiciones e instrucciones (TI2-04, línea visible
@@ -53,7 +46,7 @@ const GESTION_FIELD =
  * misma línea inferior de foco que los campos simples.
  */
 const GESTION_TEXTAREA =
-  "min-h-[44px] w-full min-w-0 box-border resize-y border-b-2 border-b-(--ct-line) bg-transparent px-3 py-2 text-base text-inherit focus:border-b-[3px] focus:border-b-(--ct-primary) focus:outline-none aria-invalid:border-b-(--ct-danger)";
+  "min-h-[44px] w-full min-w-0 box-border resize-y border-b-2 border-b-outline bg-transparent px-3 py-2 text-base text-inherit focus:border-b-[3px] focus:border-b-(--ct-primary) focus:outline-none aria-invalid:border-b-(--ct-danger)";
 
 /**
  * Editor de espacios del Administrador (TI2-04, escritura real TI2-169).
@@ -86,11 +79,8 @@ export function AdminSpaceEditorPage() {
       </p>
       <p>Los cambios se guardan en el catálogo y persisten al recargar.</p>
       <p>
-        <Link
-          to="/administrador"
-          className={`${GESTION_ROW} no-underline ${GESTION_FOCUS_VISIBLE}`}
-        >
-          Volver al inicio
+        <Link to="/administrador" className={ACCOMPANIMENT_BACK_LINK}>
+          <span aria-hidden="true">←</span> Volver al inicio
         </Link>
       </p>
       <PanelErrorBoundary subject="el editor de espacios" tone="admin">
@@ -112,7 +102,7 @@ function SpaceEditorBody({ attempt, onRetry }: { attempt: number; onRetry: () =>
     readonly message: string;
   } | null>(null);
   const [confirmDisable, setConfirmDisable] = useState<Space | null>(null);
-  const { toast, showToast } = useToast();
+  const { toast, showToast, dismissToast } = useToast();
   // Sesión del formulario: cada apertura de edición, cancelación o creación
   // confirmada avanza el contador y remonta el formulario. La respuesta de
   // un guardado solo confirma si corresponde a la sesión vigente, así una
@@ -290,11 +280,7 @@ function SpaceEditorBody({ attempt, onRetry }: { attempt: number; onRetry: () =>
           </ul>
         )}
       </section>
-      {toast !== null ? (
-        <p role="status" className="toast">
-          {toast}
-        </p>
-      ) : null}
+      {toast !== null ? <Toast message={toast} onDismiss={dismissToast} /> : null}
       {savedSpace !== null ? (
         <div>
           <h3 ref={confirmationRef} tabIndex={-1}>

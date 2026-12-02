@@ -238,7 +238,7 @@ test(
     const requests = api.presentation.requests;
     const inbox = api.presentation.notifications;
 
-    const { _id: requestId } = await asStudent.mutation(requests.createRequest, {
+    const { _id: requestId } = await asStudent.action(requests.createRequest, {
       needSummary: "Necesidad ficticia",
       expectedOutcome: "Resultado ficticio",
       accessNeeds: [{ id: "written-communication", label: "Comunicación escrita" }],
@@ -249,12 +249,12 @@ test(
       },
       preferredAccessibleInformationChannel: "Correo",
     });
-    await asProfessional.mutation(requests.takeRequest, { requestId });
-    await asProfessional.mutation(requests.requestAdditionalInformation, {
+    await asProfessional.action(requests.takeRequest, { requestId });
+    await asProfessional.action(requests.requestAdditionalInformation, {
       requestId,
       reason: "Motivo ficticio",
     });
-    await asStudent.mutation(requests.respondToInformationRequest, {
+    await asStudent.action(requests.respondToInformationRequest, {
       requestId,
       response: "Respuesta ficticia",
     });
@@ -317,7 +317,7 @@ test(
     const asStudent = t.withIdentity(identityFor("ti154-tope-est"));
     const inbox = api.presentation.notifications;
 
-    const { _id: requestId } = await asStudent.mutation(api.presentation.requests.createRequest, {
+    const { _id: requestId } = await asStudent.action(api.presentation.requests.createRequest, {
       needSummary: "Necesidad ficticia",
       expectedOutcome: "Resultado ficticio",
       accessNeeds: [{ id: "written-communication", label: "Comunicación escrita" }],

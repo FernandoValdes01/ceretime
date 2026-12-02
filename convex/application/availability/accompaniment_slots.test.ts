@@ -92,6 +92,9 @@ function fakeAvailability(failing: readonly string[] = []): AvailabilityReader {
   };
 }
 
+/** Día anterior a la ventana buscada (2026-10-26): sus cupos siguen por venir. */
+const SEARCH_NOW = Date.UTC(2026, 9, 25, 12);
+
 function world(
   options: {
     readonly professionals?: readonly string[];
@@ -124,6 +127,7 @@ function world(
       countProfessionalAppointments: async ({ professionalId }) =>
         options.loads?.[professionalId] ?? 0,
     },
+    now: () => SEARCH_NOW,
   };
   return { deps, occupied, checks };
 }
@@ -157,6 +161,18 @@ describe("searchAccompanimentSlots (TI4-84)", () => {
     // Mismo inicio, misma carga: gana el menor identificador.
     expect(page.items.map((slot) => slot.professionalId)).toEqual(["pro-a", "pro-a", "pro-a"]);
     expect(page.hasMore).toBe(false);
+  });
+
+  test("los cupos que ya empezaron no se ofrecen y la búsqueda sigue desde el siguiente", async () => {
+    const { deps } = world();
+    const all = requireAvailable(await searchAccompanimentSlots(deps, input({ limit: 10 })));
+    const firstStart = all.items[0]?.startAt;
+    if (firstStart === undefined) throw new Error("Se esperaba un cupo publicado");
+
+    const later = requireAvailable(
+      await searchAccompanimentSlots({ ...deps, now: () => firstStart }, input({ limit: 10 })),
+    );
+    expect(later.items.map((slot) => slot.date)).toEqual(["2026-10-27", "2026-10-28"]);
   });
 
   test("la segunda página no vuelve a comprobar la ocupación de la primera", async () => {

@@ -111,7 +111,7 @@ export function toStudentOperationError(
   if (operation === "createRequest") {
     const rawMessage = error instanceof Error ? error.message : undefined;
     // El cliente añade ruta y stack. Solo se reconoce el mensaje exacto del rechazo publicado.
-    const message = rawMessage?.startsWith("[CONVEX M(presentation/requests:createRequest)] ")
+    const message = rawMessage?.startsWith("[CONVEX A(presentation/requests:createRequest)] ")
       ? /^Uncaught Error: ([^\r\n]+)\r?$/m.exec(rawMessage)?.[1]
       : rawMessage;
     if (

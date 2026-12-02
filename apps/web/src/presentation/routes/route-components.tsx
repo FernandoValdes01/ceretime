@@ -13,6 +13,7 @@ import {
   PractitionerAccompanimentDetailPage,
   PractitionerAccompanimentsPage,
 } from "../gestion/practitioner-accompaniments.tsx";
+import { PractitionerAppointmentDetailPage } from "../gestion/practitioner-appointments.tsx";
 import {
   ProfessionalAccompanimentDetailPage,
   ProfessionalAccompanimentsPage,
@@ -39,12 +40,11 @@ import { IndexPage } from "./index-page.tsx";
 import { LoginPage } from "./login-page.tsx";
 import { RequireStudent } from "./student-guard.tsx";
 import { ADMIN_ROLES, PRACTITIONER_ROLES, PROFESSIONAL_ROLES } from "./staff-portal-roles.ts";
+import { PractitionerHome, ProfessionalHome } from "./professional-home.tsx";
 import {
   AdminHome,
   AdminLayout,
-  PractitionerHome,
   PractitionerLayout,
-  ProfessionalHome,
   ProfessionalLayout,
 } from "./staff-portals.tsx";
 import { RequireStaffRole } from "./staff-guard.tsx";
@@ -59,6 +59,7 @@ import {
   StudentPrivacyRequestDetailPage,
 } from "../privacidad/student-privacy.tsx";
 import { AdminPrivacyPage, AdminPrivacyRequestDetailPage } from "../privacidad/admin-privacy.tsx";
+import { AdminRetentionPage } from "../privacidad/admin-retention.tsx";
 
 /**
  * Componentes de ruta (TI2-6, TI2-20, TI2-89, TI2-90, TI2-91, TI2-103, TI2-04,
@@ -340,6 +341,19 @@ export function PractitionerAccompanimentDetailRouteComponent() {
   return <PractitionerAccompanimentDetailPage accompanimentId={accompanimentId} />;
 }
 
+const practitionerAppointmentDetailApi = getRouteApi("/practicante/atenciones/$appointmentId");
+
+export function PractitionerAppointmentDetailRouteComponent() {
+  useDocumentTitle("Detalle de la atención");
+  const { appointmentId } = practitionerAppointmentDetailApi.useParams();
+  return <PractitionerAppointmentDetailPage appointmentId={appointmentId} />;
+}
+
+export function PractitionerNotificationsRouteComponent() {
+  useDocumentTitle("Avisos");
+  return <NotificationsPage audience="practitioner" />;
+}
+
 export function AdminLayoutRouteComponent() {
   return (
     <RequireStaffRole
@@ -378,6 +392,11 @@ export function AdminPrivacyDetailRouteComponent() {
   useDocumentTitle("Revisar solicitud de privacidad");
   const { requestId } = adminPrivacyDetailApi.useParams();
   return <AdminPrivacyRequestDetailPage requestId={requestId} />;
+}
+
+export function AdminRetentionRouteComponent() {
+  useDocumentTitle("Conservación de datos");
+  return <AdminRetentionPage />;
 }
 
 export function AdminReportsRouteComponent() {
