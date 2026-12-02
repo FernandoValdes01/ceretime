@@ -1,4 +1,3 @@
-import { getMobileConvexClient, mobileDependencies } from "../composition/mobile-dependencies";
 import { API_ERROR_MESSAGES, type ApiErrorCode } from "../../../../convex/domain/errors/api_error";
 import { makeFunctionReference } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
@@ -179,10 +178,4 @@ test("usa el mismo transporte para mutations y actions públicas", async () => {
     `${deploymentUrl}/api/mutation`,
     `${deploymentUrl}/api/action`,
   ]);
-});
-
-test("la composición reutiliza el cliente de Convex sin recrear los adaptadores", () => {
-  const studentAreaReader = mobileDependencies.studentAreaReader;
-  expect(getMobileConvexClient()).toBe(getMobileConvexClient());
-  expect(mobileDependencies.studentAreaReader).toBe(studentAreaReader);
 });

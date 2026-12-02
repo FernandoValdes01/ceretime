@@ -181,12 +181,15 @@ describe("composición con ingreso institucional", () => {
     );
   });
 
-  test("usa la URL configurada para el entorno de compilación", () => {
+  test("reutiliza el cliente configurado sin recrear los adaptadores", () => {
     const { composition, createClient } = loadComposition({
       siteUrl: "https://example.convex.site",
       runtime: "production",
     });
-    composition.getMobileConvexClient();
+    const { studentAreaReader } = composition.mobileDependencies;
+    expect(composition.getMobileConvexClient()).toBe(composition.getMobileConvexClient());
+    expect(composition.mobileDependencies.studentAreaReader).toBe(studentAreaReader);
+    expect(createClient).toHaveBeenCalledTimes(1);
     expect(createClient).toHaveBeenCalledWith(
       "https://example.convex.cloud",
       expect.objectContaining({ getAuthToken: expect.any(Function) }),
