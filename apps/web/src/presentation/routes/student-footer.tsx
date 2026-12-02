@@ -1,4 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import {
+  OFFICIAL_CHANNELS,
+  type EmailOfficialChannel,
+  type InPersonOfficialChannel,
+  type PhoneOfficialChannel,
+} from "../../../../../convex/domain/index.ts";
 
 const ICON_PROPS = {
   "aria-hidden": true,
@@ -50,11 +56,23 @@ function ClockIcon() {
 /**
  * Pie de página institucional del portal del Estudiante (TI2-188).
  *
- * Muestra la identidad de CERETI (Universidad Católica de Temuco), sus canales
- * oficiales de contacto, ubicaciones en campus, horario general de atención y
- * el enlace al Aviso de privacidad. Solo se presenta en `area="student"`.
+ * Muestra la identidad de CERETI (Universidad Católica de Temuco) con los
+ * mismos canales oficiales de `OFFICIAL_CHANNELS` que el panel «Canales
+ * oficiales»: teléfono, correo, ubicación presencial y horario general, más el
+ * enlace al Aviso de privacidad. Solo se presenta en `area="student"`.
  */
 export function StudentFooter() {
+  const phoneChannel = OFFICIAL_CHANNELS.find(
+    (channel): channel is PhoneOfficialChannel => channel.kind === "phone",
+  );
+  const emailChannel = OFFICIAL_CHANNELS.find(
+    (channel): channel is EmailOfficialChannel => channel.kind === "email",
+  );
+  const inPersonChannel = OFFICIAL_CHANNELS.find(
+    (channel): channel is InPersonOfficialChannel => channel.kind === "inPerson",
+  );
+  const schedule = inPersonChannel?.hours ?? phoneChannel?.hours ?? "";
+
   return (
     <footer className="app-shell__footer" aria-label="Información de contacto de CERETI">
       <div className="app-shell__footer-grid">
@@ -73,25 +91,34 @@ export function StudentFooter() {
             Contacto
           </h2>
           <ul className="app-shell__footer-list">
-            <li>
-              <a href="tel:+56452553779" className="app-shell__footer-link">
-                <PhoneIcon />
-                <span>+56 45 255 3779</span>
-              </a>
-            </li>
-            <li>
-              <a href="mailto:cereti@uct.cl" className="app-shell__footer-link">
-                <MailIcon />
-                <span>cereti@uct.cl</span>
-              </a>
-            </li>
-            <li className="app-shell__footer-row">
-              <LocationIcon />
-              <span>
-                Campus San Juan Pablo II (Portal del Estudiante, piso 1) y Campus San Francisco
-                (Portal TEVU, piso 1)
-              </span>
-            </li>
+            {phoneChannel ? (
+              <li>
+                <a
+                  href={`tel:${phoneChannel.phoneNumber.replace(/\s/g, "")}`}
+                  className="app-shell__footer-link"
+                >
+                  <PhoneIcon />
+                  <span>{phoneChannel.phoneNumber}</span>
+                </a>
+              </li>
+            ) : null}
+            {emailChannel ? (
+              <li>
+                <a href={`mailto:${emailChannel.address}`} className="app-shell__footer-link">
+                  <MailIcon />
+                  <span>{emailChannel.address}</span>
+                </a>
+              </li>
+            ) : null}
+            {inPersonChannel ? (
+              <li className="app-shell__footer-row">
+                <LocationIcon />
+                <span>
+                  {inPersonChannel.location.campus}, {inPersonChannel.location.building},{" "}
+                  {inPersonChannel.location.floor}, {inPersonChannel.location.room}
+                </span>
+              </li>
+            ) : null}
           </ul>
         </section>
 
@@ -101,7 +128,7 @@ export function StudentFooter() {
           </h2>
           <p className="app-shell__footer-row app-shell__footer-hours">
             <ClockIcon />
-            <span>Lunes a viernes, 09:00 a 17:00</span>
+            <span>{schedule}</span>
           </p>
           <p className="app-shell__footer-note">
             Para consultas o coordinaciones de apoyo, comunícate por nuestros canales oficiales.

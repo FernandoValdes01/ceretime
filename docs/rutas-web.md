@@ -29,9 +29,9 @@ Cada área define su árbol en un archivo propio. `router.tsx` solo compone la r
 | `root-route.ts` | Raíz | Envoltorio común, 404 y destino desconocido |
 | `public-routes.ts` | Pública | `/`, `/login`, `/denegado` y `/privacidad` (aviso de privacidad, sin sesión) |
 | `student-routes.ts` | Estudiante | `/estudiante`, `/estudiante/solicitudes`, `/estudiante/solicitudes/$requestId`, `/estudiante/horarios`, `/estudiante/reservar`, `/estudiante/atenciones`, `/estudiante/atenciones/$appointmentId`, `/estudiante/acompanamientos/$accompanimentId`, `/estudiante/avisos`, `/estudiante/privacidad` y `/estudiante/privacidad/$requestId` |
-| `professional-routes.ts` | Profesional | `/profesional`, `/profesional/solicitudes`, `/profesional/solicitudes/$requestId`, `/profesional/solicitudes/registrar`, `/profesional/disponibilidad`, `/profesional/agenda`, `/profesional/agenda/$appointmentId` y `/profesional/avisos` |
-| `practitioner-routes.ts` | Practicante | `/practicante`, `/practicante/acompanamientos` y `/practicante/acompanamientos/$accompanimentId` |
-| `admin-routes.ts` | Administrador | `/administrador`, `/administrador/cuentas`, `/administrador/espacios`, `/administrador/privacidad`, `/administrador/privacidad/$requestId`, `/administrador/reportes` y `/administrador/auditoria` |
+| `professional-routes.ts` | Profesional | `/profesional`, `/profesional/solicitudes`, `/profesional/solicitudes/$requestId`, `/profesional/solicitudes/registrar`, `/profesional/acompanamientos`, `/profesional/acompanamientos/$accompanimentId`, `/profesional/disponibilidad`, `/profesional/agenda`, `/profesional/agenda/$appointmentId`, `/profesional/practicantes` y `/profesional/avisos` |
+| `practitioner-routes.ts` | Practicante | `/practicante`, `/practicante/acompanamientos`, `/practicante/acompanamientos/$accompanimentId`, `/practicante/atenciones/$appointmentId` y `/practicante/avisos` |
+| `admin-routes.ts` | Administrador | `/administrador`, `/administrador/cuentas`, `/administrador/espacios`, `/administrador/privacidad`, `/administrador/privacidad/$requestId`, `/administrador/conservacion`, `/administrador/reportes` y `/administrador/auditoria` |
 
 Las URL y las guardias vigentes no cambian: cada layout conserva su `RequireStudent` o `RequireStaffRole`, y las páginas siguen resolviendo sus parámetros con `getRouteApi` sobre la misma ruta.
 
@@ -65,7 +65,7 @@ La confirmación de reserva (`/estudiante/reservar`) no aparece en la navegació
 - **Color:** la referencia usa un primario azul y un fondo crema; la Web usa el teal institucional (`primary`) y el fondo cálido `surface` (`#fbf9f8`) de `DESIGN.md`, el tono de la paleta más cercano al crema de la referencia.
 - **Botones:** la referencia usa botones en píldora; la Web conserva el radio de 0,5 rem de `DESIGN.md` y reserva la píldora para chips de estado y la navegación.
 - **Navegación:** la referencia tiene un único enlace «Mis citas»; la Web separa los portales por rol, enlaza solo las pantallas entregadas y pone las secciones en una segunda fila del encabezado, porque un portal tiene hasta siete y no caben junto a la marca y las acciones.
-- **Pie de página:** el portal del Estudiante incorpora su propio pie institucional (`student-footer.tsx`, TI2-188) con los canales oficiales de CERETI y la UCT (teléfono, correo, ubicaciones en campus, horario general y enlace al Aviso de privacidad) en lugar de los datos ficticios de la referencia; los portales de personal no muestran ese pie.
+- **Pie de página:** el portal del Estudiante incorpora su propio pie institucional (`student-footer.tsx`, TI2-188) con los mismos canales oficiales de `OFFICIAL_CHANNELS` (teléfono, correo, ubicación presencial y horario) que el panel «Canales oficiales», en lugar de los datos ficticios de la referencia; los portales de personal no muestran ese pie.
 - **Panel:** la referencia muestra un nombre fijo y citas de ejemplo; la Web consulta datos propios según el rol y no inventa atenciones.
 - **Sesión:** la referencia no modela el cierre de sesión; la Web lo resuelve con Better Auth en el encabezado.
 

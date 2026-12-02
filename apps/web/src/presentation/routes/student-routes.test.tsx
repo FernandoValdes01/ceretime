@@ -2,6 +2,13 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { axeViolations } from "../accessibility/axe-check.ts";
+import {
+  OFFICIAL_CHANNELS,
+  type EmailOfficialChannel,
+  type InPersonOfficialChannel,
+  type PhoneOfficialChannel,
+} from "../../../../../convex/domain/index.ts";
 import { createAppRouter } from "./router.tsx";
 import type { WebSessionState } from "../session/session-state.ts";
 
@@ -248,7 +255,24 @@ describe("títulos por pantalla (TI2-185)", () => {
 });
 
 describe("pie de página institucional del portal del Estudiante (TI2-188)", () => {
-  test("muestra canales oficiales de CERETI, horario y enlace al aviso de privacidad", async () => {
+  test("muestra los canales de OFFICIAL_CHANNELS, el horario y el enlace al aviso de privacidad", async () => {
+    const phoneChannel = OFFICIAL_CHANNELS.find(
+      (channel): channel is PhoneOfficialChannel => channel.kind === "phone",
+    );
+    const emailChannel = OFFICIAL_CHANNELS.find(
+      (channel): channel is EmailOfficialChannel => channel.kind === "email",
+    );
+    const inPersonChannel = OFFICIAL_CHANNELS.find(
+      (channel): channel is InPersonOfficialChannel => channel.kind === "inPerson",
+    );
+    if (!phoneChannel || !emailChannel || !inPersonChannel) {
+      throw new Error("La prueba requiere los tres canales oficiales.");
+    }
+    const expectedTelHref = `tel:${phoneChannel.phoneNumber.replace(/\s/g, "")}`;
+    const expectedMailHref = `mailto:${emailChannel.address}`;
+    const expectedSchedule = inPersonChannel.hours;
+    const expectedLocation = `${inPersonChannel.location.campus}, ${inPersonChannel.location.building}, ${inPersonChannel.location.floor}, ${inPersonChannel.location.room}`;
+
     mockedSession = ESTUDIANTE;
     renderAt("/estudiante");
 
@@ -259,15 +283,14 @@ describe("pie de página institucional del portal del Estudiante (TI2-188)", () 
     expect(scope.getByRole("heading", { name: "CERETI · UCT" })).toBeDefined();
     expect(scope.getByRole("heading", { name: "Contacto" })).toBeDefined();
     expect(scope.getByRole("heading", { name: "Horario de atención" })).toBeDefined();
-    expect(scope.getByRole("link", { name: "+56 45 255 3779" }).getAttribute("href")).toBe(
-      "tel:+56452553779",
+    expect(scope.getByRole("link", { name: phoneChannel.phoneNumber }).getAttribute("href")).toBe(
+      expectedTelHref,
     );
-    expect(scope.getByRole("link", { name: "cereti@uct.cl" }).getAttribute("href")).toBe(
-      "mailto:cereti@uct.cl",
+    expect(scope.getByRole("link", { name: emailChannel.address }).getAttribute("href")).toBe(
+      expectedMailHref,
     );
-    expect(scope.getByText(/Campus San Juan Pablo II/)).toBeDefined();
-    expect(scope.getByText(/Campus San Francisco/)).toBeDefined();
-    expect(scope.getByText("Lunes a viernes, 09:00 a 17:00")).toBeDefined();
+    expect(scope.getByText(expectedSchedule)).toBeDefined();
+    expect(scope.getByText(expectedLocation)).toBeDefined();
     expect(scope.getByRole("link", { name: "Aviso de privacidad" }).getAttribute("href")).toBe(
       "/privacidad",
     );
@@ -277,5 +300,20 @@ describe("pie de página institucional del portal del Estudiante (TI2-188)", () 
     for (const icon of icons) {
       expect(icon.getAttribute("aria-hidden")).toBe("true");
     }
+  });
+});
+
+describe("revisión automática WCAG 2.2 A y AA (TI2-178)", () => {
+  test.each([
+    { ruta: "/login", sesion: () => SIN_SESION, titulo: "Ceretime" },
+    { ruta: "/no-existe", sesion: () => SIN_SESION, titulo: "Página no encontrada" },
+    { ruta: "/denegado", sesion: () => PERSONAL, titulo: "Acceso denegado" },
+    { ruta: "/estudiante", sesion: () => ESTUDIANTE, titulo: STUDENT_PORTAL_HEADING },
+  ])("$ruta no tiene barreras que axe detecte", async ({ ruta, sesion, titulo }) => {
+    mockedSession = sesion();
+    renderAt(ruta);
+
+    await screen.findByRole("heading", { name: titulo });
+    expect(await axeViolations()).toEqual([]);
   });
 });
