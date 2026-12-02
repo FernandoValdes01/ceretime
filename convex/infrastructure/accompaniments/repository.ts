@@ -277,6 +277,29 @@ export async function insertActiveAssignment(
 }
 
 /** Lote de filas activas de la terna para revocación. */
+/**
+ * Acompañamientos con asignación activa de Practicante del usuario. Lee por
+ * `by_user_and_status_and_assigned_role_and_accompaniment` hasta `take`
+ * filas; no filtra por vigencia porque una asignación programada también es
+ * un acceso que se puede retirar.
+ */
+export async function listActiveInternAccompanimentIds(
+  ctx: DbReader,
+  userId: Id<"users">,
+  take: number,
+) {
+  const rows = await ctx.db
+    .query("accompanimentAssignments")
+    .withIndex("by_user_and_status_and_assigned_role_and_accompaniment", (q) =>
+      q.eq("userId", userId).eq("status", "active").eq("assignedRole", "intern"),
+    )
+    .take(take);
+  return {
+    accompanimentIds: [...new Set(rows.map((row) => row.accompanimentId))],
+    truncated: rows.length === take,
+  };
+}
+
 export async function takeActiveTripleRows(
   ctx: MutationCtx,
   triple: AssignmentTriple,
@@ -892,6 +915,8 @@ export function accompanimentAssignmentStore(ctx: MutationCtx) {
     }) => hasActiveProfessionalAssignment(ctx, input),
     listProfessionalAssignmentHolders: (accompanimentId: Id<"accompaniments">) =>
       listProfessionalAssignmentHolders(ctx, accompanimentId),
+    listActiveInternAccompanimentIds: (userId: Id<"users">, take: number) =>
+      listActiveInternAccompanimentIds(ctx, userId, take),
     takeActiveTripleRows: (triple: AssignmentTriple, take: number) =>
       takeActiveTripleRows(ctx, triple, take),
     insertActiveAssignment: (

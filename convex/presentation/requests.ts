@@ -85,7 +85,15 @@ const requestValidator = v.object({
   accessNeeds: v.string(),
 });
 
-const minimizedRequestValidator = v.object(requestBaseFields);
+// Bandeja de triage: sin `accessNeeds` ni textos libres, con la logística del
+// envío (modalidad y disponibilidad) y la procedencia para decidir quién la
+// toma. Los campos son opcionales: Mobile y las filas anteriores no cambian.
+const triageRequestValidator = v.object({
+  ...requestBaseFields,
+  modalityPreference: v.optional(modalityUnion),
+  generalAvailability: v.optional(generalAvailabilityValidator),
+  provenanceChannel: v.optional(requestProvenanceChannelUnion),
+});
 
 // Detalle (TI2-141): suma la descripción de la necesidad, el resultado
 // esperado, los textos del intercambio y la razón de cierre.
@@ -99,6 +107,9 @@ const requestDetailValidator = v.object({
   accessNeeds: v.string(),
   needSummary: v.optional(v.string()),
   expectedOutcome: v.optional(v.string()),
+  modalityPreference: v.optional(modalityUnion),
+  generalAvailability: v.optional(generalAvailabilityValidator),
+  preferredAccessibleInformationChannel: v.optional(v.string()),
   informationRequest: v.optional(v.string()),
   informationResponse: v.optional(v.string()),
   closureReason: v.optional(v.string()),
@@ -123,7 +134,7 @@ const requestDetailValidator = v.object({
 });
 
 const requestPageValidator = paginationResultValidator(requestValidator);
-const minimizedRequestPageValidator = paginationResultValidator(minimizedRequestValidator);
+const triageRequestPageValidator = paginationResultValidator(triageRequestValidator);
 
 // Los handlers declaran el tipo del validador y no el que infiere TypeScript
 // desde la fila: así Web y Mobile derivan los siete estados del contrato
@@ -131,7 +142,7 @@ const minimizedRequestPageValidator = paginationResultValidator(minimizedRequest
 type PublicRequest = Infer<typeof requestValidator>;
 type PublicRequestDetail = Infer<typeof requestDetailValidator>;
 type PublicRequestPage = Infer<typeof requestPageValidator>;
-type PublicMinimizedRequestPage = Infer<typeof minimizedRequestPageValidator>;
+type PublicTriageRequestPage = Infer<typeof triageRequestPageValidator>;
 
 /**
  * Argumentos del envío (TI2-141). Convex exige un objeto, así que las dos
@@ -248,14 +259,15 @@ export const listAuthorizedRequests = query({
 });
 
 /**
- * Bandeja de triage para el Profesional, paginado y con vista minimizada
- * (sin `accessNeeds`). Solo descubrir, no autoriza a operar. Cualquier otro
- * rol recibe denegación.
+ * Bandeja de triage para el Profesional, paginada y con vista minimizada:
+ * sin `accessNeeds` ni textos libres, con la modalidad, la disponibilidad
+ * general y la procedencia. Solo descubrir, no autoriza a operar. Cualquier
+ * otro rol recibe denegación.
  */
 export const listOpenRequests = query({
   args: { paginationOpts: paginationOptsValidator },
-  returns: minimizedRequestPageValidator,
-  handler: async (ctx, args): Promise<PublicMinimizedRequestPage> => {
+  returns: triageRequestPageValidator,
+  handler: async (ctx, args): Promise<PublicTriageRequestPage> => {
     const identity = await ctx.auth.getUserIdentity();
     return unwrapApiResult(
       await listOpenRequestsUseCase(

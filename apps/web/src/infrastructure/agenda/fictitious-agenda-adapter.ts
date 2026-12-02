@@ -1,8 +1,11 @@
 import {
+  AGENDA_TIME_ZONE,
   AVAILABILITY_CONTRACT_VERSION,
+  buildCalendarEvent,
   CONFLICT_ERROR_CODE,
   NO_AVAILABILITY_ERROR_CODE,
   SPACE_CATALOG_CONTRACT_VERSION,
+  toCalendarFile,
   toSpaceLabel,
   transitionAppointment,
   type AvailabilityBlock,
@@ -23,6 +26,7 @@ import {
   type ListAppointmentsResult,
   type ListAvailabilityResult,
   type ListSpacesResult,
+  type AppointmentCalendarFileResult,
   type OnlineAccessResult,
   type RemoveExceptionInput,
   type RescheduleAppointmentInput,
@@ -432,6 +436,24 @@ export function createFictitiousAgendaAdapter(): AgendaPort {
       return appointments.some((item) => item.id === input.appointmentId)
         ? { status: "reviewed" }
         : { status: "denied" };
+    },
+    async getAppointmentCalendarFile(
+      appointmentId: string,
+    ): Promise<AppointmentCalendarFileResult> {
+      const found = appointments.find((item) => item.id === appointmentId);
+      if (found === undefined) {
+        return { status: "denied" };
+      }
+      const file = toCalendarFile(
+        buildCalendarEvent({
+          appointmentId: found.id,
+          startAt: found.startAt,
+          endAt: found.endAt,
+          timeZone: AGENDA_TIME_ZONE,
+          generatedAt: found.startAt,
+        }),
+      );
+      return { status: "ok", file: { fileName: file.fileName, content: file.content } };
     },
     async setOnlineAccessLink(input: SetOnlineAccessLinkInput): Promise<SetOnlineAccessLinkResult> {
       return appointments.some((item) => item.id === input.appointmentId)

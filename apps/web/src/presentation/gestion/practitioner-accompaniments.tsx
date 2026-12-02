@@ -17,6 +17,7 @@ import {
 import { DeniedState, LoadingState } from "../shared/view-states.tsx";
 import { FollowUpHistory } from "../shared/follow-up/follow-up-record.tsx";
 import { PRACTITIONER_FOLLOW_UP_HISTORY } from "./follow-up-history-view.tsx";
+import { AssignedAppointmentsSection } from "./practitioner-appointments.tsx";
 
 /**
  * Acompañamientos asignados al Practicante en solo lectura (TI2-116).
@@ -25,8 +26,9 @@ import { PRACTITIONER_FOLLOW_UP_HISTORY } from "./follow-up-history-view.tsx";
  * Convex, que entrega la vista minimizada (`_id`, `status`, `objective`,
  * `view`) de los acompañamientos con asignación vigente y deniega sin
  * filtrar existencia en cualquier otro caso, también cuando la asignación
- * se revoca con la URL abierta. El detalle suma el historial de seguimiento
- * con la vista `minimized` (acuerdos, tareas y próximos pasos, TI2-186). Sin
+ * se revoca con la URL abierta. El detalle suma las atenciones del
+ * acompañamiento y el historial de seguimiento con la vista `minimized`
+ * (acuerdos, tareas y próximos pasos, TI2-186). Sin
  * acciones profesionales (tomar, notas, cambios de estado) ni llamada a
  * `getInternalNotes`: el Practicante no hereda permisos del Profesional. El listado paginado lo comparte con el
  * Profesional (`assigned-accompaniments-list.tsx`).
@@ -151,8 +153,8 @@ function AssignedAccompanimentDetailBody({ accompanimentId }: { accompanimentId:
   return (
     <>
       <p className="rounded-lg border-t-4 border-secondary-container bg-surface-container-low p-6 text-on-surface-variant">
-        Vista de solo lectura: como Practicante consultas el estado, el objetivo y el seguimiento
-        del acompañamiento asignado.
+        Vista de solo lectura: como Practicante consultas el estado, el objetivo, las atenciones y
+        el seguimiento del acompañamiento asignado.
       </p>
       <dl className="m-0 divide-y divide-(--ct-line)">
         <div className="py-3">
@@ -166,6 +168,9 @@ function AssignedAccompanimentDetailBody({ accompanimentId }: { accompanimentId:
           <dd className="m-0 text-base text-on-surface">{accompaniment.objective}</dd>
         </div>
       </dl>
+      <PanelErrorBoundary subject="las atenciones del acompañamiento">
+        <AssignedAppointmentsSection accompanimentId={view._id} />
+      </PanelErrorBoundary>
       <PanelErrorBoundary subject="el historial de seguimiento">
         <FollowUpHistory accompanimentId={view._id} view={PRACTITIONER_FOLLOW_UP_HISTORY} />
       </PanelErrorBoundary>

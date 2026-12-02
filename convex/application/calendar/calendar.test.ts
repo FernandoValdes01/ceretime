@@ -12,6 +12,7 @@ import {
   getAppointmentCalendarFile,
   getCalendarConnection,
   loadCalendarAppointment,
+  loadCalendarFileAppointment,
   type CalendarAppointmentContext,
   type CalendarAppointmentReader,
   type CalendarConnectionReader,
@@ -54,6 +55,14 @@ const professional: FakeProfile = {
   institutionalStatus: "enabled",
   accountStatus: "active",
   tokenIdentifier: "token-pro",
+};
+
+const additionalProfessional: FakeProfile = {
+  _id: "user-pro-2",
+  role: "professional",
+  institutionalStatus: "enabled",
+  accountStatus: "active",
+  tokenIdentifier: "token-pro-2",
 };
 
 const intern: FakeProfile = {
@@ -103,10 +112,19 @@ function assignment(overrides: Partial<AuthorizableAssignment>): AuthorizableAss
 }
 
 function fakeAuth(): AuthorizationReader {
-  const profiles = [student, otherStudent, professional, intern, admin, inactiveStudent];
+  const profiles = [
+    student,
+    otherStudent,
+    professional,
+    additionalProfessional,
+    intern,
+    admin,
+    inactiveStudent,
+  ];
   const accompaniments = [activeAccompaniment, closedAccompaniment];
   const assignments = [
     assignment({}),
+    assignment({ userId: "user-pro-2" }),
     assignment({ userId: "user-intern", assignedRole: "intern" }),
   ];
   return {
@@ -132,6 +150,7 @@ function row(overrides: Partial<NonNullable<StoredRow>> = {}): NonNullable<Store
     accompanimentId: "acc-1",
     studentId: "user-student",
     professionalId: "user-pro",
+    additionalProfessionalIds: [],
     status: "scheduled",
     startAt: START_AT,
     endAt: END_AT,
@@ -283,6 +302,37 @@ describe("loadCalendarAppointment", () => {
       expect(loaded?.reference).toEqual({ eventId: "event-1", addedAt: CREATED_AT });
       expect(loaded?.referenceIsCurrent).toBe(false);
     }
+  });
+});
+
+describe("loadCalendarFileAppointment", () => {
+  function loadFileFor(appointmentReader: CalendarAppointmentReader, tokenIdentifier: string) {
+    return loadCalendarFileAppointment(
+      { auth: fakeAuth(), appointments: appointmentReader },
+      { tokenIdentifier, appointmentId: "appointment-1" },
+    );
+  }
+
+  test("autoriza al Estudiante dueño y al Profesional responsable", async () => {
+    for (const token of ["token-student", "token-pro"]) {
+      expect(await loadFileFor(reader(), token)).toMatchObject({ appointmentId: "appointment-1" });
+    }
+  });
+
+  test("autoriza a un profesional adicional de la atención con asignación activa", async () => {
+    const withAdditional = reader({ additionalProfessionalIds: ["user-pro-2"] });
+    expect(await loadFileFor(withAdditional, "token-pro-2")).not.toBeNull();
+    expect(await loadFileFor(reader(), "token-pro-2")).toBeNull();
+  });
+
+  test("deniega a otro estudiante, al practicante y al administrador", async () => {
+    for (const token of ["token-other", "token-intern", "token-admin"]) {
+      expect(await loadFileFor(reader(), token)).toBeNull();
+    }
+  });
+
+  test("deniega al Profesional cuando el acompañamiento no está activo", async () => {
+    expect(await loadFileFor(reader({ accompanimentId: "acc-closed" }), "token-pro")).toBeNull();
   });
 });
 

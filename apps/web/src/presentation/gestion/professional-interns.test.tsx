@@ -30,6 +30,7 @@ const enableMock = vi.fn();
 const assignMock = vi.fn();
 const updateMock = vi.fn();
 const revokeMock = vi.fn();
+const revokeAllMock = vi.fn();
 
 let mockedSession: WebSessionState;
 let mockedPair: { session: WebSessionState; role: WebSessionRole } | undefined;
@@ -64,6 +65,7 @@ vi.mock("./professional-interns-data.ts", async (importOriginal) => {
     useAssignInternAccess: () => assignMock,
     useUpdateInternAccess: () => updateMock,
     useRevokeInternAccess: () => revokeMock,
+    useRevokeAllInternAccess: () => revokeAllMock,
   };
 });
 
@@ -132,13 +134,14 @@ beforeEach(() => {
   internsDetail = undefined;
   listThrows = null;
   internsThrows = null;
-  for (const mock of [enableMock, assignMock, updateMock, revokeMock]) {
+  for (const mock of [enableMock, assignMock, updateMock, revokeMock, revokeAllMock]) {
     mock.mockReset();
   }
   enableMock.mockResolvedValue({ userId: "intern-1" });
   assignMock.mockResolvedValue("assignment-1");
   updateMock.mockResolvedValue("assignment-1");
   revokeMock.mockResolvedValue(1);
+  revokeAllMock.mockResolvedValue({ revokedCount: 2 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -174,14 +177,67 @@ describe("habilitación de practicantes (TI2-170)", () => {
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
-  test("una cuenta habilitada no ofrece habilitar ni muestra acciones", async () => {
+  test("una cuenta habilitada no ofrece habilitar", async () => {
     internPage = pagina([cuenta({ institutionalStatus: "enabled" })]);
     renderAt("/profesional/practicantes");
 
-    await screen.findByText("Practicante Uno Ficticio");
-    expect(
-      screen.queryByRole("button", { name: "Acciones para Practicante Uno Ficticio" }),
-    ).toBeNull();
+    await openRowMenu("Practicante Uno Ficticio", "Retirar todos sus accesos");
+    expect(screen.queryByRole("menuitem", { name: "Habilitar cuenta" })).toBeNull();
+  });
+
+  test("una cuenta pendiente no ofrece retirar accesos", async () => {
+    internPage = pagina([cuenta({})]);
+    renderAt("/profesional/practicantes");
+
+    await openRowMenu("Practicante Uno Ficticio", "Habilitar cuenta");
+    expect(screen.queryByRole("menuitem", { name: "Retirar todos sus accesos" })).toBeNull();
+  });
+});
+
+describe("retirar todos los accesos del practicante (RF-39)", () => {
+  test("pide confirmación, llama con la cuenta y avisa cuántos retiró", async () => {
+    internPage = pagina([cuenta({ institutionalStatus: "enabled" })]);
+    renderAt("/profesional/practicantes");
+
+    fireEvent.click(await openRowMenu("Practicante Uno Ficticio", "Retirar todos sus accesos"));
+    expect(await screen.findByRole("dialog", { name: "Retirar todos sus accesos" })).toBeDefined();
+    expect(revokeAllMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retirar accesos" }));
+
+    await waitFor(() => expect(revokeAllMock).toHaveBeenCalledWith({ userId: "intern-1" }));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Retiramos el acceso de Practicante Uno Ficticio a 2 acompañamientos.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("sin accesos propios lo informa sin error", async () => {
+    revokeAllMock.mockResolvedValue({ revokedCount: 0 });
+    internPage = pagina([cuenta({ institutionalStatus: "enabled" })]);
+    renderAt("/profesional/practicantes");
+
+    fireEvent.click(await openRowMenu("Practicante Uno Ficticio", "Retirar todos sus accesos"));
+    fireEvent.click(await screen.findByRole("button", { name: "Retirar accesos" }));
+
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Practicante Uno Ficticio no tenía accesos en tus acompañamientos.",
+    );
+  });
+
+  test("cancelar cierra sin retirar y la denegación se muestra sin motivo", async () => {
+    revokeAllMock.mockRejectedValue(new ConvexError(UNAUTHORIZED_ERROR_MESSAGE));
+    internPage = pagina([cuenta({ institutionalStatus: "enabled" })]);
+    renderAt("/profesional/practicantes");
+
+    fireEvent.click(await openRowMenu("Practicante Uno Ficticio", "Retirar todos sus accesos"));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(revokeAllMock).not.toHaveBeenCalled();
+
+    fireEvent.click(await openRowMenu("Practicante Uno Ficticio", "Retirar todos sus accesos"));
+    fireEvent.click(await screen.findByRole("button", { name: "Retirar accesos" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("No autorizado");
   });
 });
 

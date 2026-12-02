@@ -410,6 +410,20 @@ export function canAddAppointmentToCalendar(
 }
 
 /**
+ * Archivo `.ics` de una atención: el Estudiante dueño o cualquiera de sus
+ * profesionales, responsable o adicional, con asignación activa, perfil
+ * vigente y acompañamiento activo. Es más amplio que agregar el evento a
+ * Google Calendar, porque el archivo se descarga y no queda registrado en la
+ * atención: cada participante lo agrega a su propio calendario. El evento solo
+ * lleva título genérico y horario. Practicante y Administrador se deniegan.
+ */
+export function canDownloadAppointmentCalendarFile(
+  context: AppointmentChangeAuthorizationContext,
+): boolean {
+  return canChangeAppointment(context);
+}
+
+/**
  * Profesional elegido para un cupo: rol profesional, cuenta habilitada y
  * vigente y asignación activa sobre el acompañamiento. Que el Estudiante
  * pueda reservar no basta; el recurso profesional se revalida en la misma
@@ -657,7 +671,8 @@ export const PERMISSION_MATRIX: ReadonlyArray<{
   {
     action: "appointment:calendar",
     student: "permitido solo sus propias atenciones con acompañamiento activo",
-    professional: "denegado",
+    professional:
+      "descarga el .ics solo si participa en la atención, con asignación y acompañamiento activos; no agrega el evento a Google Calendar",
     intern: "denegado",
     admin: "denegado",
   },

@@ -66,8 +66,9 @@ export function PractitionerHome() {
     <section aria-labelledby="practitioner-home-title">
       <h1 id="practitioner-home-title">Portal del Practicante</h1>
       <p>
-        Consulta en solo lectura tus acompañamientos asignados desde{" "}
-        <Link to="/practicante/acompanamientos">Acompañamientos</Link>.
+        Consulta en solo lectura tus acompañamientos asignados, con sus atenciones y su seguimiento,
+        desde <Link to="/practicante/acompanamientos">Acompañamientos</Link>. Tus novedades están en{" "}
+        <Link to="/practicante/avisos">Avisos</Link>.
       </p>
     </section>
   );

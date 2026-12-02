@@ -3845,7 +3845,7 @@ test("TI2-135: una solicitud anterior sin campos nuevos se lee sin error", async
   expect(own.map((request) => request._id)).toEqual([legacyId]);
 });
 
-test("TI2-135: una solicitud completa conserva todos sus campos y el detalle entrega la necesidad y el resultado esperado", async () => {
+test("TI2-135: una solicitud completa conserva sus campos, el detalle entrega el formulario y la bandeja solo la logística", async () => {
   const t = convexTest(schema, modules);
   const student = await seedUser(t, {
     subject: "ti135-full-est",
@@ -3910,9 +3910,10 @@ test("TI2-135: una solicitud completa conserva todos sus campos y el detalle ent
 
   // El detalle suma, desde TI2-143, el canal y las derivaciones sin
   // identificadores de personal; la razón de cierre solo aparece en una
-  // solicitud cerrada (TI2-141, TI2-165). Del contenido viajan la descripción
-  // de la necesidad y el resultado esperado, que el Profesional lee para
-  // decidir; el resto del contenido no viaja.
+  // solicitud cerrada (TI2-141, TI2-165). Del contenido viaja lo que el
+  // Profesional lee para decidir: la descripción de la necesidad, el
+  // resultado esperado, la modalidad, la disponibilidad y el medio accesible.
+  // Las condiciones elegidas viajan unidas en `accessNeeds`.
   const asStudent = t.withIdentity(identityFor("ti135-full-est", "ti135full@alu.uct.cl"));
   const detail = await asStudent.query(api.presentation.requests.getRequest, { requestId });
   expect(Object.keys(detail).sort()).toEqual([
@@ -3920,15 +3921,23 @@ test("TI2-135: una solicitud completa conserva todos sus campos y el detalle ent
     "accessNeeds",
     "createdAt",
     "expectedOutcome",
+    "generalAvailability",
     "incomingReferral",
+    "modalityPreference",
     "needSummary",
     "outgoingReferral",
+    "preferredAccessibleInformationChannel",
     "provenanceChannel",
     "status",
     "studentId",
   ]);
   expect(detail.needSummary).toBe(content.needSummary);
   expect(detail.expectedOutcome).toBe(content.expectedOutcome);
+  expect(detail.modalityPreference).toBe("online");
+  expect(detail.generalAvailability).toEqual(content.generalAvailability);
+  expect(detail.preferredAccessibleInformationChannel).toBe(
+    content.preferredAccessibleInformationChannel,
+  );
   expect(detail.provenanceChannel).toBe("official_channel");
   expect(detail.incomingReferral).toEqual({
     originUnit: incomingReferral.originUnit,
@@ -3942,6 +3951,29 @@ test("TI2-135: una solicitud completa conserva todos sus campos y el detalle ent
     reason: outgoingReferral.reason,
   });
   expect(detail.accessNeeds).toBe(TI135_ACCESS_NEEDS_TEXT);
+
+  // La bandeja, que ven todos los Profesionales antes de tomarla, trae solo la
+  // logística y la procedencia: ni textos libres ni necesidades de acceso.
+  const queue = await t
+    .withIdentity(identityFor("ti135-full-pro", "ti135fullpro@uct.cl"))
+    .query(api.presentation.requests.listOpenRequests, {
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+  expect(queue.page).toHaveLength(1);
+  expect(Object.keys(queue.page[0] ?? {}).sort()).toEqual([
+    "_id",
+    "createdAt",
+    "generalAvailability",
+    "modalityPreference",
+    "provenanceChannel",
+    "status",
+    "studentId",
+  ]);
+  expect(queue.page[0]).toMatchObject({
+    modalityPreference: "online",
+    generalAvailability: content.generalAvailability,
+    provenanceChannel: "official_channel",
+  });
 });
 
 test("TI2-135: el esquema rechaza RUT, diagnóstico, certificados y área interna", async () => {

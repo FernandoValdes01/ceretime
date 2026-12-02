@@ -42,6 +42,8 @@ const store = vi.hoisted(() => {
     pages: new Map<string, unknown>(),
     details: new Map<string, unknown>(),
     followUps: new Map<string, unknown>(),
+    appointments: new Map<string, unknown>(),
+    appointmentDetails: new Map<string, unknown>(),
     afterCalls: [] as Array<string | undefined>,
     queries: [] as Array<{ name: string; args: unknown }>,
     subscribe: (listener: () => void) => {
@@ -59,6 +61,8 @@ const store = vi.hoisted(() => {
       this.pages.clear();
       this.details.clear();
       this.followUps.clear();
+      this.appointments.clear();
+      this.appointmentDetails.clear();
       this.afterCalls.length = 0;
       this.queries.length = 0;
       listeners.clear();
@@ -106,6 +110,26 @@ vi.mock("./practitioner-accompaniments-data.ts", async (importOriginal) => {
     useAssignedAccompanimentDetail: (accompanimentId: string) => {
       useSyncExternalStore(store.subscribe, store.getVersion);
       return resolve(store.details.get(accompanimentId) as Outcome<AccompanimentView>);
+    },
+    // Sin atenciones configuradas el acompañamiento llega sin atenciones.
+    useAssignedAppointments: (accompanimentId: string) => {
+      useSyncExternalStore(store.subscribe, store.getVersion);
+      return resolve(
+        (store.appointments.get(accompanimentId) ?? {
+          items: [],
+          hasMore: false,
+          nextCursor: null,
+          version: "v1",
+        }) as Outcome<ReturnType<typeof original.useAssignedAppointments>>,
+      );
+    },
+    useAssignedAppointment: (appointmentId: string) => {
+      useSyncExternalStore(store.subscribe, store.getVersion);
+      return resolve(
+        store.appointmentDetails.get(appointmentId) as Outcome<
+          ReturnType<typeof original.useAssignedAppointment>
+        >,
+      );
     },
   };
 });
@@ -417,6 +441,60 @@ describe("detalle minimizado del Practicante (TI2-116)", () => {
   });
 });
 
+const ATENCION_MINIMIZADA = {
+  id: "app-1",
+  status: "scheduled",
+  startAt: Date.UTC(2026, 11, 3, 17),
+  endAt: Date.UTC(2026, 11, 3, 18),
+  modality: "online",
+  needsCoordination: false,
+  view: "minimized",
+} as const;
+
+describe("atenciones del acompañamiento asignado", () => {
+  test("el detalle lista las atenciones y cada una enlaza a su detalle", async () => {
+    setDetail("acc-1", minimizado("acc-1", OBJETIVO_1));
+    store.appointments.set("acc-1", {
+      items: [ATENCION_MINIMIZADA],
+      hasMore: false,
+      nextCursor: null,
+      version: "v1",
+    });
+    renderAt("/practicante/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Atenciones" });
+    const link = within(section).getByRole("link");
+    expect(link.getAttribute("href")).toBe("/practicante/atenciones/app-1");
+    expect(link.textContent).toContain("Programada");
+    expect(link.textContent).toContain("En línea");
+  });
+
+  test("sin atenciones en la ventana muestra un estado vacío", async () => {
+    setDetail("acc-1", minimizado("acc-1", OBJETIVO_1));
+    renderAt("/practicante/acompanamientos/acc-1");
+
+    expect(await screen.findByText("No hay atenciones en estas fechas.")).toBeDefined();
+  });
+
+  test("el detalle de la atención muestra solo estado, fecha y modalidad", async () => {
+    store.appointmentDetails.set("app-1", ATENCION_MINIMIZADA);
+    renderAt("/practicante/atenciones/app-1");
+
+    expect(await screen.findByRole("heading", { name: "Detalle de la atención" })).toBeDefined();
+    expect(screen.getByText("Programada")).toBeDefined();
+    expect(screen.getByText("En línea")).toBeDefined();
+    expect(within(screen.getByRole("main")).queryAllByRole("button")).toHaveLength(0);
+    expect(document.body.textContent).not.toContain("meet.google.com");
+  });
+
+  test("una atención sin acceso se deniega sin detalles", async () => {
+    store.appointmentDetails.set("app-9", DENEGADO);
+    renderAt("/practicante/atenciones/app-9");
+
+    expect(await screen.findByText("No tienes acceso a esta atención.")).toBeDefined();
+  });
+});
+
 describe("cableado de queries del Practicante (TI2-116)", () => {
   test("solo consulta el listado asignado y el detalle, nunca notas internas", async () => {
     const actual = await vi.importActual<typeof import("./practitioner-accompaniments-data.ts")>(
@@ -426,6 +504,7 @@ describe("cableado de queries del Practicante (TI2-116)", () => {
     renderHook(() => actual.useAssignedAccompaniments(undefined));
     renderHook(() => actual.useAssignedAccompaniments("acc-1"));
     renderHook(() => actual.useAssignedAccompanimentDetail("acc-2"));
+    renderHook(() => actual.useAssignedAppointment("app-1"));
 
     expect(store.queries).toEqual([
       {
@@ -439,6 +518,10 @@ describe("cableado de queries del Practicante (TI2-116)", () => {
       {
         name: "presentation/accompaniments:getAccompaniment",
         args: { accompanimentId: "acc-2" },
+      },
+      {
+        name: "presentation/appointments:getAppointment",
+        args: { appointmentId: "app-1", version: "v1" },
       },
     ]);
   });

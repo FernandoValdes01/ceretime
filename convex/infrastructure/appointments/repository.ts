@@ -963,6 +963,7 @@ export function appointmentCalendarReader(ctx: DbReader) {
         accompanimentId: doc.accompanimentId,
         studentId: doc.studentId,
         professionalId: doc.professionalId,
+        additionalProfessionalIds: await additionalProfessionalIdsOf(ctx, doc),
         status: doc.status,
         startAt: doc.startsAt,
         endAt: doc.endsAt,

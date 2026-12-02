@@ -47,7 +47,15 @@ Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeed
 
 Los listados conservan los cinco campos de la entidad y ya no omiten las solicitudes canceladas ni las cerradas. La página conserva la forma de `paginate`: `{ page, isDone, continueCursor }`.
 
-El detalle suma campos que no viajan en los listados ni en la bandeja. Cinco son opcionales y de texto libre:
+La bandeja de triage (`listOpenRequests`) la ven todos los Profesionales antes de tomar una solicitud. Sigue sin `accessNeeds` ni textos libres, y suma la logística del envío para decidir quién la toma: `modalityPreference` y `generalAvailability` (opcionales, ausentes en las solicitudes anteriores a TI2-141) y `provenanceChannel`. La Web los muestra en cada fila como «Prefiere», «Disponible» y la procedencia. Son campos opcionales: Mobile compila sin cambios.
+
+El detalle suma campos que no viajan en los listados. Del formulario del Estudiante entrega todo lo que el Profesional a cargo necesita para decidir:
+
+- `modalityPreference`, opcional: `"inPerson"` o `"online"`.
+- `generalAvailability`, opcional: `{ preferredWeekdays, preferredTimeRange? }`, con los días 0 a 6 (0 es domingo) y el rango `HH:mm`.
+- `preferredAccessibleInformationChannel`, opcional: el medio accesible por el que el Estudiante prefiere recibir información.
+
+Las condiciones de acceso elegidas viajan unidas en `accessNeeds`. Estos tres campos, igual que la descripción y el resultado esperado, no están en las solicitudes anteriores a TI2-141. Además, cinco campos son opcionales y de texto libre:
 
 - `needSummary`: la descripción de la necesidad que escribió el Estudiante en el envío completo. El Profesional la lee para decidir; no está en las solicitudes anteriores a TI2-141.
 - `expectedOutcome`: el resultado que el Estudiante espera lograr, con la misma condición que `needSummary`.
@@ -72,6 +80,9 @@ Las fechas son milisegundos de época. Todos estos campos son opcionales en el t
   "createdAt": 1762900000000,
   "needSummary": "Necesito apoyo para seguir las clases en línea",
   "expectedOutcome": "Acordar ajustes de comunicación con mis docentes",
+  "modalityPreference": "online",
+  "generalAvailability": { "preferredWeekdays": [1, 3], "preferredTimeRange": { "from": "09:00", "to": "12:00" } },
+  "preferredAccessibleInformationChannel": "Correo con letra grande",
   "informationResponse": "Puedo asistir los martes por la tarde",
   "closureReason": "La necesidad corresponde a otra unidad de la universidad",
   "provenanceChannel": "student"

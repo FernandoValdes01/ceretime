@@ -82,6 +82,15 @@ export interface AccompanimentAssignmentStore extends AccompanimentProfileReader
   listProfessionalAssignmentHolders(
     accompanimentId: Id<"accompaniments">,
   ): Promise<ProfessionalAssignmentHolder[] | null>;
+  /**
+   * Acompañamientos donde el usuario tiene asignación activa de Practicante,
+   * sin repetir, incluidas las de vigencia futura. `truncated` indica que se
+   * leyeron `take` filas y podría haber más.
+   */
+  listActiveInternAccompanimentIds(
+    userId: Id<"users">,
+    take: number,
+  ): Promise<{ readonly accompanimentIds: Id<"accompaniments">[]; readonly truncated: boolean }>;
   /** Lote de filas activas de la terna. */
   takeActiveTripleRows(
     triple: AssignmentTriple,

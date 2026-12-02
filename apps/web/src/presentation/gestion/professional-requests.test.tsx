@@ -220,7 +220,7 @@ function filaTomada(
 }
 
 function paginaAbierta(
-  items: ReturnType<typeof filaAbierta>[],
+  items: OpenRequestsPage["page"],
   done: boolean,
   continueCursor = "c1",
 ): OpenRequestsPage {
@@ -292,6 +292,33 @@ describe("bandeja del Profesional (TI2-91)", () => {
     // La bandeja minimizada no expone necesidades de acceso.
     expect(screen.queryByText("Necesidad ficticia")).toBeNull();
     expect(await screen.findByText("No tienes solicitudes tomadas.")).toBeDefined();
+  });
+
+  test("la bandeja muestra la logística y la procedencia sin textos libres", async () => {
+    comoProfesional();
+    mockedOpen = paginaAbierta(
+      [
+        {
+          ...filaAbierta({ _id: "req-1" }),
+          modalityPreference: "online",
+          generalAvailability: {
+            preferredWeekdays: [5, 1, 3],
+            preferredTimeRange: { from: "14:00", to: "18:00" },
+          },
+          provenanceChannel: "student",
+        },
+      ],
+      true,
+    );
+    mockedAuthorized = paginaTomadas([], true);
+    renderAt("/profesional/solicitudes");
+
+    expect(await screen.findByText("Prefiere: En línea")).toBeDefined();
+    expect(
+      screen.getByText("Disponible: Lunes, Miércoles y Viernes · de 14:00 a 18:00"),
+    ).toBeDefined();
+    expect(screen.getByText("Enviada por el estudiante")).toBeDefined();
+    expect(screen.queryByText("Necesidad ficticia")).toBeNull();
   });
 
   test("pro con toma ve ambas listas con enlaces al detalle", async () => {
@@ -1244,6 +1271,24 @@ describe("revisión completa del Profesional (TI2-157)", () => {
     expect(await screen.findByText("Necesidades de acceso")).toBeDefined();
     expect(screen.queryByText("Descripción de la necesidad")).toBeNull();
     expect(screen.queryByText("Resultado esperado")).toBeNull();
+  });
+
+  test("el detalle muestra la modalidad, la disponibilidad y el medio accesible del formulario", async () => {
+    comoProfesional();
+    mockedDetail = {
+      ...DETALLE,
+      modalityPreference: "inPerson",
+      generalAvailability: { preferredWeekdays: [2] },
+      preferredAccessibleInformationChannel: "Correo con letra grande",
+    };
+    renderAt("/profesional/solicitudes/req-9");
+
+    expect(await screen.findByText("Modalidad preferida")).toBeDefined();
+    expect(screen.getByText("Presencial")).toBeDefined();
+    expect(screen.getByText("Disponibilidad", { selector: "dt" })).toBeDefined();
+    expect(screen.getByText("Martes")).toBeDefined();
+    expect(screen.getByText("Medio accesible preferido")).toBeDefined();
+    expect(screen.getByText("Correo con letra grande")).toBeDefined();
   });
 
   test("la aceptación muestra necesidades y profesional asignado y exige objetivo", async () => {

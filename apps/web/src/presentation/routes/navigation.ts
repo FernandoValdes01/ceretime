@@ -48,6 +48,7 @@ export const PORTAL_NAVIGATION = {
     items: [
       { to: "/practicante", label: "Inicio", exact: true },
       { to: "/practicante/acompanamientos", label: "Acompañamientos", exact: false },
+      { to: "/practicante/avisos", label: "Avisos", exact: false },
     ],
   },
   admin: {
@@ -58,6 +59,7 @@ export const PORTAL_NAVIGATION = {
       { to: "/administrador/cuentas", label: "Cuentas", exact: false },
       { to: "/administrador/espacios", label: "Espacios", exact: false },
       { to: "/administrador/privacidad", label: "Privacidad", exact: false },
+      { to: "/administrador/conservacion", label: "Conservación", exact: false },
       { to: "/administrador/reportes", label: "Reportes", exact: false },
       { to: "/administrador/auditoria", label: "Auditoría", exact: false },
     ],

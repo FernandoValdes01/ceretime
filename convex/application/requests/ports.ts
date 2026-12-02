@@ -2,7 +2,12 @@ import type { PaginationOptions, PaginationResult } from "convex/server";
 import type { AccompanimentRow } from "../../domain/accompaniments/accompaniment";
 import type { IncomingReferral, OutgoingReferral } from "../../domain/requests/referral";
 import type { RequestState } from "../../domain/requests/state";
-import type { RequestProvenanceChannel, RequestSubmission } from "../../domain/requests/request";
+import type {
+  GeneralAvailability,
+  ModalityPreference,
+  RequestProvenanceChannel,
+  RequestSubmission,
+} from "../../domain/requests/request";
 import type { RequestStatusChange } from "../../domain/requests/transitions";
 
 /**
@@ -48,6 +53,13 @@ export type StoredRequestRow<RequestId extends string, UserId extends string> = 
    */
   readonly needSummary?: string;
   readonly expectedOutcome?: string;
+  /**
+   * Modalidad, disponibilidad general y medio accesible del envío completo
+   * (TI2-141); ausentes en las solicitudes anteriores.
+   */
+  readonly modalityPreference?: ModalityPreference;
+  readonly generalAvailability?: GeneralAvailability;
+  readonly preferredAccessibleInformationChannel?: string;
   /** Profesional que la tomó para revisión; recibe los avisos del Estudiante (TI2-150). */
   readonly takenBy?: UserId;
   /**
