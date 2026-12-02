@@ -149,6 +149,37 @@ function denied<T>(): ApiResult<T> {
   return errResult(unauthorizedError());
 }
 
+/** Regla vigente de una categoría, sin quién la cambió. */
+export interface RetentionRuleView {
+  readonly category: PrivacyDataCategory;
+  readonly retentionDays?: number;
+  readonly disposition: PrivacyRetentionDisposition;
+  readonly legalBasisNote?: string;
+  readonly updatedAt: number;
+}
+
+/** Lectura de las reglas registradas, a lo sumo una por categoría. */
+export interface PrivacyRetentionRuleReader {
+  listRules(): Promise<readonly RetentionRuleView[]>;
+}
+
+/**
+ * Reglas de conservación registradas, para que el Administrador vea qué
+ * configuró antes de cambiarlo. Una categoría sin regla no aparece: no hay
+ * plazos por defecto (ADR-0003).
+ */
+export async function listRetentionRulesUseCase<UserId extends string>(
+  deps: {
+    readonly profiles: PrivacyProfileReader<UserId>;
+    readonly rules: PrivacyRetentionRuleReader;
+  },
+  input: { readonly tokenIdentifier: string | null },
+): Promise<ApiResult<readonly RetentionRuleView[]>> {
+  const profile = await deps.profiles.findProfile(input.tokenIdentifier);
+  if (profile === null || !canRespondToPrivacyRequest(profile)) return denied();
+  return okResult(await deps.rules.listRules());
+}
+
 export async function upsertRetentionRuleUseCase<
   UserId extends string,
   RuleId extends string,

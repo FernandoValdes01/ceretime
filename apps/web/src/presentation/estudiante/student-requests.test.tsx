@@ -704,6 +704,19 @@ describe("estado, respuesta y cancelación de la solicitud propia (TI2-153)", ()
     expect(link.getAttribute("href")).toBe("/estudiante/acompanamientos/acc-1");
   });
 
+  test("el detalle repite lo que necesita y lo que espera lograr", async () => {
+    mockedDetail = detallePropio({
+      needSummary: "Necesidad ficticia descrita por el estudiante",
+      expectedOutcome: "Resultado ficticio que espera lograr",
+    });
+    renderAt("/estudiante/solicitudes/req-1");
+
+    expect(await screen.findByText("Lo que necesitas")).toBeDefined();
+    expect(screen.getByText("Necesidad ficticia descrita por el estudiante")).toBeDefined();
+    expect(screen.getByText("Lo que esperas lograr")).toBeDefined();
+    expect(screen.getByText("Resultado ficticio que espera lograr")).toBeDefined();
+  });
+
   test("la respuesta enviada se conserva en el detalle", async () => {
     mockedDetail = detallePropio({
       status: "under_review",

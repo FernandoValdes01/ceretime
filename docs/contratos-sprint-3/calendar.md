@@ -51,6 +51,8 @@ TI2-162: `convex/application/calendar/sync.test.ts` cubre con dobles crear al re
 
 ## Web (TI2-172)
 
+El Profesional descarga el `.ics` de una atención vigente desde su detalle en la agenda (`/profesional/agenda/$appointmentId`): `getAppointmentCalendarFile` autoriza al Estudiante dueño y a cualquier profesional de la atención, responsable o adicional, con asignación activa. El archivo lleva el mismo título genérico y horario que el del Estudiante, y descargarlo no registra nada en la atención. Agregar el evento con `addAppointmentToGoogleCalendar` sigue siendo solo del Estudiante; el calendario del Profesional recibe la atención por la sincronización automática cuando su vínculo es el del dueño o el primero que responde (ver «Pendientes»).
+
 La bandeja de avisos del Estudiante y del Profesional vincula con `linkSocial` y, al volver con `?calendar=connected`, llama a `confirmCalendarLink` y quita el marcador de la URL, para que recargar o volver con el historial no confirme de nuevo; el detalle del acompañamiento del Estudiante hace lo mismo al volver de su propio botón. Desconectar pide confirmación, llama a `disconnectCalendarLink` y, con `staleEventsMayRemain`, avisa que los eventos anteriores pueden quedar sin actualizar. Cada atención del detalle del acompañamiento muestra `calendarSyncStatus`: `pending` y `synced` como texto, `error` sin dar la reserva por fallida, y `error/not_connected` pide volver a vincular solo en atenciones vigentes y futuras, que son las que la confirmación del vínculo vuelve a sincronizar; el error de una atención cancelada o pasada no se muestra ni pide volver a vincular. El `.ics` por atención se mantiene.
 
 ## Pendientes

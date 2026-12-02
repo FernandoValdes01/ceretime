@@ -1,6 +1,7 @@
 import {
   AVAILABILITY_CONTRACT_VERSION,
   expandAvailabilitySlots,
+  hasSlotStarted,
   isValidCivilDate,
   type AvailabilityBlock,
   type AvailabilitySearchResult,
@@ -520,6 +521,8 @@ export interface SearchAvailabilityDeps {
   readonly needs: AccompanimentNeedsReader;
   readonly compatibility: CompatibilitySpaceSource;
   readonly occupancy: SlotOccupancyReader;
+  /** Reloj del servidor para descartar cupos ya iniciados; las pruebas lo fijan. */
+  readonly now?: () => number;
 }
 
 /**
@@ -544,10 +547,10 @@ export async function resolveCompatibilityOption(
 }
 
 /**
- * Cupos de un profesional en el rango: bloques vigentes y excepciones
- * expandidos con TI2-81, o `null` si su disponibilidad no se pudo leer o
- * expandir. La comparten la búsqueda de un profesional y la del
- * acompañamiento (TI4-84).
+ * Cupos de un profesional en el rango que todavía no empiezan en `now`:
+ * bloques vigentes y excepciones expandidos con TI2-81, o `null` si su
+ * disponibilidad no se pudo leer o expandir. La comparten la búsqueda de un
+ * profesional y la del acompañamiento (TI4-84).
  */
 export async function expandProfessionalSlots(
   availability: AvailabilityReader,
@@ -556,6 +559,7 @@ export async function expandProfessionalSlots(
     readonly from: string;
     readonly to: string;
     readonly timeZone: string;
+    readonly now: number;
   },
 ): Promise<AvailabilitySlot[] | null> {
   const [blocks, exceptions] = await Promise.all([
@@ -575,7 +579,7 @@ export async function expandProfessionalSlots(
       from: input.from,
       to: input.to,
       timeZone: input.timeZone,
-    });
+    }).filter((slot) => !hasSlotStarted(slot, input.now));
   } catch {
     return null;
   }
@@ -705,7 +709,10 @@ export async function searchAvailabilitySlots(
   }
 
   const [expanded, needsEntry, onlineSupports, accompaniment] = await Promise.all([
-    expandProfessionalSlots(deps.availability, input),
+    expandProfessionalSlots(deps.availability, {
+      ...input,
+      now: deps.now === undefined ? Date.now() : deps.now(),
+    }),
     deps.needs.findAccompanimentNeeds(input.accompanimentId),
     deps.compatibility.listOnlineSupports(),
     deps.auth.getAccompaniment(input.accompanimentId),

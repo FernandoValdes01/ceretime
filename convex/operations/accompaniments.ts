@@ -1,10 +1,12 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
+import { UNAUTHORIZED_ERROR_CODE } from "../domain/errors/api_error";
 import { internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
 import {
   assignAccompaniment,
   revokeAccompaniment,
+  revokeAllInternAccess as revokeAllInternAccessUseCase,
   updateAccompanimentAssignment,
   type AssignmentScheduler,
 } from "../application/accompaniments/commands";
@@ -247,7 +249,54 @@ export const revokeAccompanimentAccess = internalMutation({
           resourceType: "assignment",
           resourceId: args.accompanimentId,
           result: "succeeded",
-          occurredAt: result.data,
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/**
+ * Retira todos los accesos de un Practicante en los acompañamientos a cargo de
+ * quien llama y audita `assignment:revoked` por cada acompañamiento.
+ */
+export const revokeAllInternAccess = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    userId: v.id("users"),
+  },
+  returns: v.union(
+    v.object({
+      status: v.literal("ok"),
+      data: v.object({ revokedAccompanimentIds: v.array(v.id("accompaniments")) }),
+    }),
+    v.object({ status: v.literal("error"), error: apiErrorValidator }),
+  ),
+  handler: async (ctx, args) => {
+    const result = await revokeAllInternAccessUseCase(
+      accompanimentAssignmentStore(ctx),
+      identityFromTokenIdentifier(args.tokenIdentifier),
+      { userId: args.userId },
+    );
+    if (result.status === "error") {
+      // Un conflicto puede llegar después de retirar otros acompañamientos:
+      // lanzarlo revierte la mutación entera en vez de dejar un retiro parcial
+      // informado como error. La denegación se devuelve para que la acción la
+      // audite; el caso de uso la decide antes de escribir.
+      if (result.error.code !== UNAUTHORIZED_ERROR_CODE) {
+        throw new ConvexError({ code: result.error.code, message: result.error.message });
+      }
+      return result;
+    }
+    for (const accompanimentId of result.data.revokedAccompanimentIds) {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "assignment:revoked",
+          resourceType: "assignment",
+          resourceId: accompanimentId,
+          result: "succeeded",
         },
       );
     }

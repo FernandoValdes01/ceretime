@@ -396,7 +396,9 @@ describe("límites de navegación por rol (TI2-20)", () => {
     const hrefs = portalHrefs();
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
-      expect(["/practicante", "/practicante/acompanamientos"]).toContain(href);
+      expect(["/practicante", "/practicante/acompanamientos", "/practicante/avisos"]).toContain(
+        href,
+      );
     }
   });
 
@@ -416,6 +418,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
           href === "/administrador/cuentas" ||
           href === "/administrador/espacios" ||
           href === "/administrador/privacidad" ||
+          href === "/administrador/conservacion" ||
           href === "/administrador/reportes" ||
           href === "/administrador/auditoria",
       ).toBe(true);
@@ -426,6 +429,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
     expect(hrefs).toContain("/administrador/espacios");
     expect(hrefs).toContain("/administrador/cuentas");
     expect(hrefs).toContain("/administrador/privacidad");
+    expect(hrefs).toContain("/administrador/conservacion");
     expect(hrefs).toContain("/administrador/reportes");
     expect(hrefs).toContain("/administrador/auditoria");
   });
@@ -447,7 +451,15 @@ describe("límites de navegación por rol (TI2-20)", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent?.trim()),
-    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad", "Reportes", "Auditoría"]);
+    ).toEqual([
+      "Inicio",
+      "Cuentas",
+      "Espacios",
+      "Privacidad",
+      "Conservación",
+      "Reportes",
+      "Auditoría",
+    ]);
     expect(
       within(sidebar as HTMLElement).getByRole("button", { name: "Cerrar sesión" }),
     ).toBeDefined();

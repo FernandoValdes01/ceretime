@@ -12,7 +12,10 @@ import { internal } from "./_generated/api";
  * (`unavailable`); `not_connected` pide volver a vincular y no se reintenta
  * solo. El tercero cierra las justificaciones de inasistencia vencidas sin
  * depender de que el estudiante abra la aplicación; empieza con `cursor: null`
- * y continúa por lotes hasta que el barrido termina.
+ * y continúa por lotes hasta que el barrido termina. El cuarto registra el
+ * recordatorio de las atenciones vigentes que empiezan dentro de un día; como
+ * lee el horario y el estado de cada atención al correr, un reagendamiento
+ * mueve el recordatorio y una cancelación lo retira.
  */
 const crons = cronJobs();
 
@@ -35,6 +38,13 @@ crons.interval(
   { hours: 1 },
   internal.operations.appointments.expireOverdueJustifications,
   { cursor: null },
+);
+
+crons.interval(
+  "send due appointment reminders",
+  { minutes: 10 },
+  internal.operations.appointments.sendDueAppointmentReminders,
+  { statusIndex: 0, cursor: null },
 );
 
 export default crons;

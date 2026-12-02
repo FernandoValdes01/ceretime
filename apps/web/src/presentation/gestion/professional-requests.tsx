@@ -24,6 +24,11 @@ import "../routes/student-portal.css";
 import { requestStatusLabel } from "./gestion-labels.ts";
 import { DetailRow } from "./detail-row.tsx";
 import {
+  generalAvailabilityLabel,
+  modalityPreferenceLabel,
+  provenanceLabel,
+} from "./request-context-labels.ts";
+import {
   usePagedList,
   type RequestListItem,
   type RequestListPage,
@@ -166,6 +171,23 @@ function StatusFilter({ selected }: { selected: RequestState | undefined }) {
   );
 }
 
+/**
+ * Contexto mínimo de la bandeja: modalidad, disponibilidad y procedencia, en
+ * líneas de texto. Las solicitudes anteriores sin esos datos no muestran nada.
+ */
+function triageContextOf(request: RequestListItem): string[] {
+  const lines: string[] = [];
+  if (request.modalityPreference !== undefined) {
+    lines.push(`Prefiere: ${modalityPreferenceLabel(request.modalityPreference)}`);
+  }
+  if (request.generalAvailability !== undefined) {
+    lines.push(`Disponible: ${generalAvailabilityLabel(request.generalAvailability)}`);
+  }
+  const provenance = provenanceLabel(request.provenanceChannel);
+  if (provenance !== null) lines.push(provenance);
+  return lines;
+}
+
 function RequestRow({
   request,
   listSearch,
@@ -179,12 +201,18 @@ function RequestRow({
 }) {
   // Cada «Tomar» de la bandeja nombra su fila para el lector de pantalla.
   const rowId = useId();
+  const context = triageContextOf(request);
   const content = (
     <>
       <span className="student-portal__chip">{requestStatusLabel(request.status)}</span>
       <span className="student-portal__item-meta">
         Registrada el {formatAgendaShortDate(request.createdAt)}
       </span>
+      {context.map((line) => (
+        <span key={line} className="student-portal__item-meta block">
+          {line}
+        </span>
+      ))}
     </>
   );
 
@@ -608,17 +636,6 @@ function responsibleRow(status: string): { term: string; value: string } {
 }
 
 /** Procedencia legible (TI2-158); una solicitud anterior sin dato no muestra fila. */
-function provenanceLabel(channel: RequestDetail["provenanceChannel"]): string | null {
-  switch (channel) {
-    case "official_channel":
-      return "Registrada por CERETI desde un canal oficial";
-    case "student":
-      return "Enviada por el estudiante";
-    default:
-      return null;
-  }
-}
-
 /** Fecha registrada de un paso de la derivación de entrada, o «Pendiente». */
 function referralStepLabel(at: number | undefined): string {
   return at === undefined ? "Pendiente" : `Registrado el ${formatAgendaShortDate(at)}`;
@@ -742,7 +759,28 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
         </DetailRow>
         <DetailRow label={responsible.term}>{responsible.value}</DetailRow>
         <DetailRow label="Registrada">{formatAgendaShortDate(request.createdAt)}</DetailRow>
+        {request.needSummary === undefined ? null : (
+          <DetailRow label="Descripción de la necesidad">{request.needSummary}</DetailRow>
+        )}
+        {request.expectedOutcome === undefined ? null : (
+          <DetailRow label="Resultado esperado">{request.expectedOutcome}</DetailRow>
+        )}
         <DetailRow label="Necesidades de acceso">{request.accessNeeds}</DetailRow>
+        {request.modalityPreference === undefined ? null : (
+          <DetailRow label="Modalidad preferida">
+            {modalityPreferenceLabel(request.modalityPreference)}
+          </DetailRow>
+        )}
+        {request.generalAvailability === undefined ? null : (
+          <DetailRow label="Disponibilidad">
+            {generalAvailabilityLabel(request.generalAvailability)}
+          </DetailRow>
+        )}
+        {request.preferredAccessibleInformationChannel === undefined ? null : (
+          <DetailRow label="Medio accesible preferido">
+            {request.preferredAccessibleInformationChannel}
+          </DetailRow>
+        )}
         {request.informationRequest === undefined ? null : (
           <DetailRow label="Información pedida al estudiante">
             {request.informationRequest}
