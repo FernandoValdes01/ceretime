@@ -7,6 +7,7 @@ import type {
   SlotSearchContext,
 } from "../../application/agenda/agenda-port.ts";
 import { getAgendaPort } from "./schedule-search-data.ts";
+import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 
 /**
  * Contexto que la API real exige para buscar y reservar (TI2-123).
@@ -91,10 +92,9 @@ export function BookingContextGate({
 
   if (active.length === 0) {
     return (
-      <div className="student-portal__empty">
-        <p className="student-portal__empty-title">No tienes un acompañamiento activo.</p>
+      <EmptyState title="No tienes un acompañamiento activo.">
         <p>Para reservar una hora necesitas un acompañamiento activo.</p>
-      </div>
+      </EmptyState>
     );
   }
 
@@ -121,39 +121,19 @@ export function BookingContextGate({
 
   if (professional.status === "none") {
     return (
-      <div className="student-portal__empty">
-        <p className="student-portal__empty-title">
-          Este acompañamiento aún no tiene profesionales disponibles para reservar.
-        </p>
+      <EmptyState title="Este acompañamiento aún no tiene profesionales disponibles para reservar.">
         <p>Inténtalo más tarde.</p>
-      </div>
+      </EmptyState>
     );
   }
 
   if (professional.status === "denied") {
-    return (
-      <div className="student-portal__empty">
-        <p className="student-portal__empty-title">No tienes acceso a este acompañamiento.</p>
-      </div>
-    );
+    return <DeniedState title="No tienes acceso a este acompañamiento." />;
   }
 
   if (professional.status === "error") {
     return (
-      <div>
-        <p role="alert" className="student-portal__error">
-          {professional.message}
-        </p>
-        <div className="student-portal__cta">
-          <button
-            type="button"
-            className="student-portal__btn student-portal__btn--primary"
-            onClick={() => setAttempt((count) => count + 1)}
-          >
-            Reintentar
-          </button>
-        </div>
-      </div>
+      <ErrorState message={professional.message} onRetry={() => setAttempt((count) => count + 1)} />
     );
   }
 
@@ -161,9 +141,5 @@ export function BookingContextGate({
 }
 
 function BookingContextLoading() {
-  return (
-    <p role="status" className="student-portal__loading">
-      Cargando tu acompañamiento…
-    </p>
-  );
+  return <LoadingState label="Cargando tu acompañamiento…" />;
 }

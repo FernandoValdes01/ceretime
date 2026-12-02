@@ -12,6 +12,7 @@ import {
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
+import { DeniedState, LoadingState } from "../shared/view-states.tsx";
 import {
   PAGE_SIZE,
   useOwnRequestDetail,
@@ -107,14 +108,7 @@ function OwnRequestsBody() {
         </div>
       );
     }
-    return (
-      <p
-        role="status"
-        className="rounded-lg bg-surface-container-low p-6 text-lg text-on-surface-variant"
-      >
-        Cargando tus solicitudes…
-      </p>
-    );
+    return <LoadingState label="Cargando tus solicitudes…" />;
   }
 
   const open = results.filter((request) => isOpenRequestState(request.status));
@@ -421,26 +415,17 @@ function OwnRequestDetailBody({ requestId }: { requestId: string }) {
   } catch (error) {
     if (isAuthorizationDenial(error)) {
       return (
-        <div className="rounded-lg border-t-4 border-secondary-container bg-surface-container-low p-6 text-on-surface-variant">
-          <p role="alert" className="mb-2 font-semibold text-on-surface">
-            No tienes acceso a esta solicitud.
-          </p>
-          <p>Si crees que deberías verla, comunícate con CERETI por los canales oficiales.</p>
-        </div>
+        <DeniedState
+          title="No tienes acceso a esta solicitud."
+          description="Si crees que deberías verla, comunícate con CERETI por los canales oficiales."
+        />
       );
     }
     throw error;
   }
 
   if (request === undefined) {
-    return (
-      <p
-        role="status"
-        className="rounded-lg bg-surface-container-low p-6 text-lg text-on-surface-variant"
-      >
-        Cargando el detalle…
-      </p>
-    );
+    return <LoadingState label="Cargando el detalle…" />;
   }
 
   return <OwnRequestDetailContent request={request} />;

@@ -15,6 +15,9 @@ import type {
   WebSessionState,
 } from "../session/session-state.ts";
 
+/** Título del inicio del Estudiante: «Portal del Estudiante» mientras carga y el saludo después (TI2-177). */
+const STUDENT_PORTAL_HEADING = /^(Portal del Estudiante|Hola, .+)$/;
+
 /**
  * Cierre de sesión (TI2-133): el encabezado común debe invalidar la sesión
  * real de Better Auth, no navegar a `/login`.
@@ -139,6 +142,8 @@ vi.mock("convex/react", async () => {
         );
       }
       if (
+        // La bandeja de triage del inicio (TI2-177) queda cargando en estas pruebas.
+        name === "presentation/requests:listOpenRequests" ||
         name === "presentation/accompaniments:listAccompanimentInterns" ||
         name === "presentation/accompaniments:listAccompanimentProfessionals" ||
         name === "presentation/accounts:listInternAccounts"
@@ -365,8 +370,15 @@ describe("encabezado común y cierre de sesión (TI2-133)", () => {
     const logout = await screen.findByRole("button", { name: "Cerrar sesión" });
     fireEvent.click(logout);
 
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain(GENERIC_AUTH_MESSAGES.signOutError);
+    // El inicio (TI2-177) también puede anunciar sus propios errores de carga:
+    // se busca la alerta del cierre por su texto.
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("alert")
+          .some((alert) => alert.textContent?.includes(GENERIC_AUTH_MESSAGES.signOutError)),
+      ).toBe(true),
+    );
     expect(router.state.location.pathname).toBe("/profesional");
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeDefined();
   });
@@ -478,7 +490,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
     const { router } = renderAt("/estudiante");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/denegado"));
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 });
 
@@ -518,7 +530,7 @@ describe("derivación por rol (TI2-20)", () => {
 });
 
 describe("inicio del Profesional (TI4-91 y TI4-70)", () => {
-  test("enlaza las secciones disponibles en vez de anunciarlas como futuras", async () => {
+  test("resume el trabajo pendiente y enlaza cada sección sin anunciarla como futura", async () => {
     sessionMocks.setPair({
       session: sesionPersonal("pro@uct.cl"),
       role: rolDe("professional", "pro@uct.cl"),
@@ -528,20 +540,24 @@ describe("inicio del Profesional (TI4-91 y TI4-70)", () => {
     const heading = await screen.findByRole("heading", { name: "Portal del Profesional" });
     const home = heading.closest("section") as HTMLElement;
     expect(home.textContent).not.toMatch(/estarán disponibles/);
+    // TI2-177: el inicio no repite el menú; resume agenda, bandeja y acompañamientos.
+    for (const titulo of ["Próximas atenciones", "Solicitudes por revisar", "Acompañamientos"]) {
+      expect(within(home).getByRole("heading", { name: titulo })).toBeDefined();
+    }
     const destinos = Object.fromEntries(
       within(home)
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     );
     expect(destinos).toEqual({
-      Solicitudes: "/profesional/solicitudes",
-      Acompañamientos: "/profesional/acompanamientos",
-      Practicantes: "/profesional/practicantes",
-      Agenda: "/profesional/agenda",
-      Disponibilidad: "/profesional/disponibilidad",
+      "Registrar solicitud": "/profesional/solicitudes/registrar",
+      "Publicar horarios": "/profesional/disponibilidad",
+      "Ver agenda": "/profesional/agenda",
+      "Ver solicitudes": "/profesional/solicitudes",
+      "Ver acompañamientos": "/profesional/acompanamientos",
     });
 
-    fireEvent.click(within(home).getByRole("link", { name: "Solicitudes" }));
+    fireEvent.click(within(home).getByRole("link", { name: "Ver solicitudes" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/profesional/solicitudes"));
   });
 });
@@ -1095,7 +1111,7 @@ describe("par inconsistente rol staff y correo estudiante (TI2-20)", () => {
     const { router } = renderAt("/estudiante");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/denegado"));
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 });
 
@@ -1130,7 +1146,7 @@ describe("portal del Estudiante con sesión y rol independientes (TI2-12)", () =
       });
     });
 
-    const portalHeading = await screen.findByRole("heading", { name: "Portal del Estudiante" });
+    const portalHeading = await screen.findByRole("heading", { name: STUDENT_PORTAL_HEADING });
     expect(portalHeading).toBeDefined();
     expect(router.state.location.pathname).toBe("/estudiante");
     expect(rutas).not.toContain("/login");
@@ -1143,7 +1159,7 @@ describe("portal del Estudiante con sesión y rol independientes (TI2-12)", () =
     });
     const { router } = renderAt("/estudiante");
 
-    const portalHeading = await screen.findByRole("heading", { name: "Portal del Estudiante" });
+    const portalHeading = await screen.findByRole("heading", { name: STUDENT_PORTAL_HEADING });
     expect(portalHeading).toBeDefined();
 
     act(() => {
@@ -1155,7 +1171,7 @@ describe("portal del Estudiante con sesión y rol independientes (TI2-12)", () =
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(router.state.location.search).toMatchObject({ redirect: "/estudiante" });
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 
   test("el Practicante con correo de estudiante ve denegado sin contenido del portal", async () => {
@@ -1168,7 +1184,7 @@ describe("portal del Estudiante con sesión y rol independientes (TI2-12)", () =
     await waitFor(() => expect(router.state.location.pathname).toBe("/denegado"));
     const deniedHeading = await screen.findByRole("heading", { name: "Acceso denegado" });
     expect(deniedHeading).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 
   test("un fallo pasajero al crear el perfil ofrece reintentar, no la cuenta no habilitada", async () => {
@@ -1210,7 +1226,7 @@ describe("portal del Estudiante con sesión y rol independientes (TI2-12)", () =
     const heading = await screen.findByRole("heading", { name: "Tu cuenta no está habilitada" });
     expect(heading).toBeDefined();
     expect(router.state.location.pathname).toBe("/estudiante/horarios");
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
     expect(screen.getByText("Estudiante")).toBeDefined();
     expect(screen.queryByText("Estudiante acompañado")).toBeNull();
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeDefined();

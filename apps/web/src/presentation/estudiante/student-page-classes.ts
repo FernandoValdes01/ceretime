@@ -10,8 +10,12 @@
 export const FOCUS_CLASS =
   "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
-/** Contenedor de página: una columna legible, alineada a la izquierda. */
-export const PAGE_CLASS = "mx-auto flex w-full max-w-3xl flex-col gap-6 text-left";
+/**
+ * Contenedor de página alineado a la izquierda. El ancho lo pone la columna
+ * común de `app-shell.css` (TI2-177): un tope propio desalineaba estas
+ * pantallas respecto de las demás.
+ */
+export const PAGE_CLASS = "flex w-full flex-col gap-6 text-left";
 
 export const HEADING_RESET_CLASS = "m-0! font-sans! tracking-normal!";
 export const PAGE_TITLE_CLASS = `${HEADING_RESET_CLASS} text-[1.75rem]! leading-snug! font-semibold! text-primary! sm:text-[2rem]!`;

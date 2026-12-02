@@ -40,12 +40,11 @@ import { IndexPage } from "./index-page.tsx";
 import { LoginPage } from "./login-page.tsx";
 import { RequireStudent } from "./student-guard.tsx";
 import { ADMIN_ROLES, PRACTITIONER_ROLES, PROFESSIONAL_ROLES } from "./staff-portal-roles.ts";
+import { PractitionerHome, ProfessionalHome } from "./professional-home.tsx";
 import {
   AdminHome,
   AdminLayout,
-  PractitionerHome,
   PractitionerLayout,
-  ProfessionalHome,
   ProfessionalLayout,
 } from "./staff-portals.tsx";
 import { RequireStaffRole } from "./staff-guard.tsx";
