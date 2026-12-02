@@ -149,7 +149,7 @@ test("profesional detalla solo la solicitud tomada", async () => {
   });
 
   const asProfessional = t.withIdentity(identityFor("ti10-pro-1", "ti10-pro-1@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: takenId });
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId: takenId });
 
   const taken = await asProfessional.query(api.presentation.requests.getRequest, {
     requestId: takenId,
@@ -274,11 +274,11 @@ test("registro valida la necesidad de acceso sin crear nada inválido", async ()
   const asStudent = t.withIdentity(identityFor("ti10-est-8", "ti10-est-8@alu.uct.cl"));
 
   await expect(
-    asStudent.mutation(api.presentation.requests.createRequest, { accessNeeds: "   " }),
+    asStudent.action(api.presentation.requests.createRequest, { accessNeeds: "   " }),
   ).rejects.toThrow("necesidad");
 
   await expect(
-    asStudent.mutation(api.presentation.requests.createRequest, {
+    asStudent.action(api.presentation.requests.createRequest, {
       accessNeeds: "x".repeat(ACCESS_NEEDS_MAX_LENGTH + 1),
     }),
   ).rejects.toThrow("máximo");

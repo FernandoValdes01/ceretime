@@ -132,7 +132,7 @@ async function registerOwnRequest(
   accessNeeds = "Necesidad de acceso ficticia",
 ) {
   const asStudent = t.withIdentity(identityFor(studentSubject, `${studentSubject}@alu.uct.cl`));
-  return await asStudent.mutation(api.presentation.requests.createRequest, {
+  return await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds,
   });
 }
@@ -167,12 +167,12 @@ test("Profesional con toma acepta en revisión y abre un acompañamiento", async
   // El Estudiante registra y el Profesional toma: queda en revisión
   const created = await registerOwnRequest(t, "ti24-est-1");
   const asProfessional = t.withIdentity(identityFor("ti24-pro-1", "ti24-pro-1@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
 
   // Aceptar abre el acompañamiento con vista completa para el Profesional
-  const opened = await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId: created._id as Id<"requests">,
     objective: "Acompañar la organización del semestre",
   });
@@ -229,16 +229,16 @@ test("Acepta desde espera de información o aceptación", async () => {
   // Flujo público: registra, toma y pide información con motivo
   const created = await registerOwnRequest(t, "ti24-est-2");
   const asProfessional = t.withIdentity(identityFor("ti24-pro-2", "ti24-pro-2@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
-  await asProfessional.mutation(api.presentation.requests.requestAdditionalInformation, {
+  await asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
     requestId: created._id as Id<"requests">,
     reason: "Falta el horario disponible",
   });
 
   // Aceptar desde la espera también abre exactamente un acompañamiento
-  const opened = await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId: created._id as Id<"requests">,
     objective: "Acompañar la postulación a apoyos",
   });
@@ -255,17 +255,17 @@ test("Repetir la aceptación no crea duplicados", async () => {
   // Primera aceptación por la vía guardada
   const created = await registerOwnRequest(t, "ti24-est-3");
   const asProfessional = t.withIdentity(identityFor("ti24-pro-3", "ti24-pro-3@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
-  await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId: created._id as Id<"requests">,
     objective: "Acompañar la organización del semestre",
   });
 
   // La repetición —igual que una segunda aceptación concurrente— se rechaza
   await expect(
-    asProfessional.mutation(api.presentation.requests.acceptRequest, {
+    asProfessional.action(api.presentation.requests.acceptRequest, {
       requestId: created._id as Id<"requests">,
       objective: "Otro objetivo ficticio",
     }),
@@ -291,7 +291,7 @@ test("Sin toma del Profesional se deniega sin modificar nada", async () => {
   // Profesional vigente pero sin toma explícita: denegado sin cambios
   const asStranger = t.withIdentity(identityFor("ti24-pro-4", "ti24-pro-4@uct.cl"));
   await expect(
-    asStranger.mutation(api.presentation.requests.acceptRequest, {
+    asStranger.action(api.presentation.requests.acceptRequest, {
       requestId,
       objective: "Acompañar la organización del semestre",
     }),
@@ -313,7 +313,7 @@ test("Estudiante o anónimo no aceptan solicitudes", async () => {
 
   // Sin identidad no se acepta
   await expect(
-    t.mutation(api.presentation.requests.acceptRequest, {
+    t.action(api.presentation.requests.acceptRequest, {
       requestId,
       objective: "Acompañar la organización del semestre",
     }),
@@ -322,7 +322,7 @@ test("Estudiante o anónimo no aceptan solicitudes", async () => {
   // Un Estudiante no acepta solicitudes
   const asStudent = t.withIdentity(identityFor("ti24-est-5", "ti24-est-5@alu.uct.cl"));
   await expect(
-    asStudent.mutation(api.presentation.requests.acceptRequest, {
+    asStudent.action(api.presentation.requests.acceptRequest, {
       requestId,
       objective: "Acompañar la organización del semestre",
     }),
@@ -353,7 +353,7 @@ test("Fuera de revisión no se acepta aunque exista toma", async () => {
   });
   const asProfessional = t.withIdentity(identityFor("ti24-pro-6", "ti24-pro-6@uct.cl"));
   await expect(
-    asProfessional.mutation(api.presentation.requests.acceptRequest, {
+    asProfessional.action(api.presentation.requests.acceptRequest, {
       requestId,
       objective: "Acompañar la organización del semestre",
     }),
@@ -372,11 +372,11 @@ test("Sin objetivo se rechaza sin modificar nada", async () => {
   // En revisión con toma: el objetivo vacío indica qué corregir
   const created = await registerOwnRequest(t, "ti24-est-7");
   const asProfessional = t.withIdentity(identityFor("ti24-pro-7", "ti24-pro-7@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
   await expect(
-    asProfessional.mutation(api.presentation.requests.acceptRequest, {
+    asProfessional.action(api.presentation.requests.acceptRequest, {
       requestId: created._id as Id<"requests">,
       objective: "  ",
     }),
@@ -399,7 +399,7 @@ test("Dos profesionales en contienda abren un solo acompañamiento", async () =>
   const first = t.withIdentity(identityFor("ti27-pro-1", "ti27-pro-1@uct.cl"));
   const secondId = await seedProfessional(t, "ti27-pro-2");
   const second = t.withIdentity(identityFor("ti27-pro-2", "ti27-pro-2@uct.cl"));
-  await first.mutation(api.presentation.requests.takeRequest, {
+  await first.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
 
@@ -418,7 +418,7 @@ test("Dos profesionales en contienda abren un solo acompañamiento", async () =>
   });
 
   // La primera aceptación abre el acompañamiento
-  const opened = await first.mutation(api.presentation.requests.acceptRequest, {
+  const opened = await first.action(api.presentation.requests.acceptRequest, {
     requestId: created._id as Id<"requests">,
     objective: "Acompañar la organización del semestre",
   });
@@ -431,7 +431,7 @@ test("Dos profesionales en contienda abren un solo acompañamiento", async () =>
   // transacciones solapadas; el solapamiento real solo se verifica contra un
   // backend en vivo.
   await expect(
-    second.mutation(api.presentation.requests.acceptRequest, {
+    second.action(api.presentation.requests.acceptRequest, {
       requestId: created._id as Id<"requests">,
       objective: "Otro objetivo ficticio",
     }),
@@ -452,10 +452,10 @@ test("Estudiante y Profesional consultan el acompañamiento resultante", async (
   // Aceptación por la vía guardada
   const created = await registerOwnRequest(t, "ti24-est-8");
   const asProfessional = t.withIdentity(identityFor("ti24-pro-8", "ti24-pro-8@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
-  const opened = await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId: created._id as Id<"requests">,
     objective: "Acompañar la organización del semestre",
   });
@@ -1220,14 +1220,14 @@ test("TI2-85: cerrar o cancelar no abre acompañamiento y la aceptación posteri
 
   // Cerrada por el Profesional con toma, cancelada por el Estudiante en revisión
   const closedId = (await registerOwnRequest(t, "ti85-acc-est-1"))._id as Id<"requests">;
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: closedId });
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId: closedId });
   await asProfessional.action(api.presentation.requests.closeRequestWithoutAccompaniment, {
     requestId: closedId,
     reason: "La necesidad corresponde a otra unidad",
   });
   const cancelledId = (await registerOwnRequest(t, "ti85-acc-est-1"))._id as Id<"requests">;
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: cancelledId });
-  await asStudent.mutation(api.presentation.requests.cancelRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId: cancelledId });
+  await asStudent.action(api.presentation.requests.cancelRequest, {
     requestId: cancelledId,
     reason: "Ya no necesito el apoyo",
   });
@@ -1236,7 +1236,7 @@ test("TI2-85: cerrar o cancelar no abre acompañamiento y la aceptación posteri
   for (const requestId of [closedId, cancelledId]) {
     expect(await countAccompanimentsFor(t, requestId)).toBe(0);
     await expect(
-      asProfessional.mutation(api.presentation.requests.acceptRequest, {
+      asProfessional.action(api.presentation.requests.acceptRequest, {
         requestId,
         objective: "Objetivo ficticio",
       }),
@@ -1251,8 +1251,8 @@ test("TI2-85: una solicitud aceptada conserva exactamente un acompañamiento ant
   await seedProfessional(t, "ti85-acc-pro-2");
   const asProfessional = t.withIdentity(identityFor("ti85-acc-pro-2", "ti85-acc-pro-2@uct.cl"));
   const requestId = (await registerOwnRequest(t, "ti85-acc-est-2"))._id as Id<"requests">;
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId });
-  await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId,
     objective: "Acompañar la organización del semestre",
   });
@@ -1260,7 +1260,7 @@ test("TI2-85: una solicitud aceptada conserva exactamente un acompañamiento ant
   await expect(
     t
       .withIdentity(identityFor("ti85-acc-est-2", "ti85-acc-est-2@alu.uct.cl"))
-      .mutation(api.presentation.requests.cancelRequest, { requestId, reason: "Motivo ficticio" }),
+      .action(api.presentation.requests.cancelRequest, { requestId, reason: "Motivo ficticio" }),
   ).rejects.toThrow("no admite la cancelación");
   await expect(
     asProfessional.action(api.presentation.requests.closeRequestWithoutAccompaniment, {
@@ -3782,7 +3782,7 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
         as("professional").action(api.presentation.accounts.enableIntern, { userId: internId }),
       ),
     ).toBe("unauthorized");
-    await as("admin").mutation(api.presentation.accounts.enableAccount, {
+    await as("admin").action(api.presentation.accounts.enableAccount, {
       userId: professionalId,
     });
     await as("professional").action(api.presentation.accounts.enableIntern, {
@@ -3804,17 +3804,17 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
     // Solicitud → revisión → acompañamiento. El Practicante no revisa.
     const profile = await as("student").mutation(api.presentation.session.ensureMyProfile, {});
     expect(profile.role).toBe("student");
-    const request = await as("student").mutation(api.presentation.requests.createRequest, {
+    const request = await as("student").action(api.presentation.requests.createRequest, {
       accessNeeds: TI179_NEED,
     });
     const requestId = request._id as Id<"requests">;
     expect(
       await ti179ErrorCode(
-        as("intern").mutation(api.presentation.requests.takeRequest, { requestId }),
+        as("intern").action(api.presentation.requests.takeRequest, { requestId }),
       ),
     ).toBe("unauthorized");
-    await as("professional").mutation(api.presentation.requests.takeRequest, { requestId });
-    const opened = await as("professional").mutation(api.presentation.requests.acceptRequest, {
+    await as("professional").action(api.presentation.requests.takeRequest, { requestId });
+    const opened = await as("professional").action(api.presentation.requests.acceptRequest, {
       requestId,
       objective: "Objetivo ficticio del proceso completo",
     });

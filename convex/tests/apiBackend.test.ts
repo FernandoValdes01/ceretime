@@ -96,7 +96,7 @@ test("Registro válido guarda la necesidad recortada en estado recibido", async 
   await seedUser(t, { subject: "ti26-est-1", email: "ti26-est-1@alu.uct.cl", role: "student" });
 
   const asStudent = t.withIdentity(identityFor("ti26-est-1", "ti26-est-1@alu.uct.cl"));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "  Necesidad de acceso ficticia  ",
   });
   expect(created.status).toBe("received");
@@ -109,7 +109,7 @@ test("Necesidad vacía se rechaza como error operativo sin persistir", async () 
 
   const asStudent = t.withIdentity(identityFor("ti26-est-2", "ti26-est-2@alu.uct.cl"));
   const message = await asStudent
-    .mutation(api.presentation.requests.createRequest, { accessNeeds: "   " })
+    .action(api.presentation.requests.createRequest, { accessNeeds: "   " })
     .then(
       () => {
         throw new Error("Se esperaba rechazo operativo");
@@ -127,7 +127,7 @@ test("Necesidad en el tope se acepta y sobre el tope se rechaza sin persistir", 
 
   // Justo en el límite del contrato: se registra íntegro.
   const asStudent = t.withIdentity(identityFor("ti26-est-3", "ti26-est-3@alu.uct.cl"));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "x".repeat(ACCESS_NEEDS_MAX_LENGTH),
   });
   expect(created.status).toBe("received");
@@ -135,7 +135,7 @@ test("Necesidad en el tope se acepta y sobre el tope se rechaza sin persistir", 
 
   // Un carácter sobre el límite: se rechaza como error operativo.
   await expect(
-    asStudent.mutation(api.presentation.requests.createRequest, {
+    asStudent.action(api.presentation.requests.createRequest, {
       accessNeeds: "x".repeat(ACCESS_NEEDS_MAX_LENGTH + 1),
     }),
   ).rejects.toThrow("máximo");
@@ -165,18 +165,18 @@ test("Toma y operación ajena se deniegan con error genérico sin modificar nada
   });
 
   // Anónimo y Estudiante no toman solicitudes.
-  await expect(t.mutation(api.presentation.requests.takeRequest, { requestId })).rejects.toThrow(
+  await expect(t.action(api.presentation.requests.takeRequest, { requestId })).rejects.toThrow(
     "No autorizado",
   );
   const asStudent = t.withIdentity(identityFor("ti26-est-4", "ti26-est-4@alu.uct.cl"));
   await expect(
-    asStudent.mutation(api.presentation.requests.takeRequest, { requestId }),
+    asStudent.action(api.presentation.requests.takeRequest, { requestId }),
   ).rejects.toThrow("No autorizado");
 
   // Profesional vigente sin toma no opera la solicitud ni la modifica.
   const asStranger = t.withIdentity(identityFor("ti26-pro-1", "ti26-pro-1@uct.cl"));
   await expect(
-    asStranger.mutation(api.presentation.requests.requestAdditionalInformation, {
+    asStranger.action(api.presentation.requests.requestAdditionalInformation, {
       requestId,
       reason: "Falta el horario disponible",
     }),

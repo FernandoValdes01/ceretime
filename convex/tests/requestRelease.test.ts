@@ -65,10 +65,10 @@ async function takenRequest(t: TestConvex<typeof schema>, prefix: string) {
   const asProA = t.withIdentity(identityOf(`${prefix}-pro-a`));
   const asProB = t.withIdentity(identityOf(`${prefix}-pro-b`));
   const asAdmin = t.withIdentity(identityOf(`${prefix}-adm`));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Necesidad de acceso ficticia",
   });
-  await asProA.mutation(api.presentation.requests.takeRequest, { requestId: created._id });
+  await asProA.action(api.presentation.requests.takeRequest, { requestId: created._id });
   return {
     requestId: created._id,
     studentId,
@@ -107,7 +107,7 @@ test("TI4-84: revocar la cuenta del Profesional libera su toma y otro Profesiona
   // Antes de revocar, otro Profesional no puede tomarla ni leerla.
   expect(
     await rejectionOf(
-      s.asProB.mutation(api.presentation.requests.takeRequest, { requestId: s.requestId }),
+      s.asProB.action(api.presentation.requests.takeRequest, { requestId: s.requestId }),
     ),
   ).toMatchObject({ code: "conflict" });
   expect(
@@ -116,7 +116,7 @@ test("TI4-84: revocar la cuenta del Profesional libera su toma y otro Profesiona
     ),
   ).toStrictEqual(DENIED);
 
-  await s.asAdmin.mutation(api.presentation.accounts.revokeAccount, { userId: s.proA });
+  await s.asAdmin.action(api.presentation.accounts.revokeAccount, { userId: s.proA });
 
   const open = await s.asProB.query(api.presentation.requests.listOpenRequests, {
     paginationOpts: PAGE,
@@ -134,8 +134,8 @@ test("TI4-84: revocar la cuenta del Profesional libera su toma y otro Profesiona
     ["under_review", "received", s.adminId],
   ]);
 
-  await s.asProB.mutation(api.presentation.requests.takeRequest, { requestId: s.requestId });
-  const accompaniment = await s.asProB.mutation(api.presentation.requests.acceptRequest, {
+  await s.asProB.action(api.presentation.requests.takeRequest, { requestId: s.requestId });
+  const accompaniment = await s.asProB.action(api.presentation.requests.acceptRequest, {
     requestId: s.requestId,
     objective: "Objetivo ficticio del acompañamiento",
   });
@@ -173,7 +173,7 @@ test("TI4-84: el Profesional libera su propia toma y la solicitud vuelve a la ba
 test("TI4-84: liberar desde la espera deja de esperar la respuesta del Estudiante", async () => {
   const t = convexTest(schema, modules);
   const s = await takenRequest(t, "rel-3");
-  await s.asProA.mutation(api.presentation.requests.requestAdditionalInformation, {
+  await s.asProA.action(api.presentation.requests.requestAdditionalInformation, {
     requestId: s.requestId,
     reason: "Falta el horario ficticio",
   });
@@ -182,7 +182,7 @@ test("TI4-84: liberar desde la espera deja de esperar la respuesta del Estudiant
 
   expect(
     await rejectionOf(
-      s.asStudent.mutation(api.presentation.requests.respondToInformationRequest, {
+      s.asStudent.action(api.presentation.requests.respondToInformationRequest, {
         requestId: s.requestId,
         response: "Respuesta ficticia",
       }),
@@ -198,7 +198,7 @@ test("TI4-84: liberar desde la espera deja de esperar la respuesta del Estudiant
 test("TI4-84: liberar desde un estado que no lo admite responde conflict sin escribir", async () => {
   const t = convexTest(schema, modules);
   const s = await takenRequest(t, "rel-4");
-  await s.asProA.mutation(api.presentation.requests.acceptRequest, {
+  await s.asProA.action(api.presentation.requests.acceptRequest, {
     requestId: s.requestId,
     objective: "Objetivo ficticio del acompañamiento",
   });
@@ -259,6 +259,6 @@ test("TI4-84: las tomas de una solicitud terminada quedan finished y su Profesio
   expect(mine.page.map((item) => [item._id, item.status])).toEqual([[s.requestId, "referred"]]);
 
   // Revocar después la cuenta no toca la toma terminada ni la solicitud.
-  await s.asAdmin.mutation(api.presentation.accounts.revokeAccount, { userId: s.proA });
+  await s.asAdmin.action(api.presentation.accounts.revokeAccount, { userId: s.proA });
   expect((await takesOf(t, s.requestId)).map((row) => row.status)).toEqual(["finished"]);
 });

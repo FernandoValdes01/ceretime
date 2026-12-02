@@ -1,35 +1,59 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { getFunctionName, type FunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { Id } from "../../../../../convex/_generated/dataModel";
+import { toStoredAccessNeeds } from "../../../../../convex/domain/index.ts";
 import { createAppRouter } from "../routes/router.tsx";
 import type { WebSessionRole, WebSessionState } from "../session/session-state.ts";
 import type { OwnRequestSubmission, SubmitOwnRequestOutcome } from "./student-request-form-data.ts";
 
 /**
- * Formulario de solicitud del Estudiante (TI2-149).
+ * Formulario de solicitud del Estudiante (TI2-149, TI2-190).
  *
  * Integración por el router real (incluye guardias). El envío se simula por
- * módulo; la traducción de errores la prueba `student-request-form-data.test.ts`
- * y el cableado con `createRequest` lo cubren `tsc` y el build. Todos los
- * datos son ficticios.
+ * módulo en los casos generales y con `useSubmitOwnRequest` real frente a un
+ * corte de red tras guardar. Todos los datos son ficticios.
  */
 
 let mockedSession: WebSessionState;
 let mockedPair: { session: WebSessionState; role: WebSessionRole } | undefined;
+let useRealSubmitHook = false;
+let actionDouble: (
+  submission: OwnRequestSubmission,
+) => Promise<{ _id: Id<"requests"> }> = async () => ({ _id: "req-1" as Id<"requests"> });
+let queryDouble: (
+  ref: FunctionReference<"query">,
+  args: Record<string, unknown>,
+) => Promise<unknown> = async () => ({ page: [], isDone: true, continueCursor: "" });
 const submitMock = vi.fn<(submission: OwnRequestSubmission) => Promise<SubmitOwnRequestOutcome>>();
 const signOutMock = vi.hoisted(() => vi.fn());
 
-vi.mock("convex/react", () => ({ useQuery: () => mockedSession }));
+vi.mock("convex/react", () => ({
+  useQuery: () => mockedSession,
+  useAction: () => (submission: OwnRequestSubmission) => actionDouble(submission),
+  useConvex: () => ({
+    query: (ref: FunctionReference<"query">, args: Record<string, unknown>) =>
+      queryDouble(ref, args),
+  }),
+}));
 
 vi.mock("../session/session-state", () => ({
   useSessionState: () => mockedSession,
   useSessionAndRole: () => mockedPair,
 }));
 
-vi.mock("./student-request-form-data.ts", () => ({
-  useSubmitOwnRequest: () => submitMock,
-}));
+vi.mock("./student-request-form-data.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./student-request-form-data.ts")>();
+  return {
+    ...actual,
+    useSubmitOwnRequest: () => {
+      const realSubmit = actual.useSubmitOwnRequest();
+      return useRealSubmitHook ? realSubmit : submitMock;
+    },
+  };
+});
 
 vi.mock("../../infrastructure/auth/auth-client", () => ({
   authClient: { useSession: () => ({ isPending: false }), signOut: signOutMock },
@@ -83,6 +107,9 @@ function submit() {
 beforeEach(() => {
   mockedSession = SESION_ESTUDIANTE;
   mockedPair = PAR_ESTUDIANTE;
+  useRealSubmitHook = false;
+  actionDouble = async () => ({ _id: "req-1" as Id<"requests"> });
+  queryDouble = async () => ({ page: [], isDone: true, continueCursor: "" });
   submitMock.mockReset();
   signOutMock.mockReset();
   signOutMock.mockResolvedValue({ data: {}, error: null });
@@ -307,5 +334,102 @@ describe("TI2-149: formulario de solicitud", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(window.sessionStorage.getItem(DRAFT_KEY)).toContain("Necesidad ficticia");
+  });
+
+  test("TI2-190: si la conexión se corta después de guardar, «Reintentar envío» conserva una sola solicitud", async () => {
+    useRealSubmitHook = true;
+    const savedRequests: Array<{
+      _id: Id<"requests">;
+      studentId: Id<"users">;
+      status: "received";
+      accessNeeds: string;
+      createdAt: number;
+      needSummary: string;
+      expectedOutcome: string;
+      modalityPreference: "inPerson" | "online";
+      generalAvailability: {
+        preferredWeekdays: number[];
+        preferredTimeRange?: { from: string; to: string };
+      };
+      preferredAccessibleInformationChannel: string;
+      provenanceChannel: "student";
+    }> = [];
+    let createCalls = 0;
+
+    actionDouble = async (submission) => {
+      createCalls += 1;
+      const storedNeeds = toStoredAccessNeeds(submission.accessNeeds, submission.otherAccessNeed);
+      if (storedNeeds.status === "error") {
+        throw new Error(storedNeeds.error.message);
+      }
+      const id = `req-${savedRequests.length + 1}` as Id<"requests">;
+      savedRequests.push({
+        _id: id,
+        studentId: "stu-1" as Id<"users">,
+        status: "received",
+        accessNeeds: storedNeeds.data.accessNeeds,
+        createdAt: 1700000000000,
+        needSummary: submission.needSummary.trim(),
+        expectedOutcome: submission.expectedOutcome.trim(),
+        modalityPreference: submission.modalityPreference,
+        generalAvailability: {
+          preferredWeekdays: [...submission.generalAvailability.preferredWeekdays],
+          ...(submission.generalAvailability.preferredTimeRange === undefined
+            ? {}
+            : { preferredTimeRange: { ...submission.generalAvailability.preferredTimeRange } }),
+        },
+        preferredAccessibleInformationChannel:
+          submission.preferredAccessibleInformationChannel.trim(),
+        provenanceChannel: "student",
+      });
+      if (createCalls === 1) {
+        throw new Error(
+          "[CONVEX A(presentation/requests:createRequest)] Connection lost while action was in flight",
+        );
+      }
+      return { _id: id };
+    };
+
+    queryDouble = async (ref, args) => {
+      const name = getFunctionName(ref);
+      if (name === "presentation/requests:listOwnRequests") {
+        return {
+          page: savedRequests.map(({ _id, studentId, status, accessNeeds, createdAt }) => ({
+            _id,
+            studentId,
+            status,
+            accessNeeds,
+            createdAt,
+          })),
+          isDone: true,
+          continueCursor: "",
+        };
+      }
+      if (name === "presentation/requests:getRequest") {
+        const detail = savedRequests.find((row) => row._id === args.requestId);
+        if (!detail) throw new Error("Solicitud no encontrada");
+        return detail;
+      }
+      throw new Error(`Query inesperada: ${name}`);
+    };
+
+    renderForm();
+    await fillRequiredFields();
+    submit();
+
+    await expectFocusOnFailedSubmitSummary();
+    expect(savedRequests).toHaveLength(1);
+    expect(createCalls).toBe(1);
+    expect(screen.getByRole("button", { name: "Reintentar envío" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar envío" }));
+
+    await screen.findByRole("heading", { name: "Solicitud enviada" });
+    expect(savedRequests).toHaveLength(1);
+    expect(createCalls).toBe(1);
+    expect(screen.getByRole("link", { name: "Ver la solicitud" }).getAttribute("href")).toBe(
+      "/estudiante/solicitudes/req-1",
+    );
+    expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 });

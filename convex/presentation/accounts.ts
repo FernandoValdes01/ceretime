@@ -1,19 +1,14 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
 import {
-  enableStaffAccount,
   getAccountDetailUseCase,
   listAccountEnablementsUseCase,
   listAccountsUseCase,
   listInternAccountsUseCase,
-  revokeStaffAccount,
 } from "../application/accounts/enablement";
-import { recordOperationAudit } from "../application/audit/recorder";
 import { internal } from "../_generated/api";
-import { action, mutation, query } from "../_generated/server";
-import { accountReader, accountStore } from "../infrastructure/accounts/repository";
-import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
-import { requestStore } from "../infrastructure/requests/repository";
+import { action, query } from "../_generated/server";
+import { accountReader } from "../infrastructure/accounts/repository";
 import {
   accountStatusUnion,
   institutionalStatusUnion,
@@ -102,23 +97,20 @@ export const getAccount = query({
  * Habilita una cuenta profesional o administrativa pendiente o revocada.
  * Registra actor y fecha. El practicante no entra por esta vía (TI2-140).
  */
-export const enableAccount = mutation({
+export const enableAccount = action({
   args: { userId: v.id("users") },
   returns: accountIdValidator,
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const enabled = unwrapApiResult(await enableStaffAccount(accountStore(ctx), identity, args));
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "account:enabled",
-        resourceType: "account",
-        resourceId: enabled.userId,
-        result: "succeeded",
-      },
-    );
-    return enabled;
+  handler: async (ctx, args): Promise<Infer<typeof accountIdValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.accounts.enableAccountAudited, {
+      tokenIdentifier,
+      userId: args.userId,
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "account:enabled",
+      resourceType: "account",
+    });
   },
 });
 
@@ -142,25 +134,21 @@ export const listAccountEnablements = query({
  * la cuenta deja de operar en la petición siguiente y las tomas abiertas de un
  * Profesional vuelven a la bandeja.
  */
-export const revokeAccount = mutation({
+export const revokeAccount = action({
   args: { userId: v.id("users"), reason: v.optional(v.string()) },
   returns: accountIdValidator,
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const revoked = unwrapApiResult(
-      await revokeStaffAccount(accountStore(ctx), identity, args, { requests: requestStore(ctx) }),
-    );
-    await recordOperationAudit(
-      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
-      {
-        tokenIdentifier: identity?.tokenIdentifier ?? null,
-        action: "account:revoked",
-        resourceType: "account",
-        resourceId: revoked.userId,
-        result: "succeeded",
-      },
-    );
-    return revoked;
+  handler: async (ctx, args): Promise<Infer<typeof accountIdValidator>> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.accounts.revokeAccountAudited, {
+      tokenIdentifier,
+      userId: args.userId,
+      ...(args.reason === undefined ? {} : { reason: args.reason }),
+    });
+    return await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "account:revoked",
+      resourceType: "account",
+    });
   },
 });
 

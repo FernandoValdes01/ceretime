@@ -1,26 +1,38 @@
 import { v } from "convex/values";
 import { recordOperationAudit } from "../application/audit/recorder";
-import { closeRequestWithoutAccompaniment as closeRequestWithoutAccompanimentUseCase } from "../application/requests/commands";
+import {
+  acceptRequest as acceptRequestUseCase,
+  cancelRequest as cancelRequestUseCase,
+  closeRequestWithoutAccompaniment as closeRequestWithoutAccompanimentUseCase,
+  registerRequest as registerRequestUseCase,
+  requestAdditionalInformation as requestAdditionalInformationUseCase,
+  takeRequest as takeRequestUseCase,
+} from "../application/requests/commands";
 import {
   recordReferralAcceptance as recordReferralAcceptanceUseCase,
   recordReferralContact as recordReferralContactUseCase,
   referRequest as referRequestUseCase,
   registerOfficialRequest as registerOfficialRequestUseCase,
 } from "../application/requests/referrals";
+import { respondToInformationRequest as respondToInformationRequestUseCase } from "../application/requests/respond";
 import { releaseRequest as releaseRequestUseCase } from "../application/requests/takes";
 import { env, internalMutation, internalQuery } from "../_generated/server";
 import { SPRINT_1_REQUEST_STATES } from "../domain/requests/state";
+import { accompanimentOpener } from "../infrastructure/accompaniments/repository";
 import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import {
   activeProfessionalReader,
   activeStudentByEmailReader,
+  activeStudentReader,
   requestStore,
 } from "../infrastructure/requests/repository";
 import {
   accessNeedSelectionValidator,
+  accompanimentStatusUnion,
   generalAvailabilityValidator,
   modalityUnion,
+  requestStatusUnion,
 } from "../infrastructure/validators";
 
 /**
@@ -83,6 +95,242 @@ const createRequestArgs = {
   generalAvailability: v.optional(generalAvailabilityValidator),
   preferredAccessibleInformationChannel: v.optional(v.string()),
 };
+
+const apiErrorValidator = v.object({ code: v.string(), message: v.string() });
+
+const requestEntityValidator = v.object({
+  _id: v.id("requests"),
+  studentId: v.id("users"),
+  status: requestStatusUnion,
+  createdAt: v.number(),
+  accessNeeds: v.string(),
+});
+
+const acceptedAccompanimentEntityValidator = v.object({
+  _id: v.id("accompaniments"),
+  studentId: v.id("users"),
+  status: accompanimentStatusUnion,
+  objective: v.string(),
+  accessNeeds: v.string(),
+  referenceCode: v.string(),
+  requestId: v.optional(v.id("requests")),
+  view: v.literal("full"),
+});
+
+const auditedRequestResultValidator = v.union(
+  v.object({ status: v.literal("ok"), data: requestEntityValidator }),
+  v.object({ status: v.literal("error"), error: apiErrorValidator }),
+);
+
+const auditedAcceptedAccompanimentResultValidator = v.union(
+  v.object({ status: v.literal("ok"), data: acceptedAccompanimentEntityValidator }),
+  v.object({ status: v.literal("error"), error: apiErrorValidator }),
+);
+
+/** Registra una solicitud del Estudiante y audita `request:created` en la misma transacción. */
+export const createRequest = internalMutation({
+  args: {
+    ...createRequestArgs,
+    tokenIdentifier: v.union(v.string(), v.null()),
+  },
+  returns: auditedRequestResultValidator,
+  handler: async (ctx, args) => {
+    const { tokenIdentifier, ...submission } = args;
+    const result = await registerRequestUseCase(
+      {
+        students: activeStudentReader(ctx),
+        requests: requestStore(ctx),
+        notifications: notificationEventRecorder(ctx),
+        now: Date.now,
+      },
+      { tokenIdentifier, submission },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier,
+          action: "request:created",
+          resourceType: "request",
+          resourceId: result.data._id,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Toma una solicitud recibida y audita `request:taken` en la misma transacción. */
+export const takeRequest = internalMutation({
+  args: { tokenIdentifier: v.union(v.string(), v.null()), requestId: v.id("requests") },
+  returns: auditedRequestResultValidator,
+  handler: async (ctx, args) => {
+    const result = await takeRequestUseCase(
+      {
+        professionals: activeProfessionalReader(ctx),
+        requests: requestStore(ctx),
+        notifications: notificationEventRecorder(ctx),
+        now: Date.now,
+      },
+      { tokenIdentifier: args.tokenIdentifier, requestId: args.requestId },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "request:taken",
+          resourceType: "request",
+          resourceId: result.data._id,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Pide información adicional al Estudiante y audita `request:info_requested`. */
+export const requestAdditionalInformation = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    requestId: v.id("requests"),
+    reason: v.string(),
+  },
+  returns: auditedRequestResultValidator,
+  handler: async (ctx, args) => {
+    const result = await requestAdditionalInformationUseCase(
+      {
+        professionals: activeProfessionalReader(ctx),
+        requests: requestStore(ctx),
+        notifications: notificationEventRecorder(ctx),
+        now: Date.now,
+      },
+      { tokenIdentifier: args.tokenIdentifier, requestId: args.requestId, reason: args.reason },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "request:info_requested",
+          resourceType: "request",
+          resourceId: result.data._id,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Acepta la solicitud, abre el acompañamiento y audita `request:accepted`. */
+export const acceptRequest = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    requestId: v.id("requests"),
+    objective: v.string(),
+  },
+  returns: auditedAcceptedAccompanimentResultValidator,
+  handler: async (ctx, args) => {
+    const result = await acceptRequestUseCase(
+      {
+        professionals: activeProfessionalReader(ctx),
+        requests: requestStore(ctx),
+        accompaniments: accompanimentOpener(ctx),
+        notifications: notificationEventRecorder(ctx),
+        now: Date.now,
+      },
+      {
+        tokenIdentifier: args.tokenIdentifier,
+        requestId: args.requestId,
+        objective: args.objective,
+      },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "request:accepted",
+          resourceType: "request",
+          resourceId: args.requestId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Cancela la solicitud propia del Estudiante y audita `request:cancelled`. */
+export const cancelRequest = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    requestId: v.id("requests"),
+    reason: v.string(),
+  },
+  returns: auditedRequestResultValidator,
+  handler: async (ctx, args) => {
+    const result = await cancelRequestUseCase(
+      {
+        students: activeStudentReader(ctx),
+        requests: requestStore(ctx),
+        notifications: notificationEventRecorder(ctx),
+        now: Date.now,
+      },
+      { tokenIdentifier: args.tokenIdentifier, requestId: args.requestId, reason: args.reason },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "request:cancelled",
+          resourceType: "request",
+          resourceId: result.data._id,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Responde a la información pedida y audita `request:info_responded`. */
+export const respondToInformationRequest = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    requestId: v.id("requests"),
+    response: v.string(),
+  },
+  returns: auditedRequestResultValidator,
+  handler: async (ctx, args) => {
+    const result = await respondToInformationRequestUseCase(
+      {
+        students: activeStudentReader(ctx),
+        requests: requestStore(ctx),
+        notifications: notificationEventRecorder(ctx),
+        now: Date.now,
+      },
+      { tokenIdentifier: args.tokenIdentifier, requestId: args.requestId, response: args.response },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "request:info_responded",
+          resourceType: "request",
+          resourceId: result.data._id,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
 
 /** Libera una solicitud tomada y audita `request:released` en la misma transacción. */
 export const releaseRequest = internalMutation({

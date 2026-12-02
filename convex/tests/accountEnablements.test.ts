@@ -93,13 +93,13 @@ test("TI4-84: dos habilitaciones y dos revocaciones de dos Administradores sigue
   const asA = t.withIdentity(identityOf("hist-adm-a"));
   const asB = t.withIdentity(identityOf("hist-adm-b"));
 
-  await asA.mutation(api.presentation.accounts.enableAccount, { userId: pro });
-  await asA.mutation(api.presentation.accounts.revokeAccount, {
+  await asA.action(api.presentation.accounts.enableAccount, { userId: pro });
+  await asA.action(api.presentation.accounts.revokeAccount, {
     userId: pro,
     reason: "  Término del convenio ficticio  ",
   });
-  await asB.mutation(api.presentation.accounts.enableAccount, { userId: pro });
-  await asB.mutation(api.presentation.accounts.revokeAccount, { userId: pro });
+  await asB.action(api.presentation.accounts.enableAccount, { userId: pro });
+  await asB.action(api.presentation.accounts.revokeAccount, { userId: pro });
 
   const history = await asA.query(api.presentation.accounts.listAccountEnablements, {
     userId: pro,
@@ -151,10 +151,10 @@ test("TI4-84: un motivo de revocación demasiado largo responde account_fields_i
   await seedUser(t, "hist-adm-2", "admin");
   const pro = await seedUser(t, "hist-pro-2", "professional", { institutionalStatus: "pending" });
   const asAdmin = t.withIdentity(identityOf("hist-adm-2"));
-  await asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: pro });
+  await asAdmin.action(api.presentation.accounts.enableAccount, { userId: pro });
 
   const rejected = await rejectionOf(
-    asAdmin.mutation(api.presentation.accounts.revokeAccount, {
+    asAdmin.action(api.presentation.accounts.revokeAccount, {
       userId: pro,
       reason: "x".repeat(501),
     }),
@@ -165,7 +165,7 @@ test("TI4-84: un motivo de revocación demasiado largo responde account_fields_i
   });
 
   // 500 caracteres es el máximo y se guarda.
-  await asAdmin.mutation(api.presentation.accounts.revokeAccount, {
+  await asAdmin.action(api.presentation.accounts.revokeAccount, {
     userId: pro,
     reason: "x".repeat(500),
   });
@@ -239,7 +239,7 @@ test("TI4-84: revocar con motivo una cuenta anterior al historial conserva el mo
   });
   const asAdmin = t.withIdentity(identityOf("hist-adm-7"));
 
-  await asAdmin.mutation(api.presentation.accounts.revokeAccount, {
+  await asAdmin.action(api.presentation.accounts.revokeAccount, {
     userId: pro,
     reason: "Motivo ficticio antes de la migración",
   });
@@ -278,7 +278,7 @@ test("TI4-84: rehabilitar una cuenta revocada antes del historial conserva la ha
   });
   const asAdmin = t.withIdentity(identityOf("hist-adm-8"));
 
-  await asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: pro });
+  await asAdmin.action(api.presentation.accounts.enableAccount, { userId: pro });
   const history = await asAdmin.query(api.presentation.accounts.listAccountEnablements, {
     userId: pro,
     paginationOpts: PAGE,

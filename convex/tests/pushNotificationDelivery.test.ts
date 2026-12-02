@@ -127,10 +127,7 @@ test("TI2-160: sin activar push no se encola ni se envía nada y el resto funcio
   const status = await student.query(api.presentation.notifications.getOwnPushStatus, {});
   expect(status).toEqual({ enabled: false, subscriptionCount: 0, vapidPublicKey: null });
 
-  const created = await student.mutation(
-    api.presentation.requests.createRequest,
-    REQUEST_SUBMISSION,
-  );
+  const created = await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   expect(created._id).toBeTruthy();
 
   await t.finishAllScheduledFunctions(() => {
@@ -171,7 +168,7 @@ test("TI2-160: activar push envía mensaje cifrado, registra resultado y un rein
     vapidPublicKey: publicKey,
   });
 
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   await t.finishAllScheduledFunctions(() => {
     vi.setSystemTime(NOW + 1_000);
   });
@@ -207,7 +204,7 @@ test("TI2-160: una suscripción vencida (410 Gone) se retira automáticamente y 
   await student.action(api.presentation.notifications.activatePushSubscription, sub);
   expect(await pushSubscriptions(t)).toHaveLength(1);
 
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   await t.finishAllScheduledFunctions(() => {
     vi.setSystemTime(NOW + 1_000);
   });
@@ -263,7 +260,7 @@ test("TI2-160: un corte tras reservar la entrega push marca delivery_uncertain y
 
   const sub = await generateBrowserSubscription(`${PUSH_PROVIDER_PREFIX}corte`);
   await student.action(api.presentation.notifications.activatePushSubscription, sub);
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
 
   const queued = await pushDeliveries(t);
   expect(queued).toHaveLength(1);
@@ -334,7 +331,7 @@ test.each([
       await generateBrowserSubscription(secondEndpoint),
     );
 
-    await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+    await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
     await t.finishAllScheduledFunctions(() => {
       vi.setSystemTime(NOW + 1_000);
     });

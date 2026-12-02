@@ -1,4 +1,4 @@
-import { useConvexConnectionState, useMutation } from "convex/react";
+import { useAction, useConvexConnectionState } from "convex/react";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
 import { api } from "../../../../../convex/_generated/api";
@@ -19,13 +19,18 @@ import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
  * (`student-request-form-data.ts`): un rechazo por el estado actual o por los
  * datos muestra el mensaje público del Backend, que explica por qué; la
  * denegación usa el aviso genérico y cualquier otro fallo (un error del
- * servidor o un código que la Web no espera) es recuperable con mensaje
- * propio. Nunca se muestra `error.message` del SDK.
+ * servidor, un corte de conexión con la acción ya en vuelo o un código que la
+ * Web no espera) es recuperable con mensaje propio. Nunca se muestra
+ * `error.message` del SDK.
  *
- * Una red caída no llega como fallo: Convex guarda la mutación y la reenvía
- * cuando vuelve la conexión, así que la promesa queda pendiente. Por eso la
- * pantalla consulta `useBackendConnected` para avisar la espera en vez de
- * esperar un rechazo.
+ * Si no hay conexión antes de enviar, Convex retiene la llamada y la envía
+ * cuando vuelve la conexión, manteniendo la promesa pendiente (por eso la
+ * pantalla consulta `useBackendConnected` para avisar la espera y permitir
+ * cerrar el diálogo). Si la conexión se corta con la acción ya en curso, el
+ * SDK no la reenvía al reconectar: rechaza la promesa y llega como `failed`.
+ * En cancelar y responder, si el cambio ya se había guardado antes del corte,
+ * la suscripción reactiva actualiza el estado y un reintento posterior recibe
+ * `conflict` sin duplicar efecto.
  */
 
 export type OwnRequestActionOutcome =
@@ -60,7 +65,7 @@ export function toOwnRequestActionFailure(
   return { status: "failed" };
 }
 
-/** Desenlace de una mutación: `done` solo si se resolvió; cualquier rechazo se traduce. */
+/** Desenlace de una acción: `done` solo si se resolvió; cualquier rechazo se traduce. */
 export async function toOutcome(operation: Promise<unknown>): Promise<OwnRequestActionOutcome> {
   try {
     await operation;
@@ -78,7 +83,7 @@ export function useCancelOwnRequest(): (
   requestId: Id<"requests">,
   reason: string,
 ) => Promise<OwnRequestActionOutcome> {
-  const cancelRequest = useMutation(api.presentation.requests.cancelRequest);
+  const cancelRequest = useAction(api.presentation.requests.cancelRequest);
   return (requestId, reason) => toOutcome(cancelRequest({ requestId, reason }));
 }
 
@@ -86,7 +91,7 @@ export function useRespondToInformationRequest(): (
   requestId: Id<"requests">,
   response: string,
 ) => Promise<OwnRequestActionOutcome> {
-  const respond = useMutation(api.presentation.requests.respondToInformationRequest);
+  const respond = useAction(api.presentation.requests.respondToInformationRequest);
   return (requestId, response) => toOutcome(respond({ requestId, response }));
 }
 

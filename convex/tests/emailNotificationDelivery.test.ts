@@ -111,10 +111,7 @@ test("TI2-159: registrar una solicitud encola y despacha un correo genérico sin
   await seedStudent(t, "ti159-est-ok", "destino-prueba@alu.uct.cl");
   const student = t.withIdentity(identityFor("ti159-est-ok"));
 
-  const created = await student.mutation(
-    api.presentation.requests.createRequest,
-    REQUEST_SUBMISSION,
-  );
+  const created = await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   expect(created._id).toBeTruthy();
 
   await t.finishAllScheduledFunctions(() => {
@@ -169,10 +166,7 @@ test("TI2-159: una falla del proveedor no deshace el cambio que originó el avis
   await seedStudent(t, "ti159-est-retry", "reintento@alu.uct.cl");
   const student = t.withIdentity(identityFor("ti159-est-retry"));
 
-  const created = await student.mutation(
-    api.presentation.requests.createRequest,
-    REQUEST_SUBMISSION,
-  );
+  const created = await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   expect(created._id).toBeTruthy();
 
   // Primer intento: falla por token vencido (not_authorized).
@@ -235,10 +229,7 @@ test("TI2-159: la reserva impide que dos despachos concurrentes envíen la misma
   const t = convexTest(schema, modules);
   const studentId = await seedStudent(t, "ti159-est-claim", "claim@alu.uct.cl");
   const student = t.withIdentity(identityFor("ti159-est-claim"));
-  const created = await student.mutation(
-    api.presentation.requests.createRequest,
-    REQUEST_SUBMISSION,
-  );
+  const created = await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   const rows = await deliveries(t);
   expect(rows).toHaveLength(1);
   const deliveryId = rows[0]!._id;
@@ -279,7 +270,7 @@ test("TI2-159: una respuesta perdida tras invocar a Gmail marca delivery_uncerta
   await seedStudent(t, "ti159-est-incierto", "incierto@alu.uct.cl");
   const student = t.withIdentity(identityFor("ti159-est-incierto"));
 
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   await t.finishAllScheduledFunctions(() => {
     vi.setSystemTime(NOW + 1_000);
   });
@@ -334,7 +325,7 @@ test("TI2-159: seis intentos sin credenciales no agotan el presupuesto cuando Gm
   await seedStudent(t, "ti159-est-budget", "budget@alu.uct.cl");
   const student = t.withIdentity(identityFor("ti159-est-budget"));
 
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   await t.finishAllScheduledFunctions(() => {
     currentTime += 1_000;
     vi.setSystemTime(currentTime);
@@ -426,7 +417,7 @@ test("TI2-159: un corte entre la confirmación de Gmail y el registro de sent no
   const student = t.withIdentity(identityFor("ti159-est-corte"));
 
   // Crea la solicitud y toma la fila de entrega antes de correr la acción.
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
   const queued = await deliveries(t);
   expect(queued).toHaveLength(1);
   const deliveryId = queued[0]!._id;
@@ -508,7 +499,7 @@ test("TI2-168: un bloqueo vigente difiere el correo y se entrega cuando termina"
   });
 
   const student = t.withIdentity(identityFor("ti168-est-email"));
-  await student.mutation(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
+  await student.action(api.presentation.requests.createRequest, REQUEST_SUBMISSION);
 
   // El despacho ve el bloqueo: no hay envío y la fila queda pendiente hasta endsAt.
   await t.finishAllScheduledFunctions(() => {
