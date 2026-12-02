@@ -6,9 +6,11 @@ import { StudentText } from "../estudiante/student-text";
 
 export function InternAccessDeniedNotice({
   message = "No existe una asignación válida para tu cuenta. Sólo puedes consultar acompañamientos que un profesional te haya asignado.",
+  backLabel = "Volver a acompañamientos",
   onBack,
 }: {
   readonly message?: string;
+  readonly backLabel?: string;
   readonly onBack?: () => void;
 }) {
   const colors = useAccessibilityColors();
@@ -25,7 +27,7 @@ export function InternAccessDeniedNotice({
         Acceso denegado
       </StudentText>
       <StudentText style={[styles.message, { color: colors.secondary }]}>{message}</StudentText>
-      {onBack ? <Action label="Volver a acompañamientos" onPress={onBack} /> : null}
+      {onBack ? <Action label={backLabel} onPress={onBack} /> : null}
     </View>
   );
 }

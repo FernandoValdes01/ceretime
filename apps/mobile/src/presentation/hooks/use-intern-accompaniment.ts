@@ -4,9 +4,13 @@ import type { InternAccompaniment } from "../../domain/intern-accompaniment-mode
 import { isAccompanimentAccessDeniedError } from "../../domain/accompaniment-access-denied-error";
 import type { InternAccompanimentReader } from "../../application/intern-accompaniment-port";
 
+import { useInternAccessRevalidation } from "../practicante/use-intern-access-revalidation";
 import { useAsyncResource } from "./use-async-resource";
 import { isMobileAccessDenied } from "../../application/access-denied";
 import { toMobileOperationError } from "../to-mobile-operation-error";
+
+const retainOnRefreshError = (error: unknown) =>
+  !isMobileAccessDenied(error) && !isAccompanimentAccessDeniedError(error);
 
 export type InternAccompanimentLoadStatus = "loading" | "success" | "error" | "access-denied";
 
@@ -29,7 +33,16 @@ export function useInternAccompaniment(
         : Promise.reject(new Error("Identificador ausente")),
     [reader, internId, accompanimentId],
   );
-  const resource = useAsyncResource(read, Boolean(internId && accompanimentId));
+  const resource = useAsyncResource(
+    read,
+    Boolean(internId && accompanimentId),
+    retainOnRefreshError,
+  );
+  useInternAccessRevalidation(
+    Boolean(reader.checksRemoteAccess) && Boolean(internId && accompanimentId),
+    resource.status === "success",
+    resource.refresh,
+  );
   const denied =
     !(internId && accompanimentId) ||
     (resource.status === "error" &&

@@ -50,6 +50,7 @@ import type * as application_privacy_export from "../application/privacy/export.
 import type * as application_privacy_ports from "../application/privacy/ports.js";
 import type * as application_privacy_projection from "../application/privacy/projection.js";
 import type * as application_privacy_queries from "../application/privacy/queries.js";
+import type * as application_privacy_retention from "../application/privacy/retention.js";
 import type * as application_reports_ports from "../application/reports/ports.js";
 import type * as application_reports_use_cases from "../application/reports/use_cases.js";
 import type * as application_requests_commands from "../application/requests/commands.js";
@@ -140,6 +141,7 @@ import type * as operations_audit from "../operations/audit.js";
 import type * as operations_availability from "../operations/availability.js";
 import type * as operations_calendar from "../operations/calendar.js";
 import type * as operations_demoAccess from "../operations/demoAccess.js";
+import type * as operations_demoShowcase from "../operations/demoShowcase.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
 import type * as operations_follow_up from "../operations/follow_up.js";
 import type * as operations_migrations from "../operations/migrations.js";
@@ -214,6 +216,7 @@ declare const fullApi: ApiFromModules<{
   "application/privacy/ports": typeof application_privacy_ports;
   "application/privacy/projection": typeof application_privacy_projection;
   "application/privacy/queries": typeof application_privacy_queries;
+  "application/privacy/retention": typeof application_privacy_retention;
   "application/reports/ports": typeof application_reports_ports;
   "application/reports/use_cases": typeof application_reports_use_cases;
   "application/requests/commands": typeof application_requests_commands;
@@ -304,6 +307,7 @@ declare const fullApi: ApiFromModules<{
   "operations/availability": typeof operations_availability;
   "operations/calendar": typeof operations_calendar;
   "operations/demoAccess": typeof operations_demoAccess;
+  "operations/demoShowcase": typeof operations_demoShowcase;
   "operations/fictitiousData": typeof operations_fictitiousData;
   "operations/follow_up": typeof operations_follow_up;
   "operations/migrations": typeof operations_migrations;
