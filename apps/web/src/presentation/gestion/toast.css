@@ -1,0 +1,50 @@
+/* Aviso flotante abajo a la derecha (TI2-169): caja blanca de bordes rectos y
+   sin sombra. Queda hasta que se cierra con su botón (TI2-178). */
+.toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-sizing: border-box;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  background: var(--ct-card);
+  color: var(--ct-ink);
+  border: 2px solid var(--ct-line);
+  border-radius: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.toast__message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.toast__close {
+  flex-shrink: 0;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-outline, #6e7a76);
+  border-radius: 0.5rem;
+  background: var(--ct-card);
+  color: var(--ct-primary);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toast__close:hover {
+  background: var(--ct-tonal);
+}
+
+.toast__close:focus-visible {
+  outline: 3px solid var(--ct-ring);
+  outline-offset: 2px;
+}

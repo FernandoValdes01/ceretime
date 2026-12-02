@@ -37,6 +37,7 @@ import {
 } from "./admin-reports-data.ts";
 import { appointmentStatusLabel, requestStatusLabel } from "./gestion-labels.ts";
 import "./admin-reports.css";
+import { Toast } from "./toast.tsx";
 import { useToast } from "./use-toast.ts";
 
 /**
@@ -75,7 +76,7 @@ export function AdminReportsPage() {
     modality: "all",
   });
   const [filterError, setFilterError] = useState<string | null>(null);
-  const { toast, showToast } = useToast();
+  const { toast, showToast, dismissToast } = useToast();
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -183,11 +184,7 @@ export function AdminReportsPage() {
         </AuditedAccessGate>
       </PanelErrorBoundary>
 
-      {toast !== null ? (
-        <p role="status" className="toast">
-          {toast}
-        </p>
-      ) : null}
+      {toast !== null ? <Toast message={toast} onDismiss={dismissToast} /> : null}
     </section>
   );
 }
@@ -195,14 +192,15 @@ export function AdminReportsPage() {
 /**
  * Contenedor con desplazamiento horizontal de una tabla de reportes. En
  * pantallas estrechas la tabla es más ancha que la vista: se enfoca con Tab
- * para desplazarla con flechas y se nombra con el título de su sección
- * (WCAG 2.1.1 y 1.4.10, TI2-178).
+ * para desplazarla con flechas y se nombra con el título de su sección. Es un
+ * grupo y no otra región: la sección ya es la región con ese nombre, y NVDA
+ * la anunciaba dos veces (WCAG 2.1.1 y 1.4.10, TI2-178).
  */
 function TableScroll({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
   return (
     <div
       className="admin-reports__table-wrap"
-      role="region"
+      role="group"
       aria-labelledby={labelledBy}
       tabIndex={0}
     >

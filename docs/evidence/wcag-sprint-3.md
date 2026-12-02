@@ -32,7 +32,9 @@ Estado: los cuatro roles revisados en el navegador y con NVDA, y las barreras co
 | Inicio, Solicitudes y Horarios del Estudiante | 1.4.4 Cambio de tamaño del texto y 1.4.10 Reflujo | Con el tamaño «Muy grande» del propio panel, a 375 px el inicio medía 391 px y las tarjetas de Solicitudes se salían de su lista. Las listas de grilla medían lo que su contenido sin cortes, el chip de estado no se ajustaba y el indicador de pasos de la reserva se salía. | En la base, los ítems de grilla pueden encogerse, las palabras largas se cortan cuando no caben y los títulos se ajustan (`index.css`). El chip y los pasos ajustan su contenido (`shared/home-classes.ts`, `estudiante/booking-steps.tsx`). |
 | Solicitudes del Estudiante | 1.4.12 Espaciado de texto | Con espaciado ampliado, el chip de necesidad de acceso se truncaba con «…» y se perdía texto («Más tiempo para comunicarme»). | El chip se ajusta en varias líneas en vez de truncarse (`estudiante/student-requests.tsx`). |
 | Confirmación de reserva | 1.3.1 Información y relaciones | «Cómo llegar» era un `h3` directamente bajo el `h1`. | Es `h2` cuando el bloque no tiene título propio y `h3` cuando cuelga de «Nuevo horario» (`estudiante/reservation-form.tsx`). |
-| Reportes de Administración | 2.1.1 Teclado | En pantallas estrechas las tablas se desplazan horizontalmente dentro de un contenedor que no recibía el foco: sin ratón no se podía ver el resto de las columnas en navegadores que no enfocan esos contenedores por sí solos. | El contenedor es una región nombrada con el título de su sección, se enfoca con Tab, se desplaza con flechas y muestra el anillo de foco (`gestion/admin-reports.tsx`). |
+| Reportes de Administración | 2.1.1 Teclado | En pantallas estrechas las tablas se desplazan horizontalmente dentro de un contenedor que no recibía el foco: sin ratón no se podía ver el resto de las columnas en navegadores que no enfocan esos contenedores por sí solos. | El contenedor es un grupo nombrado con el título de su sección (no otra región, para que NVDA no repita el nombre), se enfoca con Tab, se desplaza con flechas y muestra el anillo de foco (`gestion/admin-reports.tsx`). |
+| Cuentas, Espacios y Reportes de Administración; Practicantes del Profesional | 2.2.1 Tiempo ajustable | El aviso flotante que confirma acciones como revocar una cuenta o deshabilitar un espacio, y que en Espacios avisa «Revisa los campos marcados e inténtalo de nuevo.», desaparecía a los 5 s sin forma de detenerlo, alargarlo ni cerrarlo. Quien lee despacio o usa ampliación no alcanzaba a leerlo, y el lector de pantalla lo anuncia una sola vez. | El aviso queda hasta que se cierra con su botón «Cerrar» o hasta que otra acción lo reemplaza; al cerrarlo con el teclado, el foco vuelve al contenido (`gestion/use-toast.ts`, `gestion/toast.tsx`). |
+| Diálogos de Solicitudes del Profesional y editor de Espacios | 1.4.11 Contraste no textual | Los campos de «Pedir información adicional», «Aceptar y abrir acompañamiento», «Cerrar sin acompañamiento» y «Derivar a otra unidad», y los del editor de Espacios, tenían como único límite un borde o una línea inferior `#e5e7eb` (1,2:1). | Borde y línea inferior `outline`, como los demás campos; con error siguen en el color de peligro (`gestion/professional-requests.tsx`, `gestion/admin-space-editor.tsx`). |
 
 Tras las correcciones, axe no informa infracciones en ninguna de las pantallas listadas, ni en escritorio ni en alto contraste, y ninguna pantalla se desplaza horizontalmente a 320 px con texto normal ni con espaciado ampliado.
 
@@ -61,7 +63,7 @@ Tras las correcciones, axe no informa infracciones en ninguna de las pantallas l
 | 1.4.4 Cambio de tamaño del texto | AA | Cumple tras corregir | El panel ofrece hasta 130 % y el navegador puede ampliar más; con «Muy grande» y 375 px no se pierde contenido ni aparece desplazamiento horizontal. |
 | 1.4.5 Imágenes de texto | AA | Cumple | Sin imágenes de texto; el logo es la única imagen. |
 | 1.4.10 Reflujo | AA | Cumple tras corregir | Sin desplazamiento horizontal a 320 px en ninguna pantalla. Las tablas de Reportes se desplazan dentro de su contenedor, como admite el criterio para datos de dos dimensiones. |
-| 1.4.11 Contraste no textual | AA | Cumple tras corregir | Bordes de campos con `outline` (4,4:1), anillo de foco `#2563eb` (5,2:1 sobre blanco), interruptores y lista desplegable corregidos. |
+| 1.4.11 Contraste no textual | AA | Cumple tras corregir | Bordes de campos con `outline` (4,4:1), anillo de foco `#2563eb` (5,2:1 sobre blanco). Corregidos los interruptores, la lista desplegable, los campos de los diálogos de Solicitudes y los del editor de Espacios. |
 | 1.4.12 Espaciado de texto | AA | Cumple tras corregir | Con el espaciado ampliado a 320 px no hay texto recortado ni superpuesto. |
 | 1.4.13 Contenido con hover o foco | AA | No aplica | No hay contenido que aparezca al pasar el puntero ni al recibir el foco; el panel de accesibilidad y los menús se abren al activarlos y se cierran con Escape. |
 
@@ -72,8 +74,8 @@ Tras las correcciones, axe no informa infracciones en ninguna de las pantallas l
 | 2.1.1 Teclado | A | Cumple tras corregir | Todas las acciones se alcanzan con Tab; el menú de fila se recorre con flechas y el diálogo atrapa el foco. Corregido el contenedor desplazable de Reportes. |
 | 2.1.2 Sin trampas para el foco del teclado | A | Cumple | El diálogo modal suelta el foco con Escape o «Cerrar» y lo devuelve al botón que lo abrió; el panel de accesibilidad también. |
 | 2.1.4 Atajos de teclado de un carácter | A | No aplica | No hay atajos propios. |
-| 2.2.1 Tiempo ajustable | A | No aplica | La interfaz no impone límites de tiempo. La sesión dura 7 días y se renueva con el uso (`docs/evidence/seguridad-sprint-3.md`). |
-| 2.2.2 Poner en pausa, detener, ocultar | A | No aplica | Sin contenido en movimiento ni que se actualice solo; los avisos de estado no desaparecen por tiempo. |
+| 2.2.1 Tiempo ajustable | A | Cumple tras corregir | El aviso flotante de Cuentas, Espacios, Reportes y Practicantes se retiraba a los 5 s; ahora queda hasta que se cierra o lo reemplaza otra acción, con prueba de que sigue visible pasado un minuto. La sesión dura 7 días y se renueva con el uso (`docs/evidence/seguridad-sprint-3.md`). |
+| 2.2.2 Poner en pausa, detener, ocultar | A | Cumple | Sin contenido en movimiento, parpadeante ni que se actualice solo. Los avisos de estado ya no desaparecen por tiempo (ver 2.2.1). |
 | 2.3.1 Umbral de tres destellos o menos | A | Cumple | Sin destellos. |
 | 2.4.1 Evitar bloques | A | Cumple | «Saltar al contenido principal» es el primer elemento que recibe el foco y lleva al `main` de cada portal. |
 | 2.4.2 Página titulada | A | Cumple | Cada pantalla tiene su título (`Pantalla · CERETI`). |
@@ -88,7 +90,7 @@ Tras las correcciones, axe no informa infracciones en ninguna de las pantallas l
 | 2.5.3 Etiqueta en el nombre | A | Cumple tras corregir | Ver las cuatro correcciones de la tabla anterior. |
 | 2.5.4 Activación mediante movimiento | A | No aplica | Nada se activa moviendo el dispositivo. |
 | 2.5.7 Movimientos de arrastre | AA | No aplica | No hay acciones de arrastrar. |
-| 2.5.8 Tamaño del objetivo (mínimo) | AA | Cumple | axe sin infracciones de `target-size`; los controles miden al menos 44 × 44 px según DESIGN.md. |
+| 2.5.8 Tamaño del objetivo (mínimo) | AA | Cumple | axe no informa infracciones de `target-size`, que comprueba el mínimo de 24 × 24 px del criterio. Los 44 × 44 px son la meta de DESIGN.md y se ven en las clases de los controles (`min-h-[44px]`, `min-height: 2.75rem`); no se midieron uno por uno. |
 
 ### Comprensible
 
@@ -136,7 +138,7 @@ El 02/12/2026 se recorrió un flujo por rol con NVDA 2026.3 real, controlado con
 | Practicante, detalle | Abrir con Intro | «Detalle del acompañamiento, encabezado, enfocado, nivel 1» | Cumple |
 | Administración, cuentas | Abrir el menú de la primera fila y moverse con flechas | «Acciones para Profesional Demo Vivo, botón de menú, contraído, submenú»; «Revocar cuenta, elemento de menú, abre diálogo, 1 de 2»; «Ver historial, elemento de menú, abre diálogo, 2 de 2» | Cumple |
 | Administración, historial | Abrir el diálogo y cerrarlo con Escape | «Historial de Profesional Demo Vivo, diálogo, Habilitaciones y revocaciones de la cuenta…»; «Cerrar, botón, enfocado»; al cerrar: «Acciones para Profesional Demo Vivo, botón de menú, enfocado, contraído» | Cumple |
-| Administración, reportes | Llegar con Tab a la tabla desplazable | «Solicitudes por estado, región, enfocado»; «tabla, con 9 filas y 2 columnas», cada celda con su encabezado («Estado, columna 1, Recibida, Cantidad, columna 2, 0») | Cumple |
+| Administración, reportes | Llegar con Tab a la tabla desplazable | «Solicitudes por estado, región, enfocado»; «tabla, con 9 filas y 2 columnas», cada celda con su encabezado («Estado, columna 1, Recibida, Cantidad, columna 2, 0») | Cumple. NVDA repetía «Solicitudes por estado, región» porque la sección y el contenedor eran regiones con el mismo nombre; el contenedor pasó a ser un grupo después de este recorrido |
 
 No aparecieron barreras nuevas. En el Estudiante, que se recorrió antes de agregar el informe del foco, no quedó registrado qué dijo NVDA al cargar tres pantallas ni al cerrar el panel con Escape; la vuelta del foco al botón se comprobó con teclado en el navegador. Por un error del script, el Profesional abrió «Registrar» en lugar del detalle de una solicitud: ese detalle quedó sin recorrer con NVDA.
 
@@ -157,7 +159,7 @@ No aparecieron barreras nuevas. En el Estudiante, que se recorrió antes de agre
 | Comprobación | Resultado |
 | --- | --- |
 | axe-core en el navegador, cuatro roles y páginas públicas | Sin infracciones tras las correcciones |
-| `bun run test:web` | 913 de 913 en 55 archivos, incluidas las revisiones de axe en jsdom |
+| `bun run test:web` | 915 de 915 en 55 archivos, incluidas las revisiones de axe en jsdom |
 | `bun run lint`, `bun run --cwd apps/web lint` y `bun run format:check` | Sin errores |
 | `bun run --cwd apps/web build` | Sin errores (solo el aviso de tamaño de bloque que ya existía) |
 | cspell en los archivos cambiados | Sin avisos |

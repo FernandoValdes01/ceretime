@@ -12,6 +12,7 @@ import {
   type InternAccountsPage,
 } from "./professional-interns-data.ts";
 import { RowMenu } from "./row-menu.tsx";
+import { Toast } from "./toast.tsx";
 import { useToast } from "./use-toast.ts";
 import {
   ACCESS_DENIED_MESSAGE,
@@ -35,7 +36,7 @@ const PRACTICANTES_DENIED_HINT = "Si crees que deberías verlas, consulta con CE
 
 export function ProfessionalInternsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const { toast, showToast } = useToast();
+  const { toast, showToast, dismissToast } = useToast();
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -57,11 +58,7 @@ export function ProfessionalInternsPage() {
       <PanelErrorBoundary subject="los practicantes" tone="admin">
         <InternAccountsSection notify={showToast} />
       </PanelErrorBoundary>
-      {toast !== null ? (
-        <p role="status" className="toast">
-          {toast}
-        </p>
-      ) : null}
+      {toast !== null ? <Toast message={toast} onDismiss={dismissToast} /> : null}
     </section>
   );
 }

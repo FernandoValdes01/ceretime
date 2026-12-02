@@ -20,6 +20,10 @@ export async function axeViolations(root: Element = document.body): Promise<stri
     runOnly: { type: "tag", values: WCAG_TAGS },
     rules: Object.fromEntries(LAYOUT_RULES.map((rule) => [rule, { enabled: false }])),
   });
+  // Sin reglas evaluadas la lista vacía no prueba nada: falla en vez de pasar.
+  if (result.passes.length + result.violations.length === 0) {
+    throw new Error("axe no evaluó ninguna regla sobre el contenido");
+  }
   return result.violations.map(
     (violation) =>
       `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(" | ")}`,

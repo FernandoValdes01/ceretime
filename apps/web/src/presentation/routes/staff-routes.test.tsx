@@ -345,6 +345,11 @@ describe("encabezado común y cierre de sesión (TI2-133)", () => {
 
     await screen.findByRole("heading", { name: portal.titulo });
     expect(await axeViolations()).toEqual([]);
+
+    // El nombre de la marca contiene su texto visible, con espacio entre
+    // «CERETI» y el portal, para quien la activa por voz (WCAG 2.5.3).
+    const marca = screen.getByRole("link", { name: `CERETI ${portal.titulo}: ir al inicio` });
+    expect(marca.textContent?.replace(/\s+/g, " ").trim()).toBe(`CERETI ${portal.titulo}`);
   });
 
   test("Cerrar sesión invalida la sesión de Better Auth y vuelve al índice", async () => {
