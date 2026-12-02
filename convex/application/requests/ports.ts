@@ -246,16 +246,18 @@ export type RecentRequestTransition = {
 
 /** Lecturas paginadas y del detalle que necesitan las consultas. */
 export interface RequestListReader<RequestId extends string, UserId extends string> {
+  /** Solicitudes propias, de la más reciente a la más antigua. */
   listOwnedRequests(
     studentId: UserId,
     options: PaginationOptions,
   ): Promise<PaginationResult<StoredRequestRow<RequestId, UserId>>>;
+  /** Bandeja de triage, de la solicitud más reciente a la más antigua. */
   listReceivedRequests(
     options: PaginationOptions,
   ): Promise<PaginationResult<StoredRequestRow<RequestId, UserId>>>;
   /**
-   * Tomas activas y terminadas del usuario, sin las liberadas, ordenadas por
-   * solicitud: así las duplicadas quedan juntas.
+   * Tomas activas y terminadas del usuario, sin las liberadas, de la tomada
+   * más recientemente a la más antigua.
    */
   listReviewTakes(
     userId: UserId,

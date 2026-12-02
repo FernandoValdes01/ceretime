@@ -3,6 +3,7 @@ import { v, type Infer } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import {
   getAccompanimentDetail,
+  getAccompanimentStudentAvailability as getAccompanimentStudentAvailabilityUseCase,
   listAssignedAccompanimentsUseCase,
   listOwnedAccompanimentsUseCase,
 } from "../application/accompaniments/queries";
@@ -18,7 +19,11 @@ import {
   accompanimentReadStore,
 } from "../infrastructure/accompaniments/repository";
 import { pendingAppointmentsReader } from "../infrastructure/appointments/repository";
-import { accompanimentStatusUnion, assignmentRoleUnion } from "../infrastructure/validators";
+import {
+  accompanimentStatusUnion,
+  assignmentRoleUnion,
+  generalAvailabilityValidator,
+} from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
 import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
@@ -93,6 +98,25 @@ export const getAccompaniment = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     return await getAccompanimentDetail(accompanimentReadStore(ctx), identity, args);
+  },
+});
+
+/**
+ * Disponibilidad general que el Estudiante indicó en la solicitud de origen,
+ * para coordinar una atención. Solo quien recibe la vista completa del
+ * acompañamiento; el resto recibe la denegación genérica. `null` si no hay
+ * solicitud de origen o no trae el dato.
+ */
+export const getAccompanimentStudentAvailability = query({
+  args: { accompanimentId: v.string() },
+  returns: v.union(generalAvailabilityValidator, v.null()),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    return await getAccompanimentStudentAvailabilityUseCase(
+      accompanimentReadStore(ctx),
+      identity,
+      args,
+    );
   },
 });
 

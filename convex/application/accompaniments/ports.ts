@@ -38,7 +38,10 @@ export interface AccompanimentReadStore extends AccompanimentProfileReader {
     accompanimentId: Id<"accompaniments">,
     userId: Id<"users">,
   ): Promise<Doc<"accompanimentAssignments">[]>;
-  /** Acompañamientos propios; con `status`, solo los de ese estado, filtrados antes de paginar. */
+  /**
+   * Acompañamientos propios, del más reciente al más antiguo; con `status`,
+   * solo los de ese estado, filtrados antes de paginar.
+   */
   paginateOwnedAccompaniments(
     studentId: Id<"users">,
     paginationOpts: PaginationOptions,
@@ -58,6 +61,10 @@ export interface AccompanimentReadStore extends AccompanimentProfileReader {
     accompanimentId: Id<"accompaniments">,
     paginationOpts: PaginationOptions,
   ): Promise<PaginationResult<Doc<"followUpNotes">>>;
+  /** Disponibilidad general guardada en la solicitud, o `null` si no la tiene o no existe. */
+  findRequestGeneralAvailability(
+    requestId: Id<"requests">,
+  ): Promise<Doc<"requests">["generalAvailability"] | null>;
 }
 
 /** Lecturas y escrituras de las asignaciones de un acompañamiento. */

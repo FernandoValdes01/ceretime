@@ -120,6 +120,37 @@ export async function getAccompanimentDetail(
 }
 
 /**
+ * Disponibilidad general que el Estudiante indicó en la solicitud que abrió
+ * el acompañamiento, para que el Profesional coordine una atención en esos
+ * días y horas. Se autoriza como el detalle y solo con la vista completa: el
+ * Practicante, con la vista minimizada, recibe denegación. No entrega el
+ * resto de la solicitud, así no reemplaza su detalle ni su registro de acceso
+ * sensible. Responde `null` si el acompañamiento no nació de una solicitud o
+ * ella no tiene ese dato (anterior a TI2-141).
+ */
+export async function getAccompanimentStudentAvailability(
+  store: AccompanimentReadStore,
+  identity: UserIdentity | null,
+  args: { readonly accompanimentId: string },
+): Promise<Doc<"requests">["generalAvailability"] | null> {
+  const profile = await requireAuthorizedProfile(store, identity);
+  const accompanimentId = store.normalizeAccompanimentId(args.accompanimentId);
+  if (accompanimentId === null) deny();
+  const accompaniment = await store.getAccompanimentById(accompanimentId);
+  if (accompaniment === null) deny();
+  const view = authorizeAccompanimentRead({
+    profile: toAuthorizableProfile(profile),
+    accompaniment: { _id: accompaniment._id, studentId: accompaniment.studentId },
+    assignments: toAuthorizableAssignments(
+      await store.findActiveAssignmentsForUser(accompanimentId, profile._id),
+    ),
+  });
+  if (view !== "full") deny();
+  if (accompaniment.requestId === undefined) return null;
+  return await store.findRequestGeneralAvailability(accompaniment.requestId);
+}
+
+/**
  * Lista los acompañamientos propios del Estudiante, paginado. Con `status`
  * solo trae los de ese estado (TI4-84); sin él, todos, como antes.
  */

@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { deriveCoordinationReferenceCode } from "../../../../../convex/domain/index.ts";
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
+import { ReferenceCode } from "../shared/reference-code.tsx";
 // Reutiliza el lenguaje visual del panel (listas, tarjetas, errores): una sola
 // fuente para no duplicar el sistema de diseño entre portales.
 import "../routes/student-portal.css";
@@ -255,6 +257,10 @@ function AssignedAccompanimentRow({
           {accompanimentStatusLabel(accompaniment.status)}
         </span>
       </span>
+      {/* El código es de la vista completa: el Practicante no lo recibe (TI2-116). */}
+      {area === "professional" ? (
+        <ReferenceCode code={deriveCoordinationReferenceCode(accompaniment._id)} />
+      ) : null}
       <span className="text-base font-semibold text-primary underline">
         Ver detalle<span aria-hidden="true"> →</span>
       </span>

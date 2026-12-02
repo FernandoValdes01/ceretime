@@ -136,6 +136,12 @@ Al aceptar, cerrar, derivar o cancelar, las tomas activas pasan a `finished` con
 
 Un cursor de `listAuthorizedRequests` emitido antes de TI4-84 corresponde a otro índice y deja de servir después del despliegue: el cliente vuelve a pedir la primera página.
 
+**Orden de los listados.** `listOwnRequests` y `listOpenRequests` entregan de la solicitud más reciente a la más antigua, y `listAuthorizedRequests`, de la toma más reciente a la más antigua, sobre el índice `requestAssignments.by_user_and_grantedAt`, que reemplaza a `by_user_and_request`. Antes la bandeja y las propias iban de la más antigua a la más reciente y las tomadas seguían el orden del identificador de la solicitud. Los argumentos y las filas no cambian; un cursor emitido antes del despliegue corresponde al orden anterior y el cliente vuelve a pedir la primera página.
+
+**Código visible.** Web y Mobile pueden mostrar un código por registro para distinguir filas con el mismo estado y fecha: `deriveRequestReferenceCode` (`SOL-XXXX-XXXX`) y `deriveAppointmentReferenceCode` (`ATE-XXXX-XXXX`) del barrel de dominio, y para el acompañamiento el `referenceCode` (`CER-XXXX-XXXX`) que ya entrega su vista completa. Se derivan del identificador, no se guardan y no cambian el contrato.
+
+**Disponibilidad del estudiante al coordinar.** `presentation/accompaniments.getAccompanimentStudentAvailability({ accompanimentId })` entrega la `generalAvailability` de la solicitud que abrió el acompañamiento, con la forma de `createRequest`, o `null` si el acompañamiento no nació de una solicitud o ella no trae el dato. Se autoriza como `getAccompaniment` y solo con la vista completa: el Practicante y quien no está asignado reciben `unauthorized`. No entrega el resto de la solicitud, así no reemplaza `getRequest` ni su registro de acceso sensible. La Web la usa en «Coordinar una atención» para mostrar esa disponibilidad y ofrecer primero los horarios que coinciden; no filtra ni cambia la reserva, que sigue validando el Backend.
+
 ## Canal oficial y derivaciones
 
 Operaciones de TI2-143 para el personal autorizado, que es el Profesional con cuenta vigente. Ninguna se comunica con otra unidad: eso ocurre fuera de la aplicación. El registro y la derivación de salida dejan su aviso en el sistema, como indica «Avisos».

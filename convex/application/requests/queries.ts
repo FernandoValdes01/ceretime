@@ -94,10 +94,12 @@ export interface ListAuthorizedRequestsDeps<RequestId extends string, UserId ext
  * alcance (TI2-9): el Profesional solo ve las solicitudes con toma activa o
  * terminada a su nombre, vengan de la vía guardada o de filas legacy escritas
  * a mano.
- * Un único `.paginate()` por llamada (límite de Convex) sobre las tomas
- * ordenadas por solicitud: las filas duplicadas quedan adyacentes y el
- * cursor solo guarda la posición y la última solicitud emitida u omitida (O(1)), sin
- * historial lineal. Cualquier otro rol recibe `unauthorized`; un tamaño de
+ * Un único `.paginate()` por llamada (límite de Convex) sobre las tomas, de
+ * la más reciente a la más antigua, para que lo último que tomó quede arriba.
+ * Una solicitud con dos tomas legibles (filas legacy) se emite una vez por
+ * página; el cursor guarda la posición y la última solicitud emitida u
+ * omitida (O(1)), sin historial lineal, y la Web omite la que ya mostró en
+ * una página anterior. Cualquier otro rol recibe `unauthorized`; un tamaño de
  * página no finito es un argumento inválido y recibe `request_fields_invalid`
  * (TI2-181).
  *

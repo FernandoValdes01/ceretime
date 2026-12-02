@@ -105,6 +105,7 @@ import type * as domain_notifications_push from "../domain/notifications/push.js
 import type * as domain_privacy_privacy_controls from "../domain/privacy/privacy_controls.js";
 import type * as domain_privacy_privacy_deadlines from "../domain/privacy/privacy_deadlines.js";
 import type * as domain_privacy_privacy_request from "../domain/privacy/privacy_request.js";
+import type * as domain_reference_codes_reference_code from "../domain/reference_codes/reference_code.js";
 import type * as domain_reports_report from "../domain/reports/report.js";
 import type * as domain_requests_referral from "../domain/requests/referral.js";
 import type * as domain_requests_request from "../domain/requests/request.js";
@@ -272,6 +273,7 @@ declare const fullApi: ApiFromModules<{
   "domain/privacy/privacy_controls": typeof domain_privacy_privacy_controls;
   "domain/privacy/privacy_deadlines": typeof domain_privacy_privacy_deadlines;
   "domain/privacy/privacy_request": typeof domain_privacy_privacy_request;
+  "domain/reference_codes/reference_code": typeof domain_reference_codes_reference_code;
   "domain/reports/report": typeof domain_reports_report;
   "domain/requests/referral": typeof domain_requests_referral;
   "domain/requests/request": typeof domain_requests_request;

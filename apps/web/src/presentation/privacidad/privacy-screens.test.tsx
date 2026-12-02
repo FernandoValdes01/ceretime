@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import {
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
@@ -125,6 +126,38 @@ describe("aviso de privacidad público", () => {
     expect(screen.getByText(/no publicado/)).toBeDefined();
     expect(screen.getByRole("heading", { name: "Pendientes antes de publicar" })).toBeDefined();
     expect(screen.getAllByText("Pendiente").length).toBeGreaterThan(5);
+  });
+
+  test("«Volver» regresa a la página de la Web desde la que se abrió", async () => {
+    const rootRoute = createRootRoute();
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/estudiante",
+          component: () => <h1>Portal</h1>,
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/privacidad",
+          component: PrivacyNoticePage,
+        }),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/estudiante"] }),
+    });
+    render(<RouterProvider router={router} />);
+    await router.load();
+    await router.navigate({ to: "/privacidad" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Volver" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/estudiante"));
+  });
+
+  test("abierto directo, sin página anterior, ofrece ir al inicio", async () => {
+    await renderInRouter(<PrivacyNoticePage />);
+    expect(screen.getByRole("link", { name: "Ir al inicio" }).getAttribute("href")).toBe("/");
+    expect(screen.queryByRole("button", { name: "Volver" })).toBeNull();
   });
 
   test("cada tabla se recorre con el teclado dentro de su propia región", async () => {

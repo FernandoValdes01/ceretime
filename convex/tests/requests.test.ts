@@ -1389,14 +1389,15 @@ test("TI2-141: tras cerrar, el listado y el detalle del Profesional entregan la 
   await seedTake(t, openId, proId);
   await closeAs(t, identityOf("ti85-pro-8"), closedId, "Motivo ficticio");
 
-  // La cerrada sigue en el listado, con su estado, junto a la abierta
+  // La cerrada sigue en el listado, con su estado, junto a la abierta; la
+  // tomada más recientemente va primero.
   const asProfessional = t.withIdentity(identityOf("ti85-pro-8"));
   const page = await asProfessional.query(api.presentation.requests.listAuthorizedRequests, {
     paginationOpts: { numItems: 10, cursor: null },
   });
   expect(page.page.map((item) => [item._id, item.status])).toEqual([
-    [closedId, "closed_without_accompaniment"],
     [openId, "under_review"],
+    [closedId, "closed_without_accompaniment"],
   ]);
 
   // El detalle también la entrega
@@ -1420,9 +1421,10 @@ test("TI2-141: tras cancelar, el listado del Estudiante y el del Profesional con
     .query(api.presentation.requests.listOwnRequests, {
       paginationOpts: { numItems: 10, cursor: null },
     });
+  // De la más reciente a la más antigua.
   expect(own.page.map((item) => [item._id, item.status])).toEqual([
-    [cancelledId, "cancelled"],
     [openId, "received"],
+    [cancelledId, "cancelled"],
   ]);
   const ownDetail = await t
     .withIdentity(identityOf("ti85-est-13"))

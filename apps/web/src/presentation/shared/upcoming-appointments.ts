@@ -38,3 +38,24 @@ export function pickUpcomingAppointments(
         appointment.spaceId === undefined ? undefined : spaceLabels.get(appointment.spaceId),
     }));
 }
+
+type AppointmentTimes = { readonly startAt: number; readonly endAt: number };
+
+/**
+ * Orden de una lista de atenciones: primero las que no han terminado, de la
+ * más cercana a la más lejana, y después las terminadas, de la más reciente a
+ * la más antigua. Así lo próximo y lo último que pasó quedan arriba, aunque la
+ * ventana de la agenda empiece semanas atrás.
+ */
+export function orderAppointmentsByRelevance<Appointment extends AppointmentTimes>(
+  appointments: ReadonlyArray<Appointment>,
+  now: number,
+): ReadonlyArray<Appointment> {
+  const pending = appointments
+    .filter((appointment) => appointment.endAt > now)
+    .toSorted((first, second) => first.startAt - second.startAt);
+  const finished = appointments
+    .filter((appointment) => appointment.endAt <= now)
+    .toSorted((first, second) => second.startAt - first.startAt);
+  return [...pending, ...finished];
+}

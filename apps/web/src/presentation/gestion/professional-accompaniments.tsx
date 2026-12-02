@@ -11,6 +11,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
+import { ReferenceCode } from "../shared/reference-code.tsx";
 import "../routes/student-portal.css";
 import { ACCESS_DENIED_MESSAGE, DeniedState, LoadingState } from "../shared/view-states.tsx";
 import {
@@ -172,6 +173,11 @@ function AccompanimentDetailBody({ accompanimentId }: { accompanimentId: string 
   return (
     <div className="text-left">
       <dl className="m-0 divide-y divide-(--ct-line)">
+        {view.view === "full" ? (
+          <DetailRow label="Código">
+            <ReferenceCode code={view.referenceCode} />
+          </DetailRow>
+        ) : null}
         <DetailRow label="Estado">{accompanimentStatusLabel(view.status)}</DetailRow>
         <DetailRow label="Objetivo">{view.objective}</DetailRow>
         {view.view === "full" ? (
