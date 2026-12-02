@@ -222,7 +222,7 @@ function NotificationList({
                     className={SECONDARY_BUTTON_CLASS}
                     disabled={openingId !== null}
                     aria-busy={openingId === notification.id}
-                    aria-label={`Ver el detalle: ${label}`}
+                    aria-label={`Ver detalle: ${label}`}
                     onClick={() => void onOpen(notification)}
                   >
                     {openingId === notification.id ? "Abriendo…" : "Ver detalle"}

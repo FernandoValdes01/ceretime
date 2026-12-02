@@ -138,9 +138,11 @@
   outline-offset: 2px;
 }
 
+/* El grupo puede encogerse para no empujar A+ fuera del panel (TI2-178). */
 .a11y-size-group {
   display: flex;
   flex: 1;
+  min-width: 0;
   gap: 0.25rem;
   border-radius: 0.75rem;
   border: 1px solid var(--ct-line);
@@ -149,6 +151,7 @@
 
 .a11y-size-opt {
   flex: 1;
+  min-width: 0;
   border-radius: 0.5rem;
   border: none;
   background: transparent;
@@ -226,6 +229,8 @@
   color: var(--ct-muted);
 }
 
+/* Riel y perilla con borde `outline` de DESIGN.md: apagado, el riel claro y
+   la perilla blanca no se distinguían del fondo (WCAG 1.4.11, TI2-178). */
 .a11y-switch {
   display: inline-flex;
   height: 2rem;
@@ -233,7 +238,7 @@
   flex-shrink: 0;
   align-items: center;
   border-radius: 999px;
-  border: 1px solid var(--ct-line);
+  border: 1px solid var(--color-outline, #6e7a76);
   background: var(--ct-tonal);
   padding-inline: 0.125rem;
 }
@@ -250,6 +255,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-outline, #6e7a76);
   background: var(--ct-card);
   color: var(--ct-primary);
   font-size: 1rem;
@@ -259,6 +266,23 @@
 
 .a11y-toggle.is-active .a11y-knob {
   transform: translateX(1.5rem);
+}
+
+@media (max-width: 40rem) {
+  .a11y-panel {
+    padding: 1rem;
+  }
+
+  /* Con 320 px las tres opciones no caben entre A− y A+ sin cortar palabras
+     ni sacar A+ del panel (WCAG 1.4.10, TI2-178): van en su propia fila. */
+  .a11y-size-row {
+    flex-wrap: wrap;
+  }
+
+  .a11y-size-group {
+    flex-basis: 100%;
+    order: -1;
+  }
 }
 
 @media (min-width: 40rem) {

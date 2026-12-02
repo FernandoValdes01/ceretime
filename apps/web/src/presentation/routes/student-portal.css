@@ -203,6 +203,9 @@
   margin: 1rem 0 0;
   padding: 0;
   display: grid;
+  /* Una columna que no crece con el contenido: con 320 px las filas medían
+     más que la pantalla (WCAG 1.4.10, TI2-178). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 

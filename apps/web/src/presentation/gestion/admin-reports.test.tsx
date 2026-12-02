@@ -143,6 +143,48 @@ describe("AdminReportsPage (TI2-175)", () => {
     );
   });
 
+  test("las tablas se desplazan con teclado en un grupo con el nombre de su sección (TI2-178)", () => {
+    mocks.report = sampleReport();
+
+    render(<AdminReportsPage />);
+
+    for (const name of ["Solicitudes por estado", "Atenciones, cancelaciones e inasistencias"]) {
+      const region = screen.getByRole("group", { name });
+      // El grupo envuelve la tabla y recibe el foco para desplazarla (WCAG 2.1.1).
+      expect(region.getAttribute("tabindex")).toBe("0");
+      expect(region.querySelector("table")).not.toBeNull();
+    }
+  });
+
+  test("el aviso de exportación no desaparece por tiempo y se cierra con su botón (TI2-178)", async () => {
+    const report = sampleReport();
+    mocks.report = report;
+    mocks.exportMutation.mockResolvedValue({
+      exportId: "export-1" as Id<"reportExports">,
+      exportedAt: Date.UTC(2026, 10, 1, 12, 0),
+      format: "csv",
+      fileName: "cereti-reporte-agregado-2026-10-01-a-2026-10-31-all.csv",
+      content: serializeAggregateReportCsv(report),
+      report,
+    });
+    render(<AdminReportsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar CSV" }));
+    await screen.findByText(/Exportación CSV generada y registrada/);
+
+    // Antes se retiraba a los 5 s: quien lee despacio no alcanzaba (WCAG 2.2.1).
+    vi.useFakeTimers();
+    try {
+      vi.advanceTimersByTime(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByText(/Exportación CSV generada y registrada/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByText(/Exportación CSV generada y registrada/)).toBeNull();
+  });
+
   test("muestra el mensaje controlado cuando los filtros son rechazados por el backend", () => {
     mocks.report = new ConvexError({
       code: REPORT_FILTERS_INVALID_ERROR_CODE,
