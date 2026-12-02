@@ -300,10 +300,10 @@ test("el Administrador de prueba no habilita ni revoca una cuenta real", async (
   );
   const admin = t.withIdentity(identityOf("admin"));
   await expect(
-    admin.mutation(api.presentation.accounts.revokeAccount, { userId: realId }),
+    admin.action(api.presentation.accounts.revokeAccount, { userId: realId }),
   ).rejects.toThrow("No autorizado");
   await expect(
-    admin.mutation(api.presentation.accounts.enableAccount, { userId: realId }),
+    admin.action(api.presentation.accounts.enableAccount, { userId: realId }),
   ).rejects.toThrow("No autorizado");
   const real = await t.run(async (ctx) => await ctx.db.get(realId));
   expect(real?.institutionalStatus).toBe("enabled");

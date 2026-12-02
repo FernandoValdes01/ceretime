@@ -372,16 +372,16 @@ test(
     const { student, professional, asStudent, asProfessional } = await seedRequestActors(t);
     const requests = api.presentation.requests;
 
-    const created = await asStudent.mutation(requests.createRequest, SUBMISSION);
+    const created = await asStudent.action(requests.createRequest, SUBMISSION);
     expect(await notices(t)).toEqual([["request_received", student]]);
 
     const requestId = created._id;
-    await asProfessional.mutation(requests.takeRequest, { requestId });
-    await asProfessional.mutation(requests.requestAdditionalInformation, {
+    await asProfessional.action(requests.takeRequest, { requestId });
+    await asProfessional.action(requests.requestAdditionalInformation, {
       requestId,
       reason: SENSITIVE,
     });
-    await asStudent.mutation(requests.respondToInformationRequest, {
+    await asStudent.action(requests.respondToInformationRequest, {
       requestId,
       response: SENSITIVE,
     });
@@ -418,17 +418,17 @@ test(
     const t = convexTest(schema, modules);
     const { student, professional, asStudent, asProfessional } = await seedRequestActors(t);
     const requests = api.presentation.requests;
-    const create = async () => (await asStudent.mutation(requests.createRequest, SUBMISSION))._id;
+    const create = async () => (await asStudent.action(requests.createRequest, SUBMISSION))._id;
 
     const toAccept = await create();
-    await asProfessional.mutation(requests.takeRequest, { requestId: toAccept });
-    await asProfessional.mutation(requests.acceptRequest, {
+    await asProfessional.action(requests.takeRequest, { requestId: toAccept });
+    await asProfessional.action(requests.acceptRequest, {
       requestId: toAccept,
       objective: "Objetivo ficticio",
     });
 
     const toRefer = await create();
-    await asProfessional.mutation(requests.takeRequest, { requestId: toRefer });
+    await asProfessional.action(requests.takeRequest, { requestId: toRefer });
     await asProfessional.action(requests.referRequest, {
       requestId: toRefer,
       destinationUnit: "Unidad ficticia",
@@ -437,14 +437,14 @@ test(
 
     // Sin toma no hay quién revise: cancelar no avisa a nadie.
     const withoutReviewer = await create();
-    await asStudent.mutation(requests.cancelRequest, {
+    await asStudent.action(requests.cancelRequest, {
       requestId: withoutReviewer,
       reason: SENSITIVE,
     });
 
     const taken = await create();
-    await asProfessional.mutation(requests.takeRequest, { requestId: taken });
-    await asStudent.mutation(requests.cancelRequest, { requestId: taken, reason: SENSITIVE });
+    await asProfessional.action(requests.takeRequest, { requestId: taken });
+    await asStudent.action(requests.cancelRequest, { requestId: taken, reason: SENSITIVE });
 
     const byRequest = (requestId: Id<"requests">) =>
       notificationRows(t).then((rows) =>

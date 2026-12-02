@@ -18,7 +18,7 @@ Fuente: `CONTEXT.md` (solicitud de acompañamiento y sus estados), sección «So
 
 `referred` es la derivación de salida: CERETI derivó al estudiante a otra unidad. Está en el contrato desde TI2-141 y una solicitud lo trae desde TI2-143 (ver «Canal oficial y derivaciones»). Hasta TI2-141 el contrato tenía solo los cuatro primeros, así que un cliente con un mapeo exhaustivo de cuatro estados deja de compilar.
 
-## Mutations públicas
+## Actions públicas
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Fuente: `CONTEXT.md` (solicitud de acompañamiento y sus estados), sección «So
 | `presentation/requests.recordReferralAcceptance` | `requestId` | Solicitud sin cambio de estado | Profesional vigente con toma activa | `unauthorized`; sin toma o inexistente responde igual |
 | `presentation/requests.referRequest` | `requestId`, `destinationUnit`, `reason` | Solicitud en `referred` | Profesional vigente con toma activa | `unauthorized`; sin toma o inexistente responde igual |
 
-Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeeds` y `createdAt`. Las cuatro últimas son de TI2-143 y se describen en «Canal oficial y derivaciones».
+Todas devuelven la entidad de siempre: `_id`, `studentId`, `status`, `accessNeeds` y `createdAt`. Las cuatro últimas son de TI2-143 y se describen en «Canal oficial y derivaciones». Desde TI2-176 y TI2-190 todas las escrituras públicas de solicitudes (`takeRequest`, `requestAdditionalInformation` y `acceptRequest` incluidas) se publican como `action` para registrar tanto éxitos como rechazos (`denied`) en la bitácora.
 
 ## Queries públicas
 
@@ -213,7 +213,7 @@ Hasta TI4-84 estas cuatro operaciones denegaban con `ConvexError("No autorizado"
 
 ## Errores
 
-Todas las operaciones de `api.presentation.requests.*`, mutations y consultas, rechazan con el contrato común de TI2-88, `ConvexError({ code, message })`, también al denegar: los clientes distinguen por `error.data.code` y muestran `error.data.message`, que ya está en español. Desde TI2-181 incluye las operaciones de Sprint 1 y la forma anterior de `createRequest`.
+Todas las operaciones de `api.presentation.requests.*`, acciones y consultas, rechazan con el contrato común de TI2-88, `ConvexError({ code, message })`, también al denegar: los clientes distinguen por `error.data.code` y muestran `error.data.message`, que ya está en español. Desde TI2-181 incluye las operaciones de Sprint 1 y la forma anterior de `createRequest`.
 
 | Código | Cuándo | Mensajes |
 | --- | --- | --- |
@@ -238,10 +238,10 @@ Hasta TI2-181, la forma anterior de `createRequest` y las operaciones de Sprint 
 
 ```ts
 import { ConvexError } from "convex/values";
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { api } from "./_generated/api";
 
-const createRequest = useMutation(api.presentation.requests.createRequest);
+const createRequest = useAction(api.presentation.requests.createRequest);
 
 try {
   const request = await createRequest({
@@ -281,10 +281,10 @@ function mensajeDeError(error: unknown): string {
 ```
 
 ```ts
-const respond = useMutation(api.presentation.requests.respondToInformationRequest);
+const respond = useAction(api.presentation.requests.respondToInformationRequest);
 await respond({ requestId, response: "Puedo asistir los martes por la tarde" });
 
-const cancel = useMutation(api.presentation.requests.cancelRequest);
+const cancel = useAction(api.presentation.requests.cancelRequest);
 await cancel({ requestId, reason: "Ya recibí el apoyo por otra vía" });
 ```
 

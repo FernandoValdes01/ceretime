@@ -1,4 +1,4 @@
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -62,7 +62,7 @@ export function toSubmitFailure(
 export function useSubmitOwnRequest(): (
   submission: OwnRequestSubmission,
 ) => Promise<SubmitOwnRequestOutcome> {
-  const createRequest = useMutation(api.presentation.requests.createRequest);
+  const createRequest = useAction(api.presentation.requests.createRequest);
   return async (submission) => {
     try {
       const request = await createRequest(submission);

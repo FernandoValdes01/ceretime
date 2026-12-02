@@ -21,7 +21,7 @@ describe("TI2-149: desenlace de un envío fallido", () => {
   });
 
   test("un fallo de red, un código desconocido o un error sin mensaje es recuperable", () => {
-    expect(toSubmitFailure(new Error("[CONVEX M(...)] Server Error"))).toEqual({
+    expect(toSubmitFailure(new Error("[CONVEX A(...)] Server Error"))).toEqual({
       status: "failed",
     });
     expect(toSubmitFailure(new ConvexError({ code: "otro", message: "x" }))).toEqual({

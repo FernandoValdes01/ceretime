@@ -137,7 +137,7 @@ test("Estudiante registra su solicitud y recibe la entidad pública", async () =
 
   // La solicitud se registra en estado recibido a nombre del propio Estudiante
   const asStudent = t.withIdentity(identityFor("ti9-est-1", "ti9-est-1@alu.uct.cl"));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Necesidad de acceso ficticia",
   });
   expect(created.status).toBe("received");
@@ -152,7 +152,7 @@ test("Sin identidad o sin rol Estudiante se deniega el registro", async () => {
 
   // Sin identidad no se registra nada
   await expect(
-    t.mutation(api.presentation.requests.createRequest, {
+    t.action(api.presentation.requests.createRequest, {
       accessNeeds: "Necesidad de acceso ficticia",
     }),
   ).rejects.toThrow("No autorizado");
@@ -170,7 +170,7 @@ test("Sin identidad o sin rol Estudiante se deniega el registro", async () => {
   });
   const asProfessional = t.withIdentity(identityFor("ti9-pro-1", "ti9-pro-1@uct.cl"));
   await expect(
-    asProfessional.mutation(api.presentation.requests.createRequest, {
+    asProfessional.action(api.presentation.requests.createRequest, {
       accessNeeds: "Necesidad de acceso ficticia",
     }),
   ).rejects.toThrow("No autorizado");
@@ -184,11 +184,11 @@ test("Estudiante lista solo sus solicitudes propias", async () => {
 
   // Cada estudiante registra su propia solicitud
   const asFirst = t.withIdentity(identityFor("ti9-est-2", "ti9-est-2@alu.uct.cl"));
-  await asFirst.mutation(api.presentation.requests.createRequest, {
+  await asFirst.action(api.presentation.requests.createRequest, {
     accessNeeds: "Primera ficticia",
   });
   const asSecond = t.withIdentity(identityFor("ti9-est-3", "ti9-est-3@alu.uct.cl"));
-  await asSecond.mutation(api.presentation.requests.createRequest, {
+  await asSecond.action(api.presentation.requests.createRequest, {
     accessNeeds: "Segunda ficticia",
   });
 
@@ -263,7 +263,7 @@ test("Profesional lista solo solicitudes tomadas", async () => {
 
   // Toma una y lista: ve la tomada y no la suelta
   const asProfessional = t.withIdentity(identityFor("ti9-pro-6", "ti9-pro-6@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: takenId,
   });
   const page = await asProfessional.query(api.presentation.requests.listAuthorizedRequests, {
@@ -314,7 +314,7 @@ test("Fila repetida manual no duplica en el listado", async () => {
   });
   const asProfessional = t.withIdentity(identityFor("ti9-pro-8", "ti9-pro-8@uct.cl"));
   // Tras la toma guardada aparece una sola vez
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: takenId,
   });
 
@@ -446,7 +446,7 @@ test("Caminar tomas guardadas no repite ninguna solicitud", async () => {
   // Tres tomas por la vía guardada (la única que crea filas)
   const asProfessional = t.withIdentity(identityFor("ti9-pro-16", "ti9-pro-16@uct.cl"));
   for (const requestId of expected) {
-    await asProfessional.mutation(api.presentation.requests.takeRequest, {
+    await asProfessional.action(api.presentation.requests.takeRequest, {
       requestId,
     });
   }
@@ -489,7 +489,7 @@ test("Profesional toma una solicitud y la retoma se rechaza", async () => {
 
   // Toma una vez y la retoma se rechaza por estado
   const asProfessional = t.withIdentity(identityFor("ti9-pro-9", "ti9-pro-9@uct.cl"));
-  const taken = await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  const taken = await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId,
   });
   expect(taken._id).toEqual(requestId);
@@ -511,7 +511,7 @@ test("Profesional toma una solicitud y la retoma se rechaza", async () => {
   const before = await takesOf(t, requestId);
   expect(
     await publicErrorOf(
-      asProfessional.mutation(api.presentation.requests.takeRequest, { requestId }),
+      asProfessional.action(api.presentation.requests.takeRequest, { requestId }),
     ),
   ).toEqual({ code: "conflict", message: "Solo se pueden tomar solicitudes recibidas" });
   expect(await takesOf(t, requestId)).toEqual(before);
@@ -533,7 +533,7 @@ test("Profesional toma una solicitud y la retoma se rechaza", async () => {
   });
   expect(
     await publicErrorOf(
-      asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: freshId }),
+      asProfessional.action(api.presentation.requests.takeRequest, { requestId: freshId }),
     ),
   ).toEqual({ code: "conflict", message: "Ya tomaste esta solicitud" });
   expect(await takesOf(t, freshId)).toHaveLength(1);
@@ -543,7 +543,7 @@ test("Profesional toma una solicitud y la retoma se rechaza", async () => {
   // Sin rol Profesional no se toma
   const asStudent = t.withIdentity(identityFor("ti9-est-12", "ti9-est-12@alu.uct.cl"));
   expect(
-    await publicErrorOf(asStudent.mutation(api.presentation.requests.takeRequest, { requestId })),
+    await publicErrorOf(asStudent.action(api.presentation.requests.takeRequest, { requestId })),
   ).toEqual(UNAUTHORIZED);
 });
 
@@ -581,7 +581,7 @@ test("Tomar exige solicitud recibida sin otra toma activa", async () => {
   const asProfessional = t.withIdentity(identityFor("ti9-pro-14", "ti9-pro-14@uct.cl"));
   expect(
     await publicErrorOf(
-      asProfessional.mutation(api.presentation.requests.takeRequest, {
+      asProfessional.action(api.presentation.requests.takeRequest, {
         requestId: reviewingId,
       }),
     ),
@@ -591,7 +591,7 @@ test("Tomar exige solicitud recibida sin otra toma activa", async () => {
   // Sin perfil, o con una solicitud inexistente, la denegación es la misma
   expect(
     await publicErrorOf(
-      t.mutation(api.presentation.requests.takeRequest, { requestId: reviewingId }),
+      t.action(api.presentation.requests.takeRequest, { requestId: reviewingId }),
     ),
   ).toEqual(UNAUTHORIZED);
   const missingId = await t.run(async (ctx) => {
@@ -606,7 +606,7 @@ test("Tomar exige solicitud recibida sin otra toma activa", async () => {
   });
   expect(
     await publicErrorOf(
-      asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: missingId }),
+      asProfessional.action(api.presentation.requests.takeRequest, { requestId: missingId }),
     ),
   ).toEqual(UNAUTHORIZED);
 });
@@ -682,7 +682,7 @@ test("Tomar una solicitud recibida inicia su revisión con registro", async () =
 
   // La toma mueve a en revisión y lo registra sin motivo
   const asProfessional = t.withIdentity(identityFor("ti9-pro-12", "ti9-pro-12@uct.cl"));
-  const taken = await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  const taken = await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId,
   });
   expect(taken.status).toBe("under_review");
@@ -715,20 +715,20 @@ test("Flujo público completo: registrar, tomar y pedir información", async () 
 
   // 1. El Estudiante registra y queda recibida
   const asStudent = t.withIdentity(identityFor("ti9-est-15", "ti9-est-15@alu.uct.cl"));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Necesidad de acceso ficticia",
   });
   expect(created.status).toBe("received");
 
   // 2. El Profesional toma e inicia la revisión
   const asProfessional = t.withIdentity(identityFor("ti9-pro-13", "ti9-pro-13@uct.cl"));
-  const taken = await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  const taken = await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: created._id as Id<"requests">,
   });
   expect(taken.status).toBe("under_review");
 
   // 3. El Profesional pide información adicional con motivo
-  const updated = await asProfessional.mutation(
+  const updated = await asProfessional.action(
     api.presentation.requests.requestAdditionalInformation,
     { requestId: created._id as Id<"requests">, reason: "Falta el horario disponible" },
   );
@@ -757,8 +757,8 @@ test("Profesional pide información adicional en solicitud en revisión", async 
 
   // El Profesional toma (inicia revisión) y pide información con motivo
   const asProfessional = t.withIdentity(identityFor("ti9-pro-3", "ti9-pro-3@uct.cl"));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId });
-  const updated = await asProfessional.mutation(
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  const updated = await asProfessional.action(
     api.presentation.requests.requestAdditionalInformation,
     { requestId, reason: "Falta el horario disponible" },
   );
@@ -783,11 +783,11 @@ test("Profesional pide información adicional en solicitud en revisión", async 
     status: "received",
     accessNeeds: "Otra necesidad ficticia",
   });
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: pendingId,
   });
   await expect(
-    asProfessional.mutation(api.presentation.requests.requestAdditionalInformation, {
+    asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
       requestId: pendingId,
       reason: "  ",
     }),
@@ -808,7 +808,7 @@ test("Pedir información se deniega sin Profesional vigente o en estado inválid
 
   // Sin identidad no se opera
   await expect(
-    t.mutation(api.presentation.requests.requestAdditionalInformation, {
+    t.action(api.presentation.requests.requestAdditionalInformation, {
       requestId: receivedId,
       reason: "Falta el horario disponible",
     }),
@@ -817,7 +817,7 @@ test("Pedir información se deniega sin Profesional vigente o en estado inválid
   // Un Estudiante no pide información adicional
   const asStudent = t.withIdentity(identityFor("ti9-est-5", "ti9-est-5@alu.uct.cl"));
   await expect(
-    asStudent.mutation(api.presentation.requests.requestAdditionalInformation, {
+    asStudent.action(api.presentation.requests.requestAdditionalInformation, {
       requestId: receivedId,
       reason: "Falta el horario disponible",
     }),
@@ -847,7 +847,7 @@ test("Otro Profesional sin toma recibe denegación sin modificar estado", async 
   // Profesional vigente pero sin toma explícita: denegado sin cambios
   const asStranger = t.withIdentity(identityFor("ti9-pro-11", "ti9-pro-11@uct.cl"));
   await expect(
-    asStranger.mutation(api.presentation.requests.requestAdditionalInformation, {
+    asStranger.action(api.presentation.requests.requestAdditionalInformation, {
       requestId,
       reason: "Falta el horario disponible",
     }),
@@ -890,7 +890,7 @@ test("TI2-140: la cuenta de prueba no opera solicitudes por ninguna vía", async
     ),
   ).toEqual(UNAUTHORIZED);
   expect(
-    await publicErrorOf(asTest.mutation(api.presentation.requests.takeRequest, { requestId })),
+    await publicErrorOf(asTest.action(api.presentation.requests.takeRequest, { requestId })),
   ).toEqual(UNAUTHORIZED);
   expect(
     await publicErrorOf(
@@ -901,7 +901,7 @@ test("TI2-140: la cuenta de prueba no opera solicitudes por ninguna vía", async
   ).toEqual(UNAUTHORIZED);
   expect(
     await publicErrorOf(
-      asTest.mutation(api.presentation.requests.acceptRequest, {
+      asTest.action(api.presentation.requests.acceptRequest, {
         requestId,
         objective: "Objetivo ficticio",
       }),
@@ -1049,7 +1049,7 @@ async function publicErrorOf(promise: Promise<unknown>) {
 const UNAUTHORIZED = { code: "unauthorized", message: "No autorizado" };
 
 function cancelAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">, reason: string) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.cancelRequest, {
+  return sessionOf(t, identity).action(api.presentation.requests.cancelRequest, {
     requestId,
     reason,
   });
@@ -1213,10 +1213,10 @@ test("TI2-85: el Profesional con toma cierra sin acompañamiento desde revisión
   const asProfessional = t.withIdentity(identityOf("ti85-pro-2"));
 
   // En revisión: registrar, tomar y cerrar por la vía pública
-  const reviewed = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const reviewed = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Necesidad de acceso ficticia",
   });
-  await asProfessional.mutation(api.presentation.requests.takeRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: reviewed._id,
   });
   const closed = await closeAs(
@@ -1257,11 +1257,11 @@ test("TI2-85: el Profesional con toma cierra sin acompañamiento desde revisión
   expect(take).toHaveLength(1);
 
   // En espera: tras pedir información también se puede cerrar
-  const waiting = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const waiting = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Otra necesidad ficticia",
   });
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId: waiting._id });
-  await asProfessional.mutation(api.presentation.requests.requestAdditionalInformation, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId: waiting._id });
+  await asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
     requestId: waiting._id,
     reason: "Falta el horario en que puedes asistir",
   });
@@ -1455,7 +1455,7 @@ test("TI2-141: tras cancelar, el listado del Estudiante y el del Profesional con
  */
 
 function respondAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">, response: string) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.respondToInformationRequest, {
+  return sessionOf(t, identity).action(api.presentation.requests.respondToInformationRequest, {
     requestId,
     response,
   });
@@ -1477,10 +1477,10 @@ test("TI2-141: el Estudiante responde lo pedido y la solicitud vuelve a revisió
 
   const created = await t
     .withIdentity(student)
-    .mutation(api.presentation.requests.createRequest, { accessNeeds: "Necesidad ficticia" });
+    .action(api.presentation.requests.createRequest, { accessNeeds: "Necesidad ficticia" });
   const requestId = created._id;
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId });
-  await asProfessional.mutation(api.presentation.requests.requestAdditionalInformation, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  await asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
     requestId,
     reason: "Falta el horario en que puedes asistir",
   });
@@ -1519,7 +1519,7 @@ test("TI2-141: el Estudiante responde lo pedido y la solicitud vuelve a revisió
 
   // El Profesional retoma: vuelve a pedir y el detalle muestra solo el pedido
   // nuevo, sin la respuesta al anterior, para que no parezca respondido
-  await asProfessional.mutation(api.presentation.requests.requestAdditionalInformation, {
+  await asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
     requestId,
     reason: "Indica también la modalidad",
   });
@@ -1538,7 +1538,7 @@ test("TI2-141: el Estudiante responde lo pedido y la solicitud vuelve a revisió
   }
 
   // Tras la segunda respuesta se acepta y abre un solo acompañamiento
-  await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId,
     objective: "Objetivo ficticio",
   });
@@ -1658,7 +1658,7 @@ test("TI2-141: la razón de cierre llega al detalle del Estudiante y los textos 
   await seedTake(t, requestId, proId);
   await t
     .withIdentity(professional)
-    .mutation(api.presentation.requests.requestAdditionalInformation, {
+    .action(api.presentation.requests.requestAdditionalInformation, {
       requestId,
       reason: "Pedido ficticio",
     });
@@ -1714,7 +1714,7 @@ const FULL_SUBMISSION = {
  * forma a propósito: son los casos que el validador o Aplicación rechazan.
  */
 function submitAs(t: SchemaTest, identity: Identity, changes: Record<string, unknown> = {}) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.createRequest, {
+  return sessionOf(t, identity).action(api.presentation.requests.createRequest, {
     ...FULL_SUBMISSION,
     ...changes,
   } as typeof FULL_SUBMISSION);
@@ -1734,10 +1734,7 @@ test("TI2-141: el envío completo guarda todos sus campos recortados y su proced
   const studentId = await seedProfile(t, "ti141-env-1", "student");
   const asStudent = t.withIdentity(identityOf("ti141-env-1"));
 
-  const created = await asStudent.mutation(
-    api.presentation.requests.createRequest,
-    FULL_SUBMISSION,
-  );
+  const created = await asStudent.action(api.presentation.requests.createRequest, FULL_SUBMISSION);
   // La respuesta pública conserva sus cinco campos, con el texto unido derivado
   expect(Object.keys(created).sort()).toEqual([
     "_id",
@@ -1773,8 +1770,8 @@ test("TI2-165: sin clave de idempotencia, cada envío completo crea su solicitud
   const studentId = await seedProfile(t, "ti141-env-2", "student");
   const asStudent = t.withIdentity(identityOf("ti141-env-2"));
 
-  const first = await asStudent.mutation(api.presentation.requests.createRequest, FULL_SUBMISSION);
-  const second = await asStudent.mutation(api.presentation.requests.createRequest, FULL_SUBMISSION);
+  const first = await asStudent.action(api.presentation.requests.createRequest, FULL_SUBMISSION);
+  const second = await asStudent.action(api.presentation.requests.createRequest, FULL_SUBMISSION);
   expect(second._id).not.toBe(first._id);
   expect(await requestsOf(t, studentId)).toHaveLength(2);
 
@@ -1869,7 +1866,7 @@ test("TI2-141: las necesidades como texto con un solo campo de la forma completa
   for (const [field, value] of Object.entries(fullFields)) {
     expect(
       await publicErrorOf(
-        asStudent.mutation(api.presentation.requests.createRequest, {
+        asStudent.action(api.presentation.requests.createRequest, {
           accessNeeds: "Texto suelto",
           [field]: value,
         }),
@@ -1894,7 +1891,7 @@ test("TI2-141: el envío no admite RUT, diagnóstico ni campos fuera del contrat
   for (const identity of [null, identityOf("ti141-env-pro")]) {
     expect(
       await publicErrorOf(
-        sessionOf(t, identity).mutation(api.presentation.requests.createRequest, FULL_SUBMISSION),
+        sessionOf(t, identity).action(api.presentation.requests.createRequest, FULL_SUBMISSION),
       ),
     ).toEqual(UNAUTHORIZED);
   }
@@ -1976,7 +1973,7 @@ test("TI2-141: los rechazos de las operaciones nuevas llegan como error público
     cancelAs(t, professional, waiting, "Motivo"),
     closeAs(t, student, waiting, "Motivo"),
     respondAs(t, professional, waiting, "Respuesta"),
-    t.withIdentity(student).mutation(api.presentation.requests.takeRequest, { requestId: waiting }),
+    t.withIdentity(student).action(api.presentation.requests.takeRequest, { requestId: waiting }),
   ]) {
     expect(await publicErrorOf(promise)).toEqual(UNAUTHORIZED);
   }
@@ -1985,7 +1982,7 @@ test("TI2-141: los rechazos de las operaciones nuevas llegan como error público
   // y rechaza el texto con los códigos `access_needs_*`, sin escribir
   const legacy = (identity: Identity, accessNeeds: string) =>
     publicErrorOf(
-      sessionOf(t, identity).mutation(api.presentation.requests.createRequest, { accessNeeds }),
+      sessionOf(t, identity).action(api.presentation.requests.createRequest, { accessNeeds }),
     );
   expect(await legacy(professional, "Texto ficticio")).toEqual(UNAUTHORIZED);
   expect(await legacy(null, " ")).toEqual(UNAUTHORIZED);
@@ -2012,9 +2009,9 @@ test("TI2-181: pedir información y aceptar rechazan con el contrato común sin 
   await seedTake(t, reviewing, professionalId);
   await seedTake(t, closed, professionalId);
   const askFor = (requestId: Id<"requests">, reason: string, as = asProfessional) =>
-    as.mutation(api.presentation.requests.requestAdditionalInformation, { requestId, reason });
+    as.action(api.presentation.requests.requestAdditionalInformation, { requestId, reason });
   const accept = (requestId: Id<"requests">, objective: string, as = asProfessional) =>
-    as.mutation(api.presentation.requests.acceptRequest, { requestId, objective });
+    as.action(api.presentation.requests.acceptRequest, { requestId, objective });
   const before = await snapshotOf(t, reviewing);
   const closedBefore = await snapshotOf(t, closed);
 
@@ -2185,7 +2182,7 @@ function referAs(
 }
 
 function acceptAs(t: SchemaTest, identity: Identity, requestId: Id<"requests">) {
-  return sessionOf(t, identity).mutation(api.presentation.requests.acceptRequest, {
+  return sessionOf(t, identity).action(api.presentation.requests.acceptRequest, {
     requestId,
     objective: "Objetivo ficticio",
   });
@@ -2396,7 +2393,7 @@ test("TI2-143: una derivación de entrada no abre acompañamiento sin contacto y
     provenance: { channel: "official_channel", registeredBy: proId, receivedAt: 2000 },
     incomingReferral: { originUnit: "Unidad ficticia de origen", referredAt: 2000 },
   });
-  await sessionOf(t, pro).mutation(api.presentation.requests.takeRequest, { requestId });
+  await sessionOf(t, pro).action(api.presentation.requests.takeRequest, { requestId });
 
   // Sin contacto ni aceptación, aceptar la solicitud no abre nada
   const untouched = await fullSnapshotOf(t, requestId);
@@ -2666,11 +2663,11 @@ test("TI2-143: una solicitud derivada es terminal: no admite ningún paso más",
     referAs(t, pro, requestId),
     contactAs(t, pro, requestId),
     referralAcceptanceAs(t, pro, requestId),
-    sessionOf(t, pro).mutation(api.presentation.requests.requestAdditionalInformation, {
+    sessionOf(t, pro).action(api.presentation.requests.requestAdditionalInformation, {
       requestId,
       reason: "Motivo ficticio",
     }),
-    sessionOf(t, pro).mutation(api.presentation.requests.takeRequest, { requestId }),
+    sessionOf(t, pro).action(api.presentation.requests.takeRequest, { requestId }),
     cancelAs(t, student, requestId, "Motivo ficticio"),
     respondAs(t, student, requestId, "Respuesta ficticia"),
   ]) {

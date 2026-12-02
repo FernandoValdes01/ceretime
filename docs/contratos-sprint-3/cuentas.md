@@ -10,12 +10,14 @@ Fuente: `CONTEXT.md` (Administrador sin acceso irrestricto, Practicante con asig
 | `presentation/accounts.getAccount` | `userId` | Detalle mínimo de la cuenta | Administrador vigente, solo personal | `unauthorized`; el `_id` de estudiante o practicante se deniega igual que uno inexistente |
 | `presentation/accounts.listAccountEnablements` | `userId`, `paginationOpts` (`numItems` entero entre 1 y 100) | Página del historial de habilitaciones y revocaciones (TI4-84) | Administrador vigente, solo personal | `unauthorized`, igual que `getAccount` |
 
-## Mutations públicas
+## Actions públicas
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
 | `presentation/accounts.enableAccount` | `userId` | `{ userId }` habilitado | Administrador vigente, objetivo profesional o administrador de personal, pendiente o revocado | `unauthorized` sin permiso o con objetivo inexistente o fuera de esta vía; `conflict` con tránsito inválido |
 | `presentation/accounts.revokeAccount` | `userId`, `reason?` (hasta 500 caracteres) | `{ userId }` revocado | Administrador vigente, objetivo profesional o administrador habilitado | `unauthorized` sin permiso o con objetivo inexistente o fuera de esta vía; `account_fields_invalid` con un motivo de más de 500 caracteres; `conflict` con tránsito inválido o auto-revocación |
+
+Desde TI2-190, `enableAccount` y `revokeAccount` se publican como `action` para persistir los rechazos (`denied`) en `appointmentAuditEvents` antes de responder `unauthorized`; Web y Mobile las invocan con `useAction` y `client.action`.
 
 ## Detalle mínimo y resultados
 
@@ -81,7 +83,7 @@ Los errores usan el contrato común de TI2-88 (`ConvexError({ code, message })`)
 ## Ejemplos para Web y Mobile
 
 ```ts
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useAction, usePaginatedQuery } from "convex/react";
 import { api } from "./_generated/api";
 
 const { results, status, loadMore } = usePaginatedQuery(
@@ -90,10 +92,10 @@ const { results, status, loadMore } = usePaginatedQuery(
   { initialNumItems: 20 },
 );
 
-const enableAccount = useMutation(api.presentation.accounts.enableAccount);
+const enableAccount = useAction(api.presentation.accounts.enableAccount);
 const { userId } = await enableAccount({ userId: targetId });
 
-const revokeAccount = useMutation(api.presentation.accounts.revokeAccount);
+const revokeAccount = useAction(api.presentation.accounts.revokeAccount);
 await revokeAccount({ userId: targetId });
 ```
 

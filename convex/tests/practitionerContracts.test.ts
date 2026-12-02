@@ -71,7 +71,7 @@ async function registerOwnRequest(
   accessNeeds = "Necesidad de acceso ficticia",
 ) {
   const asStudent = t.withIdentity(identityFor(studentSubject, `${studentSubject}@alu.uct.cl`));
-  return await asStudent.mutation(api.presentation.requests.createRequest, {
+  return await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds,
   });
 }
@@ -107,8 +107,8 @@ async function seedCriticalPathWithIntern(t: ReturnType<typeof convexTest>, pref
   const created = await registerOwnRequest(t, studentSubject);
   const requestId = created._id as Id<"requests">;
   const asProfessional = t.withIdentity(identityFor(proSubject, `${proSubject}@uct.cl`));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId });
-  const opened = await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId,
     objective: "Objetivo ficticio de la ruta crítica",
   });
@@ -464,8 +464,8 @@ test("apertura única no duplica ante aceptación repetida", async () => {
   const created = await registerOwnRequest(t, studentSubject);
   const requestId = created._id as Id<"requests">;
   const asProfessional = t.withIdentity(identityFor(proSubject, `${proSubject}@uct.cl`));
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId });
-  const opened = await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId,
     objective: "Objetivo ficticio de apertura única",
   });
@@ -473,7 +473,7 @@ test("apertura única no duplica ante aceptación repetida", async () => {
 
   // TI2-181: la repetición es `conflict` del contrato común y no trae datos de la solicitud
   const repeat = await contractRejectionOf(
-    asProfessional.mutation(api.presentation.requests.acceptRequest, {
+    asProfessional.action(api.presentation.requests.acceptRequest, {
       requestId,
       objective: "Otro objetivo ficticio",
     }),

@@ -2,14 +2,17 @@ import { v } from "convex/values";
 import {
   enableInternAccount,
   enableInternByProfessional,
+  enableStaffAccount,
   enableTestProfessionalAccount,
   ensureBootstrapAdmin as ensureBootstrapAdminUseCase,
+  revokeStaffAccount,
 } from "../application/accounts/enablement";
 import { recordOperationAudit } from "../application/audit/recorder";
 import { reclassifyStudentUseCase } from "../application/accounts/reclassify_student";
 import { internalMutation } from "../_generated/server";
 import { accountStore, studentReclassificationStore } from "../infrastructure/accounts/repository";
 import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
+import { requestStore } from "../infrastructure/requests/repository";
 import { identityFromTokenIdentifier } from "../application/audit/identity";
 
 /**
@@ -136,6 +139,66 @@ export const enableTestProfessionalAudited = internalMutation({
         {
           tokenIdentifier: args.tokenIdentifier,
           action: "account:enabled",
+          resourceType: "account",
+          resourceId: result.data.userId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Habilita una cuenta profesional o administrativa y audita el éxito en la misma transacción. */
+export const enableAccountAudited = internalMutation({
+  args: { tokenIdentifier: v.union(v.string(), v.null()), userId: v.id("users") },
+  returns: auditedAccountResultValidator,
+  handler: async (ctx, args) => {
+    const result = await enableStaffAccount(
+      accountStore(ctx),
+      identityFromTokenIdentifier(args.tokenIdentifier),
+      { userId: args.userId },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "account:enabled",
+          resourceType: "account",
+          resourceId: result.data.userId,
+          result: "succeeded",
+        },
+      );
+    }
+    return result;
+  },
+});
+
+/** Revoca una cuenta profesional o administrativa y audita el éxito en la misma transacción. */
+export const revokeAccountAudited = internalMutation({
+  args: {
+    tokenIdentifier: v.union(v.string(), v.null()),
+    userId: v.id("users"),
+    reason: v.optional(v.string()),
+  },
+  returns: auditedAccountResultValidator,
+  handler: async (ctx, args) => {
+    const result = await revokeStaffAccount(
+      accountStore(ctx),
+      identityFromTokenIdentifier(args.tokenIdentifier),
+      {
+        userId: args.userId,
+        ...(args.reason === undefined ? {} : { reason: args.reason }),
+      },
+      { requests: requestStore(ctx) },
+    );
+    if (result.status === "ok") {
+      await recordOperationAudit(
+        { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+        {
+          tokenIdentifier: args.tokenIdentifier,
+          action: "account:revoked",
           resourceType: "account",
           resourceId: result.data.userId,
           result: "succeeded",

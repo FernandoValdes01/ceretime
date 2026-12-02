@@ -150,7 +150,7 @@ test("el detalle entrega claves exactas con auditoría y deniega cuentas fuera d
   });
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-2", "adm2@uct.cl"));
-  await asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: pro.id });
+  await asAdmin.action(api.presentation.accounts.enableAccount, { userId: pro.id });
   const detail = await asAdmin.query(api.presentation.accounts.getAccount, { userId: pro.id });
   expect(detail.email).toBe("pro2@uct.cl");
   expect(detail.enabledBy).toEqual(admin.id);
@@ -231,12 +231,12 @@ test("otros roles, anónimo y administrador inhabilitado no administran cuentas"
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asStudent.mutation(api.presentation.accounts.enableAccount, { userId: target.id }),
+    asStudent.action(api.presentation.accounts.enableAccount, { userId: target.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
   await expectPublicError(
-    asStudent.mutation(api.presentation.accounts.revokeAccount, { userId: target.id }),
+    asStudent.action(api.presentation.accounts.revokeAccount, { userId: target.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
@@ -317,7 +317,7 @@ test("habilita profesional de personal con actor y fecha y rechaza practicante",
   });
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-7", "adm7@uct.cl"));
-  const enabled = await asAdmin.mutation(api.presentation.accounts.enableAccount, {
+  const enabled = await asAdmin.action(api.presentation.accounts.enableAccount, {
     userId: pro.id,
   });
   expect(enabled).toEqual({ userId: pro.id });
@@ -329,7 +329,7 @@ test("habilita profesional de personal con actor y fecha y rechaza practicante",
   expect(typeof stored?.enabledAt).toBe("number");
 
   await expectPublicError(
-    asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: intern.id }),
+    asAdmin.action(api.presentation.accounts.enableAccount, { userId: intern.id }),
     UNAUTHORIZED.code,
     UNAUTHORIZED.message,
   );
@@ -353,7 +353,7 @@ test("el profesional de prueba no se habilita por esta vía general", async () =
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-8", "adm8@uct.cl"));
   await expectPublicError(
-    asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: testPro.id }),
+    asAdmin.action(api.presentation.accounts.enableAccount, { userId: testPro.id }),
     "conflict",
     "El objetivo debe tener correo institucional de personal.",
   );
@@ -387,7 +387,7 @@ test("habilita administrador con correo de personal y rechaza el resto", async (
   });
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-9", "adm9@uct.cl"));
-  await asAdmin.mutation(api.presentation.accounts.enableAccount, {
+  await asAdmin.action(api.presentation.accounts.enableAccount, {
     userId: pendingAdmin.id,
   });
   const stored = await t.run(async (ctx) => {
@@ -396,7 +396,7 @@ test("habilita administrador con correo de personal y rechaza el resto", async (
   expect(stored?.institutionalStatus).toBe("enabled");
 
   await expectPublicError(
-    asAdmin.mutation(api.presentation.accounts.enableAccount, {
+    asAdmin.action(api.presentation.accounts.enableAccount, {
       userId: studentAdmin.id,
     }),
     "conflict",
@@ -407,7 +407,7 @@ test("habilita administrador con correo de personal y rechaza el resto", async (
     return await ctx.db.get(pendingAdmin.id);
   });
   await expectPublicError(
-    asAdmin.mutation(api.presentation.accounts.enableAccount, {
+    asAdmin.action(api.presentation.accounts.enableAccount, {
       userId: pendingAdmin.id,
     }),
     "conflict",
@@ -435,7 +435,7 @@ test("revoca profesional habilitado y deja de operar en la petición siguiente",
   });
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-12", "adm12@uct.cl"));
-  const revoked = await asAdmin.mutation(api.presentation.accounts.revokeAccount, {
+  const revoked = await asAdmin.action(api.presentation.accounts.revokeAccount, {
     userId: pro.id,
   });
   expect(revoked).toEqual({ userId: pro.id });
@@ -455,7 +455,7 @@ test("revoca profesional habilitado y deja de operar en la petición siguiente",
     }),
   ).rejects.toThrow("No autorizado");
 
-  await asAdmin.mutation(api.presentation.accounts.enableAccount, { userId: pro.id });
+  await asAdmin.action(api.presentation.accounts.enableAccount, { userId: pro.id });
   const reenabled = await t.run(async (ctx) => {
     return await ctx.db.get(pro.id);
   });
@@ -501,7 +501,7 @@ test("revoca a otro administrador y el revocado deja de operar", async () => {
   });
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-13", "adm13@uct.cl"));
-  await asAdmin.mutation(api.presentation.accounts.revokeAccount, { userId: second.id });
+  await asAdmin.action(api.presentation.accounts.revokeAccount, { userId: second.id });
   const stored = await t.run(async (ctx) => {
     return await ctx.db.get(second.id);
   });
@@ -533,12 +533,12 @@ test("no permite auto-revocarse ni revocar una cuenta pendiente, sin escribir", 
 
   const asAdmin = t.withIdentity(identityFor("ti2-137-adm-15", "adm15@uct.cl"));
   await expectPublicError(
-    asAdmin.mutation(api.presentation.accounts.revokeAccount, { userId: admin.id }),
+    asAdmin.action(api.presentation.accounts.revokeAccount, { userId: admin.id }),
     "conflict",
     "No puedes revocar tu propia cuenta.",
   );
   await expectPublicError(
-    asAdmin.mutation(api.presentation.accounts.revokeAccount, { userId: pending.id }),
+    asAdmin.action(api.presentation.accounts.revokeAccount, { userId: pending.id }),
     "conflict",
     "La cuenta no está habilitada.",
   );

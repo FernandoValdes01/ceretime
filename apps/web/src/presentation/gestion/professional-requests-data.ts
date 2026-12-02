@@ -1,4 +1,4 @@
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
@@ -8,7 +8,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 /**
  * Lecturas y escrituras de solicitudes del Profesional (TI2-91/92/157/158).
  *
- * Cableado delgado, un hook por recurso: consume solo queries/mutations públicas
+ * Cableado delgado, un hook por recurso: consume solo queries y acciones públicas
  * ya existentes. Cada query responde `undefined` mientras carga y la
  * autorización vive en Convex. Separarlas permite que la bandeja y las
  * tomadas carguen y fallen por su cuenta.
@@ -36,25 +36,25 @@ export function useRequestDetail(requestId: string) {
   });
 }
 
-/** Mutación para tomar una solicitud (TI2-92). */
+/** Acción para tomar una solicitud (TI2-92, TI2-190). */
 export function useTakeRequest() {
-  return useMutation(api.presentation.requests.takeRequest);
+  return useAction(api.presentation.requests.takeRequest);
 }
 
-/** Mutación para pedir información adicional (TI2-92). */
+/** Acción para pedir información adicional (TI2-92, TI2-190). */
 export function useRequestAdditionalInformation() {
-  return useMutation(api.presentation.requests.requestAdditionalInformation);
+  return useAction(api.presentation.requests.requestAdditionalInformation);
 }
 
 /**
- * Mutación para aceptar y abrir el acompañamiento (TI2-157). El Backend
+ * Acción para aceptar y abrir el acompañamiento (TI2-157, TI2-190). El Backend
  * rechaza repetirla sin abrir otro acompañamiento.
  */
 export function useAcceptRequest() {
-  return useMutation(api.presentation.requests.acceptRequest);
+  return useAction(api.presentation.requests.acceptRequest);
 }
 
-/** Mutación para cerrar sin acompañamiento con una razón (TI2-157). */
+/** Acción para cerrar sin acompañamiento con una razón (TI2-157, TI2-176). */
 export function useCloseRequestWithoutAccompaniment() {
   return useAction(api.presentation.requests.closeRequestWithoutAccompaniment);
 }

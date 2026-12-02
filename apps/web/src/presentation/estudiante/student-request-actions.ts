@@ -1,4 +1,4 @@
-import { useConvexConnectionState, useMutation } from "convex/react";
+import { useAction, useConvexConnectionState } from "convex/react";
 // Provisorio (TI2-3): importa los tipos generados por ruta relativa hasta que
 // el monorepo defina el alias o paquete interno compartido.
 import { api } from "../../../../../convex/_generated/api";
@@ -22,7 +22,7 @@ import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
  * servidor o un código que la Web no espera) es recuperable con mensaje
  * propio. Nunca se muestra `error.message` del SDK.
  *
- * Una red caída no llega como fallo: Convex guarda la mutación y la reenvía
+ * Una red caída no llega como fallo: Convex guarda la acción y la reenvía
  * cuando vuelve la conexión, así que la promesa queda pendiente. Por eso la
  * pantalla consulta `useBackendConnected` para avisar la espera en vez de
  * esperar un rechazo.
@@ -60,7 +60,7 @@ export function toOwnRequestActionFailure(
   return { status: "failed" };
 }
 
-/** Desenlace de una mutación: `done` solo si se resolvió; cualquier rechazo se traduce. */
+/** Desenlace de una acción: `done` solo si se resolvió; cualquier rechazo se traduce. */
 export async function toOutcome(operation: Promise<unknown>): Promise<OwnRequestActionOutcome> {
   try {
     await operation;
@@ -78,7 +78,7 @@ export function useCancelOwnRequest(): (
   requestId: Id<"requests">,
   reason: string,
 ) => Promise<OwnRequestActionOutcome> {
-  const cancelRequest = useMutation(api.presentation.requests.cancelRequest);
+  const cancelRequest = useAction(api.presentation.requests.cancelRequest);
   return (requestId, reason) => toOutcome(cancelRequest({ requestId, reason }));
 }
 
@@ -86,7 +86,7 @@ export function useRespondToInformationRequest(): (
   requestId: Id<"requests">,
   response: string,
 ) => Promise<OwnRequestActionOutcome> {
-  const respond = useMutation(api.presentation.requests.respondToInformationRequest);
+  const respond = useAction(api.presentation.requests.respondToInformationRequest);
   return (requestId, response) => toOutcome(respond({ requestId, response }));
 }
 

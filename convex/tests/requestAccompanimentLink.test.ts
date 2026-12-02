@@ -66,12 +66,12 @@ async function acceptOwnRequest(t: TestConvex) {
   const professionalId = await seedUser(t, "ti183-pro", "professional");
   const asStudent = t.withIdentity(identityFor("ti183-est"));
   const asProfessional = t.withIdentity(identityFor("ti183-pro"));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Necesidad de acceso ficticia",
   });
   const requestId = created._id as Id<"requests">;
-  await asProfessional.mutation(api.presentation.requests.takeRequest, { requestId });
-  const opened = await asProfessional.mutation(api.presentation.requests.acceptRequest, {
+  await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
     requestId,
     objective: "Objetivo ficticio",
   });
@@ -110,7 +110,7 @@ test("TI2-183: una solicitud sin aceptar no entrega accompanimentId", async () =
   const t = convexTest(schema, modules);
   await seedUser(t, "ti183-est-pending", "student");
   const asStudent = t.withIdentity(identityFor("ti183-est-pending"));
-  const created = await asStudent.mutation(api.presentation.requests.createRequest, {
+  const created = await asStudent.action(api.presentation.requests.createRequest, {
     accessNeeds: "Necesidad de acceso ficticia",
   });
 

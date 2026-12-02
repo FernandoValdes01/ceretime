@@ -60,7 +60,7 @@ const registerOfficialMock = vi.fn();
 /** Denegación del contrato común (TI2-181), tal como la entrega el SDK. */
 const UNAUTHORIZED_ERROR = new ConvexError({ code: "unauthorized", message: "No autorizado" });
 /** Error del SDK con texto técnico: nunca debe llegar a la pantalla. */
-const SDK_ERROR = new Error("[CONVEX M(presentation/requests:acceptRequest)] Server Error");
+const SDK_ERROR = new Error("[CONVEX A(presentation/requests:acceptRequest)] Server Error");
 
 let mockedSession: WebSessionState;
 let mockedPair:
