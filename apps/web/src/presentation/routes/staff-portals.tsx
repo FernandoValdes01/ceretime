@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { Icon } from "../shared/icon.tsx";
 import { AppShell } from "./app-shell.tsx";
+import { PORTAL_NAVIGATION } from "./navigation.ts";
 
 /**
  * Portales del personal con cuenta institucional (TI2-20, TI2-103, TI2-04,
@@ -32,57 +34,62 @@ export function AdminLayout() {
 }
 
 /**
- * El inicio enlaza las secciones que ya existen (TI4-91 y TI4-70): antes las
- * anunciaba como futuras. El orden y los nombres son los de la navegación.
+ * Inicio de Administración (TI4-91, TI4-70, TI2-177): enlaza las secciones que
+ * ya existen, cada una en una tarjeta con su ícono y una frase. Destinos,
+ * nombres, íconos y orden salen de `navigation.ts`. El trabajo de
+ * Administración se reparte entre herramientas sin una agenda diaria, así que
+ * su inicio orienta entre ellas; los inicios del Profesional y del
+ * Practicante resumen su trabajo pendiente en `professional-home.tsx`.
  */
-export function ProfessionalHome() {
-  return (
-    <section aria-labelledby="professional-home-title">
-      <h1 id="professional-home-title">Portal del Profesional</h1>
-      <ul>
-        <li>
-          Revisa, toma y responde las solicitudes desde{" "}
-          <Link to="/profesional/solicitudes">Solicitudes</Link>.
-        </li>
-        <li>
-          Consulta tus acompañamientos y registra su seguimiento desde{" "}
-          <Link to="/profesional/acompanamientos">Acompañamientos</Link>.
-        </li>
-        <li>
-          Habilita practicantes desde <Link to="/profesional/practicantes">Practicantes</Link>; la
-          asignación se hace en el detalle de cada acompañamiento.
-        </li>
-        <li>
-          Revisa tus atenciones desde <Link to="/profesional/agenda">Agenda</Link> y publica tus
-          horarios desde <Link to="/profesional/disponibilidad">Disponibilidad</Link>.
-        </li>
-      </ul>
-    </section>
-  );
-}
 
-export function PractitionerHome() {
-  return (
-    <section aria-labelledby="practitioner-home-title">
-      <h1 id="practitioner-home-title">Portal del Practicante</h1>
-      <p>
-        Consulta en solo lectura tus acompañamientos asignados desde{" "}
-        <Link to="/practicante/acompanamientos">Acompañamientos</Link>.
-      </p>
-    </section>
-  );
-}
+/** Qué se hace en cada sección; la clave es la ruta de la navegación. */
+const SECTION_DESCRIPTIONS: Record<string, string> = {
+  "/administrador/cuentas": "Gestiona las cuentas del personal.",
+  "/administrador/espacios": "Administra los espacios de atención y sus condiciones de acceso.",
+  "/administrador/privacidad": "Atiende las solicitudes de privacidad y su plazo.",
+  "/administrador/reportes": "Consulta y exporta los indicadores agregados.",
+  "/administrador/auditoria": "Revisa la bitácora de eventos.",
+};
+
+const FOCUS =
+  "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 export function AdminHome() {
+  const navigation = PORTAL_NAVIGATION.admin;
+  const titleId = "admin-home-title";
+  const sections = navigation.items.filter((item) => item.to !== navigation.brandHome);
   return (
-    <section aria-labelledby="admin-home-title">
-      <h1 id="admin-home-title">Portal de Administración</h1>
-      <p>
-        Gestiona las cuentas del personal desde <Link to="/administrador/cuentas">Cuentas</Link>,
-        los espacios de atención desde <Link to="/administrador/espacios">Espacios</Link>, los
-        indicadores agregados desde <Link to="/administrador/reportes">Reportes</Link> y la bitácora
-        de eventos desde <Link to="/administrador/auditoria">Auditoría</Link>.
-      </p>
+    <section aria-labelledby={titleId} className="flex flex-col gap-6 text-left">
+      <div className="flex flex-col gap-1">
+        <h1 id={titleId} className="m-0">
+          {navigation.title}
+        </h1>
+        <p className="m-0 text-on-surface-variant">Elige la sección con la que quieres trabajar.</p>
+      </div>
+      <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {sections.map((item) => (
+          <li
+            key={item.to}
+            className="relative flex h-full gap-4 rounded-xl border border-border-low bg-surface-container-lowest p-5 hover:border-outline"
+          >
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-[0.75rem] bg-surface-container text-primary">
+              <Icon name={item.icon} className="size-6" />
+            </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              {/* El enlace se nombra solo con la sección y cubre toda la
+                  tarjeta con su pseudo-elemento: la frase queda fuera del
+                  nombre accesible. */}
+              <Link
+                to={item.to}
+                className={`w-fit rounded-[0.5rem] text-lg font-semibold text-primary underline underline-offset-4 after:absolute after:inset-0 after:rounded-xl after:content-[''] ${FOCUS}`}
+              >
+                {item.label}
+              </Link>
+              <span className="text-on-surface-variant">{SECTION_DESCRIPTIONS[item.to]}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-login.ts";
 import { authClient } from "../../infrastructure/auth/auth-client.ts";
 import { AccessibilityMenu } from "../accessibility/AccessibilityMenu.tsx";
 import { clearAllRequestDrafts } from "../estudiante/student-request-draft.ts";
+import { Icon } from "../shared/icon.tsx";
 import { PORTAL_NAVIGATION, type PortalArea } from "./navigation.ts";
 import "./app-shell.css";
 
@@ -76,8 +77,20 @@ function ShellNav({
   navigation: (typeof PORTAL_NAVIGATION)[PortalArea];
   sidebar?: boolean;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+  const pathname = useLocation({ select: (location) => location.pathname });
+
+  // En móvil la navegación se desliza en una fila (TI2-177): al cambiar de
+  // sección, la actual se desplaza a la vista para que no quede oculta.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
+
   return (
     <nav
+      ref={navRef}
       aria-label={navigation.title}
       className={sidebar ? "app-shell__nav app-shell__nav--sidebar" : "app-shell__nav"}
     >
@@ -88,6 +101,7 @@ function ShellNav({
           activeOptions={{ exact: item.exact, includeSearch: false }}
           activeProps={{ "aria-current": "page" }}
         >
+          <Icon name={item.icon} />
           {item.label}
         </Link>
       ))}
@@ -188,7 +202,6 @@ export function AppShell({ area, children }: { area: PortalArea; children?: Reac
         <div className="app-shell__bar">
           <ShellBrand navigation={navigation} />
           <div className="app-shell__actions">
-            <ShellNav navigation={navigation} />
             <ShellActions
               signingOut={signingOut}
               signOutError={signOutError}
@@ -196,12 +209,14 @@ export function AppShell({ area, children }: { area: PortalArea; children?: Reac
             />
           </div>
         </div>
+        {/* Fila propia para la navegación (TI2-177): el mockup deja solo
+            marca y dos acciones arriba, y los portales tienen hasta siete
+            secciones que no caben junto a ellas sin amontonarse. */}
+        <div className="app-shell__navbar">
+          <ShellNav navigation={navigation} />
+        </div>
       </header>
-      <main
-        id="contenido"
-        className={area === "student" ? "app-shell__main" : "app-shell__main app-shell__main--wide"}
-        tabIndex={-1}
-      >
+      <main id="contenido" className="app-shell__main" tabIndex={-1}>
         {children ?? <Outlet />}
       </main>
     </div>
