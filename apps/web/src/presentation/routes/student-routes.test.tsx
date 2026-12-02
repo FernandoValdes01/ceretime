@@ -252,7 +252,7 @@ describe("pie de página institucional del portal del Estudiante (TI2-188)", () 
     mockedSession = ESTUDIANTE;
     renderAt("/estudiante");
 
-    await screen.findByRole("heading", { name: "Portal del Estudiante" });
+    await screen.findByRole("heading", { name: STUDENT_PORTAL_HEADING });
     const footer = screen.getByRole("contentinfo", { name: "Información de contacto de CERETI" });
     const scope = within(footer);
 
