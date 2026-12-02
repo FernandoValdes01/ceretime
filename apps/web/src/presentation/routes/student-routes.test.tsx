@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAppRouter } from "./router.tsx";
 import type { WebSessionState } from "../session/session-state.ts";
 
+/** Título del inicio del Estudiante: «Portal del Estudiante» mientras carga y el saludo después (TI2-177). */
+const STUDENT_PORTAL_HEADING = /^(Portal del Estudiante|Hola, .+)$/;
+
 let mockedSession: WebSessionState;
 let mockedBackendConfigured = true;
 
@@ -92,7 +95,7 @@ describe("guard del portal del Estudiante (TI2-6)", () => {
     expect(router.state.location.search).toMatchObject({ redirect: "/estudiante" });
     const accessHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(accessHeading).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 
   test("la sesión de otra población ve denegado sin contenido protegido", async () => {
@@ -102,14 +105,14 @@ describe("guard del portal del Estudiante (TI2-6)", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/denegado"));
     const deniedHeading = await screen.findByRole("heading", { name: "Acceso denegado" });
     expect(deniedHeading).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 
   test("el Estudiante con sesión ve el portal sin redirigir", async () => {
     mockedSession = ESTUDIANTE;
     const { router } = renderAt("/estudiante");
 
-    const portalHeading = await screen.findByRole("heading", { name: "Portal del Estudiante" });
+    const portalHeading = await screen.findByRole("heading", { name: STUDENT_PORTAL_HEADING });
     expect(portalHeading).toBeDefined();
     expect(router.state.location.pathname).toBe("/estudiante");
   });
@@ -121,7 +124,7 @@ describe("guard del portal del Estudiante (TI2-6)", () => {
     const deniedHeading = await screen.findByRole("heading", { name: "Acceso denegado" });
     expect(deniedHeading).toBeDefined();
     expect(router.state.location.pathname).toBe("/denegado");
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 });
 
@@ -139,7 +142,7 @@ describe("retorno post-login (TI2-6)", () => {
     const { router } = renderAt("/");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/estudiante"));
-    const portalHeading = await screen.findByRole("heading", { name: "Portal del Estudiante" });
+    const portalHeading = await screen.findByRole("heading", { name: STUDENT_PORTAL_HEADING });
     expect(portalHeading).toBeDefined();
     expect(sessionStorage.getItem("ceretime:post-login-redirect")).toBe(null);
   });
@@ -184,7 +187,7 @@ describe("sin backend configurado (TI2-6)", () => {
     const portalHeading = await screen.findByRole("heading", { name: "Ceretime" });
     expect(portalHeading).toBeDefined();
     expect(portal.router.state.location.pathname).toBe("/estudiante");
-    expect(screen.queryByRole("heading", { name: "Portal del Estudiante" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: STUDENT_PORTAL_HEADING })).toBeNull();
   });
 });
 

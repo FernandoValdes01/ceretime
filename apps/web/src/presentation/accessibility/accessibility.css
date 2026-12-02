@@ -12,8 +12,8 @@
   gap: 0.5rem;
   min-width: 44px;
   min-height: 44px;
-  padding: 0.5rem;
-  border-radius: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
   border: 2px solid var(--ct-primary);
   background: var(--ct-card);
   color: var(--ct-primary);

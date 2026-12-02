@@ -58,6 +58,25 @@ const CIVIL_DATE_WITH_YEAR_TEXT = new Intl.DateTimeFormat("es-CL", {
   timeZone: "UTC",
 });
 
+const DAY_NUMBER = new Intl.DateTimeFormat("es-CL", { day: "numeric", timeZone: AGENDA_TIME_ZONE });
+
+const MONTH_SHORT = new Intl.DateTimeFormat("es-CL", {
+  month: "short",
+  timeZone: AGENDA_TIME_ZONE,
+});
+
+/**
+ * Día y mes abreviado de un instante de la agenda, para el bloque de fecha de
+ * una tarjeta (TI2-177). Es un apoyo visual: la tarjeta repite la fecha
+ * completa en texto para lectores de pantalla.
+ */
+export function agendaDayParts(instantAt: number): { day: string; month: string } {
+  return {
+    day: DAY_NUMBER.format(instantAt),
+    month: MONTH_SHORT.format(instantAt).replace(".", ""),
+  };
+}
+
 /** Fecha con día de la semana y año de un instante de la agenda. */
 export function formatAgendaDate(instantAt: number): string {
   return DATE_WITH_YEAR.format(instantAt);

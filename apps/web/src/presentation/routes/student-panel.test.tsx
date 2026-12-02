@@ -45,6 +45,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 let mockSession: unknown;
 let mockRequests: unknown;
 let mockAccompaniments: unknown;
+let mockUpcoming: unknown;
 let shouldThrowRequests = false;
 let shouldThrowAccompaniments = false;
 
@@ -62,6 +63,7 @@ vi.mock("./student-panel-data", () => ({
     }
     return mockAccompaniments;
   },
+  useStudentUpcomingAppointments: () => mockUpcoming,
 }));
 
 function renderPanel() {
@@ -81,16 +83,17 @@ const SESSION = {
 
 const EMPTY_PAGE = { page: [], isDone: true, continueCursor: null };
 
-/** El saludo reparte su texto entre el párrafo y el nombre en negrita. */
+/** El saludo es el título de la página una vez que la sesión resuelve. */
 function greetingText() {
   return (_content: string, element: Element | null) =>
-    element?.tagName === "P" && /hola, estudiante ficticio/i.test(element.textContent ?? "");
+    element?.tagName === "H1" && /hola, estudiante ficticio/i.test(element.textContent ?? "");
 }
 
 beforeEach(() => {
   mockSession = undefined;
   mockRequests = undefined;
   mockAccompaniments = undefined;
+  mockUpcoming = { status: "ok", appointments: [] };
   shouldThrowRequests = false;
   shouldThrowAccompaniments = false;
   localStorage.clear();
@@ -118,7 +121,8 @@ describe("panel inicial del Estudiante", () => {
     expect(await screen.findByText(greetingText())).toBeDefined();
     expect(screen.getByText("Aún no tienes solicitudes registradas.")).toBeDefined();
     expect(screen.getByText("Aún no tienes acompañamientos asignados.")).toBeDefined();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("No tienes atenciones próximas.")).toBeDefined();
+    expect(screen.queryByText(/cargando/i)).toBeNull();
     // TI2-149: la acción principal lleva al formulario de solicitud.
     expect(
       screen.getByRole("link", { name: "Solicitar acompañamiento" }).getAttribute("href"),
@@ -274,6 +278,56 @@ describe("panel inicial del Estudiante", () => {
     expect(await screen.findByText(greetingText())).toBeDefined();
     expect(screen.getByText("Estudiante")).toBeDefined();
     expect(screen.queryByText("Estudiante acompañado")).toBeNull();
+  });
+});
+
+describe("próximas atenciones del inicio (TI2-177)", () => {
+  test("muestra cada atención con fecha completa, estado y lugar, y enlaza su detalle", async () => {
+    mockSession = SESSION;
+    mockRequests = EMPTY_PAGE;
+    mockAccompaniments = EMPTY_PAGE;
+    const startAt = Date.UTC(2026, 11, 8, 13, 30);
+    mockUpcoming = {
+      status: "ok",
+      appointments: [
+        {
+          appointment: {
+            id: "appointment-1",
+            status: "scheduled",
+            modality: "inPerson",
+            startAt,
+            endAt: startAt + 45 * 60_000,
+          },
+          spaceLabel: "Edificio Central, oficina 105",
+        },
+      ],
+    };
+    renderPanel();
+
+    const link = await screen.findByRole("link", { name: /Presencial · Edificio Central/ });
+    expect(link.getAttribute("href")).toBe("/estudiante/atenciones/appointment-1");
+    expect(link.textContent).toMatch(/America\/Santiago/);
+    expect(screen.getByRole("link", { name: "Ver mis atenciones" }).getAttribute("href")).toBe(
+      "/estudiante/atenciones",
+    );
+  });
+
+  test("anuncia la carga y permite reintentar un error", async () => {
+    mockSession = SESSION;
+    mockRequests = EMPTY_PAGE;
+    mockAccompaniments = EMPTY_PAGE;
+    mockUpcoming = undefined;
+    const { rerender } = renderPanel();
+    expect(await screen.findByText("Cargando tus próximas atenciones…")).toBeDefined();
+
+    mockUpcoming = { status: "error", message: "No pudimos cargar tus atenciones." };
+    rerender(
+      <AccessibilityProvider>
+        <StudentHome />
+      </AccessibilityProvider>,
+    );
+    expect(await screen.findByText("No pudimos cargar tus atenciones.")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeDefined();
   });
 });
 

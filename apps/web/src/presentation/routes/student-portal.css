@@ -74,6 +74,18 @@
   cursor: not-allowed;
 }
 
+/* Secundario de DESIGN.md: contorno primario de 2px. Reportes ya lo usaba
+   sin que existiera, y sus exportaciones se veían como texto (TI2-177). */
+.student-portal__btn--secondary {
+  background: var(--ct-card);
+  color: var(--ct-primary);
+  border: 2px solid var(--ct-primary);
+}
+
+.student-portal__btn--secondary:hover:not(:disabled) {
+  background: var(--ct-tonal);
+}
+
 .student-portal__btn--ghost {
   background: transparent;
   color: var(--ct-primary);
@@ -143,10 +155,20 @@
 
 /* El chip también es etiqueta de filtro: como control necesita 44 × 44 px. */
 .student-portal__chip--control {
+  gap: 0.5rem;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
   cursor: pointer;
+}
+
+/* La opción elegida se distingue por borde y fondo, además del botón de
+   opción marcado (TI2-177). */
+.student-portal__chip--control:has(input:checked) {
+  outline: 2px solid var(--ct-primary);
+  outline-offset: -2px;
+  background: var(--ct-card);
 }
 
 .student-portal__week-nav {
@@ -192,6 +214,17 @@
   border-radius: 0.75rem;
   background: var(--ct-card);
   padding: 1rem 1.25rem;
+}
+
+/* Acciones de una fila (como «Tomar», «Editar» o «Desactivar»): botón
+   secundario de DESIGN.md con contorno de 2px y el ancho de su texto. Sin
+   borde y estiradas a toda la fila se leían como texto suelto (TI2-177). */
+.student-portal__item > .student-portal__btn {
+  align-self: flex-start;
+}
+
+.student-portal__item .student-portal__btn--ghost {
+  border: 2px solid var(--ct-primary);
 }
 
 .student-portal__item-link {
@@ -300,6 +333,9 @@
 }
 
 .student-portal__res-dl dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -307,11 +343,42 @@
   margin: 0 0 0.25rem;
 }
 
+/* Ícono del dato (TI2-177), como el resumen del mockup: apoyo visual en el
+   color primario; la etiqueta en texto sigue nombrando el dato. */
+.student-portal__res-dl dt .ct-icon {
+  color: var(--ct-primary);
+}
+
+/* El valor se alinea con la etiqueta, después del ícono. */
 .student-portal__res-dl dd {
-  margin: 0;
+  margin: 0 0 0 1.875rem;
   font-size: 1.125rem;
   font-weight: 400;
   color: var(--ct-ink);
+}
+
+/* Reserva recién confirmada: cabecera de éxito con borde verde y el ícono de
+   confirmación junto al título, que dice el estado en texto. */
+.student-portal__res--done {
+  border-top: 4px solid var(--ct-ok);
+}
+
+.student-portal__res--done h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.student-portal__res-done-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.student-portal__res-return a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
 }
 
 /* Panel de desenlace permanente sobre el error heredado: el texto pesa
@@ -380,9 +447,11 @@
 
 .student-portal__res-confirm label {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 0.75rem;
   min-height: 2.75rem;
   font-weight: 600;
+  cursor: pointer;
 }
 
 @media (max-width: 40rem) {

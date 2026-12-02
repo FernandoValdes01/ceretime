@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi } from "@tanstack/react-router";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import "../routes/student-portal.css";
 import {
@@ -87,14 +87,24 @@ function periodLabel(range: AgendaRange): string {
  * estudiantil. El detalle (TI2-163) suma cómo llegar, el acceso en línea, el
  * cambio de horario, la cancelación y la justificación de la inasistencia.
  */
+const atencionesRouteApi = getRouteApi("/estudiante/atenciones");
+const atencionDetailRouteApi = getRouteApi("/estudiante/atenciones/$appointmentId");
+
 export function StudentAppointmentsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [attempt, setAttempt] = useState(0);
   // El día de referencia se fija al entrar: los períodos no se corren solos
   // si la página queda abierta pasada la medianoche.
   const [openedAt] = useState(() => Date.now());
-  const [offset, setOffset] = useState(0);
+  // El período vive en la URL (TI2-177): volver del detalle lo conserva.
+  const offset = atencionesRouteApi.useSearch().periodo ?? 0;
+  const navigate = atencionesRouteApi.useNavigate();
   const range = agendaRangeAt(openedAt, offset);
+
+  function setOffset(next: number) {
+    // Reemplaza la entrada: cambiar de período no es una página nueva.
+    void navigate({ search: { periodo: next === 0 ? undefined : next }, replace: true });
+  }
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -117,7 +127,7 @@ export function StudentAppointmentsPage() {
         <button
           type="button"
           className={SECONDARY_BUTTON_CLASS}
-          onClick={() => setOffset((value) => value - 1)}
+          onClick={() => setOffset(offset - 1)}
         >
           Período anterior
         </button>
@@ -129,7 +139,7 @@ export function StudentAppointmentsPage() {
         <button
           type="button"
           className={SECONDARY_BUTTON_CLASS}
-          onClick={() => setOffset((value) => value + 1)}
+          onClick={() => setOffset(offset + 1)}
         >
           Período siguiente
         </button>
@@ -138,6 +148,7 @@ export function StudentAppointmentsPage() {
         <AppointmentsBody
           attempt={attempt}
           range={range}
+          periodOffset={offset}
           // El botón desaparece al reintentar: el foco pasa al título para no perderse.
           onRetry={() => {
             setAttempt((value) => value + 1);
@@ -153,11 +164,14 @@ export function StudentAppointmentsPage() {
 function AppointmentsBody({
   attempt,
   range,
+  periodOffset,
   onRetry,
   onFocusTitle,
 }: {
   attempt: number;
   range: AgendaRange;
+  /** Período elegido, que el detalle devuelve al volver a la lista. */
+  periodOffset: number;
   onRetry: () => void;
   onFocusTitle: () => void;
 }) {
@@ -195,6 +209,7 @@ function AppointmentsBody({
             <Link
               to="/estudiante/atenciones/$appointmentId"
               params={{ appointmentId: appointment.id }}
+              search={{ periodo: periodOffset === 0 ? undefined : periodOffset }}
               className={ATENCION_ITEM_LINK}
             >
               <AppointmentRowContent
@@ -303,6 +318,8 @@ function AppointmentRowContent({
 export function StudentAppointmentDetailPage({ appointmentId }: { appointmentId: string }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [attempt, setAttempt] = useState(0);
+  // Período de la lista desde la que se llegó (TI2-177), para volver a él.
+  const returnPeriod = atencionDetailRouteApi.useSearch().periodo;
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -319,7 +336,11 @@ export function StudentAppointmentDetailPage({ appointmentId }: { appointmentId:
         Detalle de la atención
       </h1>
       <p>
-        <Link to="/estudiante/atenciones" className={ATENCIONES_BACK_LINK}>
+        <Link
+          to="/estudiante/atenciones"
+          search={{ periodo: returnPeriod }}
+          className={ATENCIONES_BACK_LINK}
+        >
           <span aria-hidden="true">←</span> Volver a tus atenciones
         </Link>
       </p>

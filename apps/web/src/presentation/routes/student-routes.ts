@@ -83,15 +83,34 @@ const studentReservationRoute = createRoute({
   component: StudentReservationRouteComponent,
 });
 
+/**
+ * Período de la lista de atenciones (TI2-177): viaja en la URL para que volver
+ * del detalle, con su enlace o con el botón atrás, conserve el período elegido.
+ * `0` o ausente es el período vigente.
+ */
+type AppointmentPeriodSearch = { periodo?: number };
+
+function readAppointmentPeriod(search: Record<string, unknown>): AppointmentPeriodSearch {
+  const { periodo } = search;
+  return {
+    periodo:
+      typeof periodo === "number" && Number.isInteger(periodo) && periodo !== 0
+        ? periodo
+        : undefined,
+  };
+}
+
 const studentAppointmentsRoute = createRoute({
   getParentRoute: () => studentLayoutRoute,
   path: "atenciones",
+  validateSearch: readAppointmentPeriod,
   component: StudentAppointmentsRouteComponent,
 });
 
 const studentAppointmentDetailRoute = createRoute({
   getParentRoute: () => studentLayoutRoute,
   path: "atenciones/$appointmentId",
+  validateSearch: readAppointmentPeriod,
   component: StudentAppointmentDetailRouteComponent,
 });
 

@@ -351,7 +351,8 @@ describe("lista de atenciones propias (TI2-114)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
 
-    expect(listAppointmentsMock).toHaveBeenLastCalledWith(anterior);
+    // El período viaja en la URL (TI2-177): la consulta llega tras navegar.
+    await waitFor(() => expect(listAppointmentsMock).toHaveBeenLastCalledWith(anterior));
     expect(await screen.findByRole("link", { name: /Ver detalle/ })).toBeDefined();
     expect(
       screen.getByText(
@@ -362,8 +363,42 @@ describe("lista de atenciones propias (TI2-114)", () => {
     expect(civilDateToUtc(actual.from) - civilDateToUtc(anterior.to)).toBe(24 * 60 * 60 * 1000);
 
     fireEvent.click(screen.getByRole("button", { name: "Volver al período actual" }));
-    expect(listAppointmentsMock).toHaveBeenLastCalledWith(actual);
+    await waitFor(() => expect(listAppointmentsMock).toHaveBeenLastCalledWith(actual));
     expect(await screen.findByText(/No tienes atenciones del/)).toBeDefined();
+  });
+
+  test("TI2-177: volver del detalle conserva el período elegido", async () => {
+    comoEstudiante();
+    const actual = agendaRangeAt(Date.now());
+    const anterior = agendaRangeAt(Date.now(), -1);
+    const antigua = {
+      id: "atencion-antigua",
+      status: "completed",
+      modality: "online",
+      startAt: civilDateToUtc(anterior.from) + 15 * 60 * 60 * 1000,
+      endAt: civilDateToUtc(anterior.from) + 16 * 60 * 60 * 1000,
+    };
+    listAppointmentsMock.mockImplementation((range: { from: string }) =>
+      Promise.resolve(
+        range.from === anterior.from
+          ? { status: "ok", appointments: [antigua] }
+          : { status: "empty" },
+      ),
+    );
+    const { router } = renderAt("/estudiante/atenciones");
+    await screen.findByText(/No tienes atenciones del/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    fireEvent.click(await screen.findByRole("link", { name: /Ver detalle/ }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/estudiante/atenciones/atencion-antigua"),
+    );
+
+    fireEvent.click(await screen.findByRole("link", { name: /Volver a tus atenciones/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/estudiante/atenciones"));
+    expect(router.state.location.search).toEqual({ periodo: -1 });
+    await waitFor(() => expect(listAppointmentsMock).toHaveBeenLastCalledWith(anterior));
+    expect(actual.from).not.toBe(anterior.from);
   });
 
   test("denegación de la lectura es genérica sin detalles", async () => {

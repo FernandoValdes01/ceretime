@@ -35,7 +35,11 @@ function AccessRow({ label, children }: { label: string; children: React.ReactNo
   return (
     <div>
       <dt className="text-sm font-semibold text-on-surface">{label}</dt>
-      <dd className="m-0 text-base leading-relaxed text-on-surface">{children}</dd>
+      {/* Las condiciones e instrucciones llegan con saltos de línea: se
+          respetan para que cada condición quede en su propia línea. */}
+      <dd className="m-0 text-base leading-relaxed whitespace-pre-line text-on-surface">
+        {children}
+      </dd>
     </div>
   );
 }
