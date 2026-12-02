@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { axeViolations } from "../accessibility/axe-check.ts";
+import {
+  OFFICIAL_CHANNELS,
+  type EmailOfficialChannel,
+  type InPersonOfficialChannel,
+  type PhoneOfficialChannel,
+} from "../../../../../convex/domain/index.ts";
 import { createAppRouter } from "./router.tsx";
 import type { WebSessionState } from "../session/session-state.ts";
 
@@ -245,6 +251,55 @@ describe("títulos por pantalla (TI2-185)", () => {
 
     await screen.findByRole("heading", { name: "Acceso denegado" });
     expect(document.title).toBe("Acceso denegado · CERETI");
+  });
+});
+
+describe("pie de página institucional del portal del Estudiante (TI2-188)", () => {
+  test("muestra los canales de OFFICIAL_CHANNELS, el horario y el enlace al aviso de privacidad", async () => {
+    const phoneChannel = OFFICIAL_CHANNELS.find(
+      (channel): channel is PhoneOfficialChannel => channel.kind === "phone",
+    );
+    const emailChannel = OFFICIAL_CHANNELS.find(
+      (channel): channel is EmailOfficialChannel => channel.kind === "email",
+    );
+    const inPersonChannel = OFFICIAL_CHANNELS.find(
+      (channel): channel is InPersonOfficialChannel => channel.kind === "inPerson",
+    );
+    if (!phoneChannel || !emailChannel || !inPersonChannel) {
+      throw new Error("La prueba requiere los tres canales oficiales.");
+    }
+    const expectedTelHref = `tel:${phoneChannel.phoneNumber.replace(/\s/g, "")}`;
+    const expectedMailHref = `mailto:${emailChannel.address}`;
+    const expectedSchedule = inPersonChannel.hours;
+    const expectedLocation = `${inPersonChannel.location.campus}, ${inPersonChannel.location.building}, ${inPersonChannel.location.floor}, ${inPersonChannel.location.room}`;
+
+    mockedSession = ESTUDIANTE;
+    renderAt("/estudiante");
+
+    await screen.findByRole("heading", { name: STUDENT_PORTAL_HEADING });
+    const footer = screen.getByRole("contentinfo", { name: "Información de contacto de CERETI" });
+    const scope = within(footer);
+
+    expect(scope.getByRole("heading", { name: "CERETI · UCT" })).toBeDefined();
+    expect(scope.getByRole("heading", { name: "Contacto" })).toBeDefined();
+    expect(scope.getByRole("heading", { name: "Horario de atención" })).toBeDefined();
+    expect(scope.getByRole("link", { name: phoneChannel.phoneNumber }).getAttribute("href")).toBe(
+      expectedTelHref,
+    );
+    expect(scope.getByRole("link", { name: emailChannel.address }).getAttribute("href")).toBe(
+      expectedMailHref,
+    );
+    expect(scope.getByText(expectedSchedule)).toBeDefined();
+    expect(scope.getByText(expectedLocation)).toBeDefined();
+    expect(scope.getByRole("link", { name: "Aviso de privacidad" }).getAttribute("href")).toBe(
+      "/privacidad",
+    );
+
+    const icons = footer.querySelectorAll("svg.app-shell__footer-icon");
+    expect(icons.length).toBe(4);
+    for (const icon of icons) {
+      expect(icon.getAttribute("aria-hidden")).toBe("true");
+    }
   });
 });
 

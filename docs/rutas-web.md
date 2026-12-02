@@ -65,7 +65,7 @@ La confirmación de reserva (`/estudiante/reservar`) no aparece en la navegació
 - **Color:** la referencia usa un primario azul y un fondo crema; la Web usa el teal institucional (`primary`) y el fondo cálido `surface` (`#fbf9f8`) de `DESIGN.md`, el tono de la paleta más cercano al crema de la referencia.
 - **Botones:** la referencia usa botones en píldora; la Web conserva el radio de 0,5 rem de `DESIGN.md` y reserva la píldora para chips de estado y la navegación.
 - **Navegación:** la referencia tiene un único enlace «Mis citas»; la Web separa los portales por rol, enlaza solo las pantallas entregadas y pone las secciones en una segunda fila del encabezado, porque un portal tiene hasta siete y no caben junto a la marca y las acciones.
-- **Pie de página:** no se porta el pie de la referencia porque sus teléfonos, correo, horario y dirección son inventados. Los canales oficiales llegan del Backend en cada respuesta y no hay una fuente estática; publicar datos de ejemplo como reales induciría a error.
+- **Pie de página:** el portal del Estudiante incorpora su propio pie institucional (`student-footer.tsx`, TI2-188) con los mismos canales oficiales de `OFFICIAL_CHANNELS` (teléfono, correo, ubicación presencial y horario) que el panel «Canales oficiales», en lugar de los datos ficticios de la referencia; los portales de personal no muestran ese pie.
 - **Panel:** la referencia muestra un nombre fijo y citas de ejemplo; la Web consulta datos propios según el rol y no inventa atenciones.
 - **Sesión:** la referencia no modela el cierre de sesión; la Web lo resuelve con Better Auth en el encabezado.
 
