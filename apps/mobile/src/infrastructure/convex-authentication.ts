@@ -15,6 +15,13 @@ import {
 // El token de Convex dura 15 minutos; se reutiliza solo una parte para no pedir uno nuevo en cada llamada.
 const TOKEN_REUSE_MS = 5 * 60_000;
 
+const backendRoleByRole = {
+  estudiante: "student",
+  profesional: "professional",
+  practicante: "intern",
+  administrador: "admin",
+} as const satisfies Record<AuthRole, Role>;
+
 const roleByBackendRole = {
   student: "estudiante",
   professional: "profesional",
@@ -26,6 +33,8 @@ export const institutionalSignInFailedMessage =
   "No pudimos iniciar sesión con tu cuenta institucional. Inténtalo de nuevo.";
 export const sessionCheckFailedMessage =
   "No pudimos verificar tu sesión. Revisa tu conexión e inténtalo de nuevo.";
+export const demoSignInFailedMessage =
+  "No se pudo entrar con la cuenta de prueba. Inténtalo de nuevo.";
 export const accountNotEnabledMessage =
   "Tu cuenta todavía no está habilitada en CERETI. Pide al equipo de CERETI que la habilite.";
 
@@ -39,6 +48,11 @@ export interface InstitutionalAuthClient {
     }): Promise<{ error?: unknown }>;
   };
   signOut(): Promise<unknown>;
+  /** Petición directa a Better Auth; resuelve `{ error }` sin lanzar ante un rechazo. */
+  $fetch(
+    path: "/sign-in/demo",
+    options: { method: "POST"; body: { role: Role } },
+  ): Promise<{ error?: unknown }>;
   convex: {
     token(): Promise<{
       data?: { token?: string | null } | null;
@@ -185,6 +199,31 @@ export function createConvexAuthAdapter({
     },
     async logout() {
       await discardLocalSession();
+    },
+    // Un fallo al consultar no impide entrar con la cuenta propia: simplemente no se ofrece el acceso de prueba.
+    async readDemoAccess() {
+      try {
+        const access = await backend.query(api.presentation.session.getDemoAccess, {});
+        if (!access.enabled) return [];
+        return access.accounts.map(({ role, email }) => ({ role: roleByBackendRole[role], email }));
+      } catch {
+        return [];
+      }
+    },
+    // El endpoint guarda la cookie de la cuenta de prueba en lugar de la propia; la sesión se vuelve a leer del servidor.
+    async signInDemo(role) {
+      let result: { error?: unknown };
+      try {
+        result = await authClient.$fetch("/sign-in/demo", {
+          method: "POST",
+          body: { role: backendRoleByRole[role] },
+        });
+      } catch {
+        throw new UserFacingError(demoSignInFailedMessage);
+      }
+      if (result.error) throw new UserFacingError(demoSignInFailedMessage);
+      tokens.clear();
+      return restoreSession();
     },
   };
 }

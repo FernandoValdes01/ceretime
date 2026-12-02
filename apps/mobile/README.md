@@ -70,6 +70,7 @@ Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege la
 - Mantén componentes reutilizables y estado de navegación en `src/presentation/`, fuera de `app/`, para que Expo Router no los convierta en rutas.
 - El punto de composición inyecta la sesión institucional y los adaptadores de Convex. Las pruebas inyectan perfiles y adaptadores ficticios.
 - Los identificadores de `roles.ts` son locales a la navegación. No definen contratos compartidos con el backend.
+- El acceso de prueba de [la evaluación](../../docs/operaciones/acceso-de-prueba.md) también funciona en Mobile. Después del ingreso con Google, a quien figura en `DEMO_ALLOWED_EMAILS` se le muestra «Acceso de prueba»: cada botón reemplaza su sesión por la cuenta ficticia de un rol y «Seguir con mi cuenta» abre su portal. Para volver a elegir, cierra sesión y entra otra vez con tu cuenta.
 - Esta protección controla la navegación del cliente. Convex autoriza cada operación.
 
 ## Matriz de accesibilidad
@@ -105,7 +106,7 @@ Jest transforma las dependencias dentro de `.bun` y resuelve Expo desde el works
 ### Recorrido en dispositivo o emulador
 
 1. Abrir la aplicación y comprobar que ofrece el ingreso institucional.
-2. Entrar con una cuenta de prueba de cada rol, verificar su inicio y volver mediante «Cerrar sesión».
+2. Entrar con la cuenta institucional autorizada, elegir cada rol en «Acceso de prueba», verificar su inicio y volver mediante «Cerrar sesión».
 3. Entrar como practicante asignado y como practicante sin asignación, y comprobar las rutas `/practicante/asignaciones` y `/practicante/sin-asignacion`. <!-- cspell:disable-line -->
 4. Usar Atrás después de salir y comprobar que no reaparece el contenido protegido.
 5. Abrir un enlace `ceretime://estudiante` sin sesión y comprobar el regreso al acceso. Repetir con los demás roles.

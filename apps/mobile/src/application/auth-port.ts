@@ -1,4 +1,10 @@
-import type { AuthCredentials, AuthSession, InstitutionalPopulation } from "../domain/auth-models";
+import type {
+  AuthCredentials,
+  AuthRole,
+  AuthSession,
+  DemoAccessAccount,
+  InstitutionalPopulation,
+} from "../domain/auth-models";
 
 // Ingreso local con datos ficticios (`createDemoAuthAdapter`); no persiste nada fuera del provider.
 export interface DemoAuthPort {
@@ -13,6 +19,10 @@ export interface InstitutionalAuthPort {
   /** `null` cuando la persona cancela o el proveedor no entrega una sesión válida. */
   signInInstitutional(population: InstitutionalPopulation): Promise<AuthSession | null>;
   logout(session: AuthSession | null): Promise<void>;
+  /** Cuentas de prueba que el servidor ofrece a la sesión actual; vacío si el acceso de prueba no está activo para ella. */
+  readDemoAccess(): Promise<readonly DemoAccessAccount[]>;
+  /** Reemplaza la sesión actual por la de la cuenta de prueba de ese rol. */
+  signInDemo(role: AuthRole): Promise<AuthSession | null>;
 }
 
 export type AuthPort = DemoAuthPort | InstitutionalAuthPort;

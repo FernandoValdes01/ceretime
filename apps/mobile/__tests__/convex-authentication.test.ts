@@ -3,6 +3,7 @@ import {
   createAuthTokenSupplier,
   accountNotEnabledMessage,
   createConvexAuthAdapter,
+  demoSignInFailedMessage,
   institutionalSignInFailedMessage,
   sessionCheckFailedMessage,
   type InstitutionalAuthClient,
@@ -39,6 +40,7 @@ function setup() {
   const authClient = {
     signIn: { oauth2: jest.fn<ReturnType<InstitutionalAuthClient["signIn"]["oauth2"]>, never[]>() },
     signOut: jest.fn(async () => ({})),
+    $fetch: jest.fn<Promise<{ error?: unknown }>, never[]>(async () => ({})),
     convex: { token: jest.fn() },
   };
   const tokens = createAuthTokenSupplier(authClient);
@@ -286,5 +288,55 @@ describe("token de la sesión", () => {
 
     authClient.convex.token.mockResolvedValueOnce({ data: null, error: { status: 500 } });
     await expect(tokens.getAuthToken()).rejects.toThrow("token de la sesión");
+  });
+});
+
+describe("acceso de prueba", () => {
+  test("traduce las cuentas que ofrece el servidor a los roles de la app", async () => {
+    const { adapter, query } = setup();
+    query.mockResolvedValueOnce({
+      enabled: true,
+      accounts: [
+        { role: "student", email: "demo.estudiante@alu.uct.cl" },
+        { role: "admin", email: "demo.administrador@uct.cl" },
+      ],
+    });
+
+    await expect(adapter.readDemoAccess()).resolves.toEqual([
+      { role: "estudiante", email: "demo.estudiante@alu.uct.cl" },
+      { role: "administrador", email: "demo.administrador@uct.cl" },
+    ]);
+  });
+
+  test("sin acceso activo o ante un fallo no ofrece cuentas", async () => {
+    const { adapter, query } = setup();
+    query.mockResolvedValueOnce({ enabled: false });
+    await expect(adapter.readDemoAccess()).resolves.toEqual([]);
+
+    query.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await expect(adapter.readDemoAccess()).resolves.toEqual([]);
+  });
+
+  test("entra con la cuenta del rol y vuelve a leer la sesión del servidor", async () => {
+    const { adapter, authClient, query } = setup();
+    authClient.convex.token.mockResolvedValue({ data: { token: "jwt" }, error: null });
+    query.mockResolvedValueOnce(authenticated("professional"));
+
+    const session = await adapter.signInDemo("profesional");
+
+    expect(authClient.$fetch).toHaveBeenCalledWith("/sign-in/demo", {
+      method: "POST",
+      body: { role: "professional" },
+    });
+    expect(session?.user.role).toBe("profesional");
+  });
+
+  test("un rechazo del servidor llega como un mensaje para la persona", async () => {
+    const { adapter, authClient } = setup();
+    authClient.$fetch.mockResolvedValueOnce({ error: { status: 401 } });
+
+    await expect(adapter.signInDemo("estudiante")).rejects.toThrow(
+      new UserFacingError(demoSignInFailedMessage),
+    );
   });
 });
