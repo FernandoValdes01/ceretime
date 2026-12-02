@@ -130,6 +130,31 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Reflujo con texto ampliado (WCAG 1.4.4 y 1.4.10, TI2-178): una palabra
+     que no cabe se corta en vez de empujar la página hacia el lado. */
+  :root {
+    overflow-wrap: break-word;
+  }
+
+  /* Los ítems de grilla miden por defecto lo que su contenido más ancho sin
+     cortes, así que las listas de una columna se salían del ancho con el
+     tamaño «Muy grande». Con mínimo 0 la columna se ajusta al contenedor. */
+  :where(.grid) > * {
+    min-width: 0;
+  }
+
+  /* Los títulos con ícono son filas flexibles: una palabra larga como
+     «Acompañamientos» debe poder cortarse para caber. */
+  :where(h1, h2, h3) {
+    overflow-wrap: anywhere;
+  }
+
+  /* Una lista desplegable mide lo que su opción más larga: «Esperando
+     información o aceptación» ensanchaba la página a 320 px. */
+  select {
+    max-width: 100%;
+  }
+
   #root {
     display: flex;
     flex-direction: column;

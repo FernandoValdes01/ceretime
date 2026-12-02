@@ -257,7 +257,9 @@ function RequestCard({ request }: { request: OwnRequestItem }) {
             <span
               // El texto libre puede repetir una etiqueta: la posición es la clave estable.
               key={index}
-              className="max-w-full truncate rounded-full bg-surface-container px-3 py-1 text-sm text-on-surface"
+              // Se ajusta en vez de truncarse: con espaciado de texto ampliado
+              // el chip cortaba la necesidad (WCAG 1.4.12, TI2-178).
+              className="max-w-full rounded-full [overflow-wrap:anywhere] bg-surface-container px-3 py-1 text-sm text-on-surface"
             >
               {need}
             </span>

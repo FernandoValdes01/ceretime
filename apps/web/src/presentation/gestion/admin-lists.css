@@ -214,24 +214,6 @@
   margin-top: 0.5rem;
 }
 
-/* Aviso flotante abajo a la derecha (TI2-169): caja blanca de bordes rectos
-   y sin sombra, se anuncia con `role="status"` y desaparece solo a los 5 s. */
-.toast {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 60;
-  max-width: 24rem;
-  margin: 0;
-  padding: 0.75rem 1.25rem;
-  background: var(--ct-card);
-  color: var(--ct-ink);
-  border: 2px solid var(--ct-line);
-  border-radius: 0;
-  font-size: 1rem;
-  line-height: 1.4;
-}
-
 /* Avisos de la fila (confirmación o error): ocupan todo el ancho. */
 .admin-list__feedback {
   grid-column: 1 / -1;

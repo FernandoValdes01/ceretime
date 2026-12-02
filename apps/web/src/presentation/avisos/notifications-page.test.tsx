@@ -186,7 +186,7 @@ describe("bandeja de avisos", () => {
     store.markRead.mockResolvedValue({ id: "n-1", readStatus: "read", readAt: 1 });
     const router = await renderPage("professional");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() => expect(store.markRead).toHaveBeenCalledWith("n-1"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/profesional/agenda/apt-1"));
   });
@@ -197,7 +197,7 @@ describe("bandeja de avisos", () => {
     store.markRead.mockResolvedValue({ id: "n-1", readStatus: "read", readAt: 1 });
     const router = await renderPage("practitioner");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/practicante/atenciones/apt-1"),
     );
@@ -220,7 +220,7 @@ describe("bandeja de avisos", () => {
     store.markRead.mockRejectedValue(new Error("fallo temporal"));
     const router = await renderPage("student");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/estudiante/atenciones/apt-1"),
     );
@@ -234,7 +234,7 @@ describe("bandeja de avisos", () => {
     store.open.mockResolvedValue(solicitud);
     const router = await renderPage("student");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/estudiante/solicitudes/req-9"),
     );
@@ -248,7 +248,7 @@ describe("bandeja de avisos", () => {
     );
     const router = await renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /Ya no tienes acceso al detalle de este aviso/,
     );

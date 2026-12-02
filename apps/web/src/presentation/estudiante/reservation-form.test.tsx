@@ -691,6 +691,8 @@ describe("cómo llegar y cambio de horario (TI2-163)", () => {
 
     expect(await screen.findByText("Ascensor con botones en braille.")).toBeDefined();
     expect(screen.getByText("Desde la entrada, el ascensor está a la izquierda.")).toBeDefined();
+    // Cuelga del h1 «Confirmar reserva»: baja un solo nivel (WCAG 1.3.1, TI2-178).
+    expect(screen.getByRole("heading", { name: "Cómo llegar" }).tagName).toBe("H2");
   });
 
   test("reagendar muestra el horario actual y el nuevo, y usa el cambio de horario", async () => {

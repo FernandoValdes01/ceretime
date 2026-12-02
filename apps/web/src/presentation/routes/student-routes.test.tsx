@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { axeViolations } from "../accessibility/axe-check.ts";
 import { createAppRouter } from "./router.tsx";
 import type { WebSessionState } from "../session/session-state.ts";
 
@@ -244,5 +245,20 @@ describe("títulos por pantalla (TI2-185)", () => {
 
     await screen.findByRole("heading", { name: "Acceso denegado" });
     expect(document.title).toBe("Acceso denegado · CERETI");
+  });
+});
+
+describe("revisión automática WCAG 2.2 A y AA (TI2-178)", () => {
+  test.each([
+    { ruta: "/login", sesion: () => SIN_SESION, titulo: "Ceretime" },
+    { ruta: "/no-existe", sesion: () => SIN_SESION, titulo: "Página no encontrada" },
+    { ruta: "/denegado", sesion: () => PERSONAL, titulo: "Acceso denegado" },
+    { ruta: "/estudiante", sesion: () => ESTUDIANTE, titulo: STUDENT_PORTAL_HEADING },
+  ])("$ruta no tiene barreras que axe detecte", async ({ ruta, sesion, titulo }) => {
+    mockedSession = sesion();
+    renderAt(ruta);
+
+    await screen.findByRole("heading", { name: titulo });
+    expect(await axeViolations()).toEqual([]);
   });
 });

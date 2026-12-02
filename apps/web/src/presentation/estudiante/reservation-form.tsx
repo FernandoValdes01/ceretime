@@ -450,6 +450,9 @@ function ReservationFormArea({
  */
 function SlotDetails({ slot, title }: { slot: AgendaSlot; title?: string }) {
   const headingId = `${useId()}-access`;
+  // Sin título propio el bloque cuelga del h1 de la pantalla: «Cómo llegar»
+  // baja un solo nivel para no saltarse el h2 (WCAG 1.3.1, TI2-178).
+  const AccessHeading = title === undefined ? "h2" : "h3";
   return (
     <>
       {title === undefined ? null : <h2 className={SECTION_TITLE_CLASS}>{title}</h2>}
@@ -480,9 +483,9 @@ function SlotDetails({ slot, title }: { slot: AgendaSlot; title?: string }) {
       </dl>
       {slot.space === undefined ? null : (
         <section aria-labelledby={headingId} className="mt-4 mb-4 flex flex-col gap-2">
-          <h3 id={headingId} className="m-0! text-lg! font-semibold! text-on-surface!">
+          <AccessHeading id={headingId} className="m-0! text-lg! font-semibold! text-on-surface!">
             Cómo llegar
-          </h3>
+          </AccessHeading>
           <SpaceAccessDetails space={slot.space} includePlace={slot.spaceLabel === undefined} />
         </section>
       )}
