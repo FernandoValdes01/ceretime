@@ -159,7 +159,7 @@ No aparecieron barreras nuevas. En el Estudiante, que se recorrió antes de agre
 | Comprobación | Resultado |
 | --- | --- |
 | axe-core en el navegador, cuatro roles y páginas públicas | Sin infracciones tras las correcciones |
-| `bun run test:web` | 915 de 915 en 55 archivos, incluidas las revisiones de axe en jsdom |
+| `bun run test:web` | 940 de 940 en 56 archivos tras integrar `main` en `a8de50f4`, incluidas las revisiones de axe en jsdom |
 | `bun run lint`, `bun run --cwd apps/web lint` y `bun run format:check` | Sin errores |
 | `bun run --cwd apps/web build` | Sin errores (solo el aviso de tamaño de bloque que ya existía) |
 | cspell en los archivos cambiados | Sin avisos |
