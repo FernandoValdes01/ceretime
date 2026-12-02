@@ -167,3 +167,54 @@ test("TI2-174: categoría completa más titular en la misma categoría", async (
   });
   expect(list).toHaveLength(2);
 });
+
+test("el Administrador lee las reglas que guardó y una categoría sin regla no aparece", async () => {
+  const t = convexTest(schema, modules);
+  await seedUser(t, "rules-admin", "admin");
+  const asAdmin = t.withIdentity(identityFor("rules-admin"));
+
+  expect(await asAdmin.query(privacyApi.listPrivacyRetentionRules, { version: VERSION })).toEqual(
+    [],
+  );
+
+  await asAdmin.mutation(privacyApi.upsertPrivacyRetentionRule, {
+    category: "appointments",
+    retentionDays: 365,
+    disposition: "anonymize",
+    legalBasisNote: "Referencia ficticia",
+    version: VERSION,
+  });
+  await asAdmin.mutation(privacyApi.upsertPrivacyRetentionRule, {
+    category: "follow_up",
+    disposition: "delete",
+    version: VERSION,
+  });
+
+  const rules = await asAdmin.query(privacyApi.listPrivacyRetentionRules, { version: VERSION });
+  expect([...rules].sort((a, b) => a.category.localeCompare(b.category))).toEqual([
+    {
+      category: "appointments",
+      retentionDays: 365,
+      disposition: "anonymize",
+      legalBasisNote: "Referencia ficticia",
+      updatedAt: NOW,
+    },
+    { category: "follow_up", disposition: "delete", updatedAt: NOW },
+  ]);
+});
+
+test("las reglas de conservación se deniegan sin sesión, a un estudiante y a un admin inactivo", async () => {
+  const t = convexTest(schema, modules);
+  await seedUser(t, "rules-est", "student");
+  await seedUser(t, "rules-inactive", "admin", "inactive");
+
+  for (const caller of [
+    t,
+    t.withIdentity(identityFor("rules-est")),
+    t.withIdentity(identityFor("rules-inactive")),
+  ]) {
+    await expect(
+      caller.query(privacyApi.listPrivacyRetentionRules, { version: VERSION }),
+    ).rejects.toThrow("unauthorized");
+  }
+});

@@ -14,18 +14,19 @@ import { followUpResponsibleLabel, followUpTaskStatusLabel } from "./follow-up-l
 /**
  * Seguimiento confirmado en solo lectura (TI2-165, TI2-166).
  *
- * Una sola representación para el Profesional y el Estudiante; cambia solo lo
- * que depende de quién mira (`audience`). Para el Profesional separa lo que
- * ve el estudiante de la nota interna con un encabezado propio para cada
- * parte, un borde distinto y el texto «no se comparte»: la diferencia no
- * depende solo del color. El Estudiante recibe del Backend la vista `shared`,
- * sin nota interna, y además el componente no la muestra en su audiencia. No
- * ofrece editar, porque el primer guardado confirma el registro y el contrato
- * no admite cambios.
+ * Una sola representación para el Profesional, el Estudiante y el
+ * Practicante; cambia solo lo que depende de quién mira (`audience`). Para el
+ * Profesional separa lo que ve el estudiante de la nota interna con un
+ * encabezado propio para cada parte, un borde distinto y el texto «no se
+ * comparte»: la diferencia no depende solo del color. El Estudiante recibe
+ * del Backend la vista `shared` y el Practicante la `minimized`, las dos sin
+ * nota interna, y además el componente no la muestra fuera de la audiencia
+ * del Profesional. No ofrece editar, porque el primer guardado confirma el
+ * registro y el contrato no admite cambios.
  */
 
 /** Quién mira el seguimiento. */
-export type FollowUpAudience = "professional" | "student";
+export type FollowUpAudience = "professional" | "student" | "practitioner";
 
 const SHARED_BLOCK = "rounded-lg border border-border-low bg-surface-container-lowest p-4";
 const INTERNAL_BLOCK =
@@ -51,10 +52,11 @@ export function FollowUpRecordContent({
   pending?: boolean;
   audience?: FollowUpAudience;
 }) {
-  const student = audience === "student";
+  // Solo el Profesional distingue lo compartido de la nota interna.
+  const sharedOnly = audience !== "professional";
   return (
     <div className="flex flex-col gap-4 text-left wrap-anywhere">
-      {student ? null : (
+      {sharedOnly ? null : (
         <p className="m-0 text-sm text-on-surface-variant">
           {pending
             ? "Revisa el seguimiento: al confirmarlo queda guardado y ya no se puede editar."
@@ -62,10 +64,10 @@ export function FollowUpRecordContent({
         </p>
       )}
       <section
-        aria-label={student ? "Seguimiento de la atención" : "Se comparte con el estudiante"}
+        aria-label={sharedOnly ? "Seguimiento de la atención" : "Se comparte con el estudiante"}
         className={SHARED_BLOCK}
       >
-        {student ? null : <p className={BLOCK_TITLE}>Se comparte con el estudiante</p>}
+        {sharedOnly ? null : <p className={BLOCK_TITLE}>Se comparte con el estudiante</p>}
         <FollowUpField label="Acuerdos">
           {record.agreements.length === 0 ? (
             <p className="m-0">Sin acuerdos.</p>
@@ -104,7 +106,7 @@ export function FollowUpRecordContent({
           </FollowUpField>
         )}
       </section>
-      {!student && record.internalNote !== undefined ? (
+      {!sharedOnly && record.internalNote !== undefined ? (
         <section aria-label="Nota interna: no se comparte" className={INTERNAL_BLOCK}>
           <p className={BLOCK_TITLE}>Nota interna: no se comparte</p>
           <p className="m-0 mt-2 text-sm text-on-surface-variant">
@@ -134,6 +136,7 @@ function FollowUpField({ label, children }: { label: string; children: ReactNode
 export interface FollowUpHistoryAudience {
   readonly audience: FollowUpAudience;
   readonly appointmentStatusLabel: (status: string) => string;
+  /** Enlace al detalle de la atención; `null` en un área que no lo tiene. */
   readonly renderAppointmentLink: (appointmentId: string) => ReactNode;
   readonly emptyHint: string;
 }

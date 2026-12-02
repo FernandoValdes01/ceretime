@@ -259,6 +259,9 @@ const fictitiousSpace: Space = {
   version: "v1",
 };
 
+/** Día anterior a la ventana buscada (2026-10-26): sus cupos siguen por venir. */
+const SEARCH_NOW = Date.UTC(2026, 9, 25, 12);
+
 function searchDeps(
   auth: AuthorizationReader,
   overrides: Partial<Omit<SearchAvailabilityDeps, "auth">> = {},
@@ -269,6 +272,7 @@ function searchDeps(
     needs: fakeNeeds([]),
     compatibility: fakeCompatibility(),
     occupancy: fakeOccupancy(),
+    now: () => SEARCH_NOW,
     ...overrides,
   };
 }
@@ -523,6 +527,25 @@ describe("búsqueda de cupos para el acompañamiento (TI2-97)", () => {
       searchInput({ tokenIdentifier: "token-pro" }),
     );
     expect(proResult.status).toBe("ok");
+  });
+
+  test("un cupo que ya empezó no se ofrece aunque siga publicado", async () => {
+    const [slot] = requireAvailable(
+      await searchAvailabilitySlots(searchDeps(studentSearchAuth()), searchInput()),
+    ).items;
+    if (slot === undefined) throw new Error("Se esperaba un cupo publicado");
+
+    const justBefore = await searchAvailabilitySlots(
+      searchDeps(studentSearchAuth(), { now: () => slot.startAt - 1 }),
+      searchInput(),
+    );
+    expect(requireAvailable(justBefore).items).toHaveLength(1);
+
+    const started = await searchAvailabilitySlots(
+      searchDeps(studentSearchAuth(), { now: () => slot.startAt }),
+      searchInput(),
+    );
+    expect(started).toMatchObject({ status: "ok", data: { status: "no_compatible_slot" } });
   });
 
   test("la revocación corta la consulta en la operación siguiente", async () => {

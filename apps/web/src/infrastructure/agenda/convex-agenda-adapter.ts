@@ -31,6 +31,7 @@ import type {
   ListAppointmentsResult,
   ListAvailabilityResult,
   ListSpacesResult,
+  AppointmentCalendarFileResult,
   OnlineAccessResult,
   RemoveExceptionInput,
   RescheduleAppointmentInput,
@@ -129,6 +130,7 @@ const SUBMIT_JUSTIFICATION_FALLBACK = "No pudimos enviar la justificación. Int�
 const REVIEW_JUSTIFICATION_FALLBACK = "No pudimos registrar la revisión. Inténtalo de nuevo.";
 const SET_ONLINE_ACCESS_FALLBACK = "No pudimos guardar el enlace. Inténtalo de nuevo.";
 const LOAD_ONLINE_ACCESS_FALLBACK = "No pudimos cargar el acceso en línea. Inténtalo de nuevo.";
+const CALENDAR_FILE_FALLBACK = "No pudimos descargar el archivo .ics. Inténtalo de nuevo.";
 const BOOKING_PROFESSIONAL_FALLBACK = "No pudimos cargar tu acompañamiento. Inténtalo de nuevo.";
 
 const LOAD_AVAILABILITY_FALLBACK = "No pudimos cargar la disponibilidad. Inténtalo de nuevo.";
@@ -637,6 +639,22 @@ export function createConvexAgendaAdapter(
     }
   }
 
+  async function getAppointmentCalendarFile(
+    appointmentId: string,
+  ): Promise<AppointmentCalendarFileResult> {
+    try {
+      const file = await client.query(api.presentation.appointments.getAppointmentCalendarFile, {
+        appointmentId,
+      });
+      return { status: "ok", file: { fileName: file.fileName, content: file.content } };
+    } catch (error) {
+      const classified = classifyError(error, CALENDAR_FILE_FALLBACK);
+      return "denied" in classified
+        ? { status: "denied" }
+        : { status: "error", message: classified.error.message };
+    }
+  }
+
   async function readOwnAvailability(): Promise<OwnAvailability> {
     const range = availabilityRange(now());
     return await client.query(api.presentation.availability.listOwnAvailability, {
@@ -1089,6 +1107,7 @@ export function createConvexAgendaAdapter(
     reviewAppointmentJustification,
     getOnlineAccess,
     setOnlineAccessLink,
+    getAppointmentCalendarFile,
     findBookingProfessionals,
     listSpaces: readSpaces,
     saveSpace,

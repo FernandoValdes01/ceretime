@@ -42,6 +42,7 @@ import {
   GESTION_TEXTAREA_ERROR_CLASS,
 } from "./gestion-form-classes.ts";
 import { JustificationReviewSection } from "./professional-justification-review.tsx";
+import { CalendarFileSection } from "./professional-calendar-file.tsx";
 import { OnlineLinkSection } from "./professional-online-link.tsx";
 import { RescheduleSection } from "./professional-reschedule.tsx";
 import { useNow } from "../shared/use-now.ts";
@@ -400,6 +401,9 @@ function AppointmentDetailBody({
       <JustificationReviewSection appointment={shown} nowMs={now} onReviewed={onRetry} />
       {shown.modality === "online" && isAppointmentUpcoming(shown.status) ? (
         <OnlineLinkSection appointmentId={shown.id} />
+      ) : null}
+      {isAppointmentUpcoming(shown.status) ? (
+        <CalendarFileSection appointmentId={shown.id} />
       ) : null}
       <PanelErrorBoundary subject="el seguimiento de la atención">
         <AppointmentFollowUpSection appointmentId={shown.id} appointmentStatus={shown.status} />

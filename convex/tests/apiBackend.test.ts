@@ -2,7 +2,7 @@
 import { convexTest } from "convex-test";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { deniedPublicError } from "../application/authorization/authorize";
@@ -1008,6 +1008,22 @@ test("TI2-111: el profesional lee solo sus bloques vigentes y sus excepciones de
 const TI111_DAY = "2026-11-02";
 /** Instante de una hora de Santiago ese lunes (UTC−3 por el horario de verano). */
 const ti111At = (hour: number) => Date.UTC(2026, 10, 2, hour + 3);
+/** Día anterior a la agenda de TI2-111, para que sus cupos sigan por venir. */
+const TI111_NOW = Date.UTC(2026, 10, 1, 12);
+
+/**
+ * Fija solo `Date` en `instant` hasta que termine la prueba: la búsqueda y la
+ * reserva descartan los cupos ya iniciados, y estas fechas fijas quedarían en
+ * el pasado con el reloj real. Los temporizadores siguen reales para no
+ * detener `convex-test`.
+ */
+function fixDateAt(instant: number): void {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(instant);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
 
 async function ti111SeedAgenda(t: ReturnType<typeof convexTest>) {
   const studentId = await seedUser(t, {
@@ -1146,6 +1162,7 @@ async function ti111SlotItems(
 }
 
 test("TI2-111: la búsqueda entrega solo cupos libres y compatibles a quien puede ver la agenda", async () => {
+  fixDateAt(TI111_NOW);
   const t = convexTest(schema, modules);
   const agenda = await ti111SeedAgenda(t);
   const search = ti111Search(agenda.accompanimentId, agenda.professionalId);
@@ -1234,6 +1251,7 @@ test("TI2-111: la búsqueda entrega solo cupos libres y compatibles a quien pued
 });
 
 test("TI2-123: el Estudiante conoce a sus profesionales reservables antes de la primera reserva", async () => {
+  fixDateAt(TI111_NOW);
   const t = convexTest(schema, modules);
   const agenda = await ti111SeedAgenda(t);
   await t.run(async (ctx) => {
@@ -1338,6 +1356,7 @@ test("TI2-123: superar el tope de asignaciones responde conflict y nunca una lis
 });
 
 test("TI2-111: la búsqueda no expone cupos de un profesional no asignado, revocado o sin cuenta vigente", async () => {
+  fixDateAt(TI111_NOW);
   const t = convexTest(schema, modules);
   const agenda = await ti111SeedAgenda(t);
   // Cuatro profesionales con el mismo bloque presencial de 15:00 a 16:00 en la
@@ -1417,6 +1436,7 @@ test("TI2-111: la búsqueda no expone cupos de un profesional no asignado, revoc
 });
 
 test("TI2-111: la búsqueda no ofrece un cupo que choca con el estudiante o la sala, y la reserva tampoco lo acepta", async () => {
+  fixDateAt(TI111_NOW);
   // El único cupo libre y compatible de la agenda es el de las 10:00 en la
   // sala accesible. Cada escenario lo ocupa por otro recurso que no es el
   // profesional buscado: una atención del mismo estudiante con otro
@@ -1489,6 +1509,7 @@ test("TI2-111: la búsqueda no ofrece un cupo que choca con el estudiante o la s
 });
 
 test("TI2-111: la zona horaria la fija el servidor y otra zona no corre la reserva fuera del horario", async () => {
+  fixDateAt(TI111_NOW);
   const t = convexTest(schema, modules);
   const agenda = await ti111SeedAgenda(t);
   const asStudent = t.withIdentity(identityFor("ti111-ag-est-1", "ti111-ag-est-1@alu.uct.cl"));
@@ -1543,6 +1564,7 @@ test("TI2-111: la zona horaria la fija el servidor y otra zona no corre la reser
 });
 
 test("TI2-111: el Estudiante reserva el cupo libre y compatible, y nada más", async () => {
+  fixDateAt(TI111_NOW);
   const t = convexTest(schema, modules);
   const agenda = await ti111SeedAgenda(t);
   const asStudent = t.withIdentity(identityFor("ti111-ag-est-1", "ti111-ag-est-1@alu.uct.cl"));

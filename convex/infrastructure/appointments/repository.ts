@@ -1,5 +1,6 @@
 ﻿import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { isDemoEmail } from "../../domain/auth/demo_access";
 import {
   APPOINTMENT_CONTRACT_VERSION,
   APPOINTMENT_STATUS_VALUES,
@@ -821,6 +822,70 @@ export function pendingJustificationsReader(ctx: DbReader) {
 }
 
 /**
+ * Atenciones de un estado que empiezan en el intervalo `(after, until]`,
+ * paginadas por inicio con `by_status_and_startsAt`, para el recordatorio.
+ * `scheduledAt` sale de la bitácora: el último `booked` o `rescheduled` de la
+ * atención, o su creación si no tiene (atenciones cargadas sin reserva).
+ */
+export function upcomingAppointmentsReader(ctx: DbReader) {
+  return {
+    listUpcomingAppointments: async ({
+      status,
+      after,
+      until,
+      cursor,
+      limit,
+    }: {
+      readonly status: Doc<"appointments">["status"];
+      readonly after: number;
+      readonly until: number;
+      readonly cursor: string | null;
+      readonly limit: number;
+    }) => {
+      const page = await ctx.db
+        .query("appointments")
+        .withIndex("by_status_and_startsAt", (q) =>
+          q.eq("status", status).gt("startsAt", after).lte("startsAt", until),
+        )
+        .paginate({ numItems: limit, cursor });
+      const rows = [];
+      for (const row of page.page) {
+        const additionalProfessionalIds = await additionalProfessionalIdsOf(ctx, row);
+        rows.push({
+          id: row._id as string,
+          studentId: row.studentId as string,
+          professionalId: row.professionalId as string,
+          status: row.status,
+          startAt: row.startsAt,
+          scheduledAt: await lastScheduleChangeAt(ctx, row),
+          studentIsDemoAccount: await isDemoAccount(ctx, row.studentId),
+          ...(additionalProfessionalIds.length === 0 ? {} : { additionalProfessionalIds }),
+        });
+      }
+      return { rows, cursor: page.continueCursor, isDone: page.isDone };
+    },
+  };
+}
+
+/** Verdadero si el usuario es una cuenta de la muestra de prueba (`demo.*`). */
+async function isDemoAccount(ctx: DbReader, userId: Id<"users">): Promise<boolean> {
+  const user = await ctx.db.get(userId);
+  return user !== null && isDemoEmail(user.email);
+}
+
+/** Instante de la última reserva o reagendamiento auditado de la atención. */
+async function lastScheduleChangeAt(ctx: DbReader, doc: Doc<"appointments">): Promise<number> {
+  const events = ctx.db
+    .query("appointmentAuditEvents")
+    .withIndex("by_appointmentId_and_occurredAt", (q) => q.eq("appointmentId", doc._id))
+    .order("desc");
+  for await (const event of events) {
+    if (event.action === "booked" || event.action === "rescheduled") return event.occurredAt;
+  }
+  return doc.createdAt;
+}
+
+/**
  * Profesionales de la atención distintos del responsable, en el orden del
  * índice. Una atención sin filas de participante (anterior a la migración) no
  * tiene adicionales.
@@ -906,6 +971,7 @@ export function appointmentCalendarReader(ctx: DbReader) {
         accompanimentId: doc.accompanimentId,
         studentId: doc.studentId,
         professionalId: doc.professionalId,
+        additionalProfessionalIds: await additionalProfessionalIdsOf(ctx, doc),
         status: doc.status,
         startAt: doc.startsAt,
         endAt: doc.endsAt,

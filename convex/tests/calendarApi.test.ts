@@ -478,7 +478,30 @@ test("TI2-122 API: una atención no vigente no exporta .ics ni crea evento", asy
   }
 });
 
-test("TI2-122 API: el .ics deniega a otros roles, ajenos y anónimos", async () => {
+test("API: el Profesional de la atención descarga el mismo .ics genérico que el Estudiante", async () => {
+  const t = convexTest(schema, modules);
+  const agenda = await seedAgenda(t, "ics-pro");
+  const appointmentId = await seedAppointment(t, {
+    accompanimentId: agenda.accompanimentId,
+    studentId: agenda.student,
+    professionalId: agenda.pro,
+    startsAt: BASE_START,
+    endsAt: BASE_START + HOUR,
+  });
+
+  const asProfessional = await t
+    .withIdentity(agenda.proIdentity)
+    .query(api.presentation.appointments.getAppointmentCalendarFile, { appointmentId });
+  const asStudent = await t
+    .withIdentity(agenda.studentIdentity)
+    .query(api.presentation.appointments.getAppointmentCalendarFile, { appointmentId });
+
+  expect(asProfessional).toEqual(asStudent);
+  expect(asProfessional.content).toContain("SUMMARY:Atención programada");
+  expect(asProfessional.content.toLowerCase()).not.toContain("profesional secreto");
+});
+
+test("TI2-122 API: el .ics deniega al Practicante, a ajenos, administradores y anónimos", async () => {
   expect.hasAssertions();
   const t = convexTest(schema, modules);
   const agenda = await seedAgenda(t, "ics-denied");
@@ -493,7 +516,6 @@ test("TI2-122 API: el .ics deniega a otros roles, ajenos y anónimos", async () 
   await seedUser(t, { subject: "ti122-api-ics-admin", role: "admin" });
 
   for (const caller of [
-    t.withIdentity(agenda.proIdentity),
     t.withIdentity(agenda.internIdentity),
     t.withIdentity(identityFor("ti122-api-ics-other", "ti122-api-ics-other@alu.uct.cl")),
     t.withIdentity(identityFor("ti122-api-ics-admin", "ti122-api-ics-admin@uct.cl")),

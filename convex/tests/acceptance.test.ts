@@ -1915,6 +1915,9 @@ const TI98_SLOT_START = Date.UTC(2026, 9, 26, 9);
 /** Fin del cupo ficticio de TI2-98. */
 const TI98_SLOT_END = Date.UTC(2026, 9, 26, 10);
 
+/** Una hora antes del cupo de TI2-98: la reserva rechaza un cupo ya iniciado. */
+const TI98_BOOKED_AT = Date.UTC(2026, 9, 26, 8);
+
 /** Asignación profesional del acompañamiento para el profesional elegido. */
 async function seedTi98Assignment(
   t: ReturnType<typeof convexTest>,
@@ -1967,6 +1970,7 @@ async function bookTi98(
       audit: appointmentAuditRecorder(ctx),
       notifications: notificationEventRecorder(ctx),
       calendarSync: { scheduleSync: async () => undefined },
+      now: () => TI98_BOOKED_AT,
       availability: availabilityReader(ctx),
       needs: {
         findAccompanimentNeeds: async (accompanimentId) =>

@@ -486,6 +486,15 @@ function expandWindow(
 }
 
 /**
+ * Si el cupo ya empezó en el instante `now`. Un cupo iniciado o terminado no
+ * se ofrece ni se reserva: la disponibilidad recurrente expande todo el día,
+ * también las horas que ya pasaron.
+ */
+export function hasSlotStarted(slot: { readonly startAt: number }, now: number): boolean {
+  return slot.startAt <= now;
+}
+
+/**
  * Expande bloques y excepciones a cupos concretos dentro del rango pedido.
  *
  * Reglas: cada bloque debe ser del mismo profesional de la expansión; la recurrencia aporta las ventanas de cada fecha según su día de semana; una excepción `cancelled` sin bloque elimina la recurrencia del día pero conserva los agregados, con bloque descuenta solo ese bloque, y una `added` suma sus ventanas a las del día. Los cupos salen alineados al inicio de cada ventana y ordenados por inicio con desempate por identificador, y el fin de cada cupo deriva del inicio más la duración para durar exacto aunque la hora civil no exista o se repita en un cambio de hora; las horas civiles inexistentes no producen cupo para no devolver instantes fuera del día pedido; el resto menor a la duración se descarta sin alterar la ventana. Los solapes entre bloques se preservan tal cual: resolverlos es ocupación (TI2-84/TI2-96), no disponibilidad.

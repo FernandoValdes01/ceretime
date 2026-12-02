@@ -433,6 +433,59 @@ export async function revokeAccompaniment(
   return okResult(revoked);
 }
 
+/** Tope de filas que lee el retiro de todos los accesos de un Practicante. */
+export const MAX_INTERN_ACCESS_ROWS = 200;
+
+/**
+ * Retira de una vez todos los accesos de un Practicante que puede retirar
+ * quien llama (RF-39). Recorre sus asignaciones activas de Practicante y
+ * revoca, con la misma regla que el retiro por acompañamiento, las de cada
+ * acompañamiento donde quien llama tiene asignación profesional activa. Las de
+ * acompañamientos a cargo de otros profesionales se conservan: nadie decide
+ * sobre casos que no tiene a su cargo. Responde los acompañamientos donde
+ * retiró acceso, vacío si no había nada que retirar. Si el Practicante tiene
+ * más filas que el tope, rechaza antes de escribir para no informar un retiro
+ * parcial como completo.
+ */
+export async function revokeAllInternAccess(
+  store: AccompanimentAssignmentStore,
+  identity: UserIdentity | null,
+  input: { readonly userId: Id<"users"> },
+): Promise<ApiResult<{ readonly revokedAccompanimentIds: Id<"accompaniments">[] }>> {
+  const caller = await findStaffProfessionalCaller(store, identity);
+  if (caller === null) return unauthorized();
+  const target = await store.getUserById(input.userId);
+  if (target === null) return unauthorized();
+  if (target.role !== "intern") {
+    return conflict("El rol del usuario no coincide con el rol asignado");
+  }
+
+  const held = await store.listActiveInternAccompanimentIds(
+    input.userId,
+    MAX_INTERN_ACCESS_ROWS + 1,
+  );
+  if (held.truncated) {
+    return conflict("El practicante tiene demasiados accesos para retirarlos de una vez");
+  }
+
+  const revokedAccompanimentIds: Id<"accompaniments">[] = [];
+  for (const accompanimentId of held.accompanimentIds) {
+    const callerAssigned = await store.hasActiveProfessionalAssignment({
+      accompanimentId,
+      userId: caller._id,
+    });
+    if (!callerAssigned) continue;
+    const result = await revokeAccompaniment(store, identity, {
+      accompanimentId,
+      userId: input.userId,
+      assignedRole: "intern",
+    });
+    if (result.status === "error") return result;
+    if (result.data !== null) revokedAccompanimentIds.push(accompanimentId);
+  }
+  return okResult({ revokedAccompanimentIds });
+}
+
 /**
  * Cierra la fila como vencida al terminar su ventana acordada (TI2-140).
  *

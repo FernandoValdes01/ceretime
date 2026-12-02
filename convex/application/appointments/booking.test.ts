@@ -417,6 +417,20 @@ describe("reserva de un cupo compatible (TI2-98)", () => {
     expect(occupier.calls).toHaveLength(0);
   });
 
+  test("un cupo que ya empezó o terminó no se reserva aunque siga publicado", async () => {
+    const occupier = fakeOccupier();
+    const auth = authorizedAuth();
+    const atStart = bookingDeps(auth, { occupier, now: () => SLOT_START });
+    const afterEnd = bookingDeps(auth, { occupier, now: () => SLOT_END + 1 });
+
+    expect(await bookAppointment(atStart, bookingInput())).toEqual(NO_AVAILABILITY);
+    expect(await bookAppointment(afterEnd, bookingInput())).toEqual(NO_AVAILABILITY);
+    expect(occupier.calls).toHaveLength(0);
+
+    const justBefore = bookingDeps(auth, { occupier, now: () => SLOT_START - 1 });
+    expect((await bookAppointment(justBefore, bookingInput())).status).toBe("ok");
+  });
+
   test("un horario, modalidad o sala distintos del cupo vigente no se reservan", async () => {
     const occupier = fakeOccupier();
     const auth = authorizedAuth();
