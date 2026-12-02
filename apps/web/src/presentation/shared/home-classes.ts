@@ -21,5 +21,6 @@ export const HOME_LINK = `inline-flex min-h-11 w-fit items-center gap-2 rounded-
 export const HOME_ICON_TILE =
   "hidden size-12 shrink-0 sm:flex items-center justify-center rounded-[0.75rem] bg-surface-container text-primary";
 
+/** Con texto «Muy grande» en móvil el chip no cabe en su columna: se ajusta y corta la palabra (TI2-178). */
 export const HOME_CHIP =
-  "inline-flex w-fit items-center gap-1.5 rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold text-on-surface";
+  "inline-flex w-fit max-w-full items-center gap-1.5 [overflow-wrap:anywhere] rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold text-on-surface";

@@ -58,7 +58,8 @@ import {
  * del tema; el resto del lenguaje (listas, fichas, botones) sigue en
  * student-portal.css hasta que su responsable lo migre.
  */
-const GESTION_ROW = "flex items-center gap-2 min-h-[44px] px-3 py-2 text-inherit";
+// Envuelve: con texto «Muy grande» el estado y la fecha no caben en una línea de 320 px (TI2-178).
+const GESTION_ROW = "flex flex-wrap items-center gap-2 min-h-[44px] px-3 py-2 text-inherit";
 const GESTION_FOCUS_VISIBLE =
   "focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-[2px]";
 
@@ -80,7 +81,8 @@ const GESTION_TEXTAREA =
 const GESTION_TEXTAREA_ERROR =
   "border-(--ct-danger) focus-visible:shadow-[0_0_0_3px_var(--ct-danger-bg)]";
 /** Selector del filtro: 44px de alto táctil, etiqueta visible y foco de 3px. */
-const GESTION_SELECT = `min-h-[44px] rounded-[0.5rem] border border-(--ct-line) bg-(--ct-card) px-3 text-base text-(--ct-ink) ${GESTION_FOCUS_VISIBLE}`;
+// Borde `outline` como los demás campos: el de `--ct-line` tenía 1,2:1 sobre blanco (WCAG 1.4.11, TI2-178).
+const GESTION_SELECT = `min-h-[44px] rounded-[0.5rem] border border-outline bg-(--ct-card) px-3 text-base text-(--ct-ink) ${GESTION_FOCUS_VISIBLE}`;
 const GESTION_BUTTON_DISABLED = "disabled:cursor-not-allowed disabled:opacity-60";
 
 /**

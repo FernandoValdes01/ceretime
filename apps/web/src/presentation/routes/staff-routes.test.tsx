@@ -8,6 +8,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-login.ts";
 import type { AssignedAccompanimentsPage } from "../gestion/practitioner-accompaniments-data.ts";
 import { requestOwnProfile } from "../session/own-profile-provisioning.ts";
+import { axeViolations } from "../accessibility/axe-check.ts";
 import { createAppRouter } from "./router.tsx";
 import type {
   WebSessionAndRole,
@@ -334,6 +335,17 @@ describe("encabezado común y cierre de sesión (TI2-133)", () => {
       expect(portalHrefs()).not.toContain("/login");
     },
   );
+
+  test.each(PORTALES)("$nombre no tiene barreras que axe detecte (TI2-178)", async (portal) => {
+    sessionMocks.setPair({
+      session: sesionPersonal(`${portal.rol}@uct.cl`),
+      role: rolDe(portal.rol, `${portal.rol}@uct.cl`),
+    });
+    renderAt(portal.ruta);
+
+    await screen.findByRole("heading", { name: portal.titulo });
+    expect(await axeViolations()).toEqual([]);
+  });
 
   test("Cerrar sesión invalida la sesión de Better Auth y vuelve al índice", async () => {
     sessionMocks.setPair({

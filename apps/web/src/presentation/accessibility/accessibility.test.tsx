@@ -5,6 +5,7 @@ import { A11Y_STORAGE_KEY } from "./accessibility-context";
 import { AccessibilityProvider } from "./AccessibilityProvider";
 import { AccessibilityMenu } from "./AccessibilityMenu";
 import { Speakable } from "./Speakable";
+import { axeViolations } from "./axe-check";
 
 function renderMenu() {
   return render(
@@ -45,6 +46,17 @@ describe("preferencias de accesibilidad (rescate v0)", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Opciones de accesibilidad" })).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  test("el panel abierto no tiene barreras de axe y A− y A+ dicen su símbolo visible (TI2-178)", async () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Opciones de accesibilidad" }));
+    const panel = await screen.findByRole("dialog", { name: "Opciones de accesibilidad" });
+
+    // Quien maneja la Web por voz dice lo que ve en el botón (WCAG 2.5.3).
+    expect(screen.getByRole("button", { name: /^A− Reducir/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^A\+ Aumentar/ })).toBeDefined();
+    expect(await axeViolations(panel)).toEqual([]);
   });
 
   test("el tamaño Muy grande ajusta la escala y persiste", async () => {

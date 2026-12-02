@@ -117,7 +117,7 @@ export function AccessibilityMenu() {
               <button
                 type="button"
                 onClick={decreaseText}
-                aria-label="Reducir tamaño del texto"
+                aria-label="A− Reducir tamaño del texto"
                 className="a11y-step-btn"
               >
                 <span aria-hidden="true">A−</span>
@@ -145,7 +145,7 @@ export function AccessibilityMenu() {
               <button
                 type="button"
                 onClick={increaseText}
-                aria-label="Aumentar tamaño del texto"
+                aria-label="A+ Aumentar tamaño del texto"
                 className="a11y-step-btn"
               >
                 <span aria-hidden="true">A+</span>
