@@ -1,3 +1,4 @@
+import { addCivilDays } from "../../../../../convex/domain/calendar/civil_days";
 import { AGENDA_TIME_ZONE } from "../../../../../convex/domain/availability/availability";
 import type { SpaceFields } from "../../../../../convex/domain/spaces/space";
 import type { AvailableSlot } from "../../application/student-availability-port";
@@ -38,5 +39,5 @@ export const formatSlotPlace = (slot: AvailableSlot) =>
 
 /** Fecha civil `YYYY-MM-DD` en la zona de CERETI, `daysFromNow` días después de `now`. */
 export function civilDate(now: number, daysFromNow = 0): string {
-  return civilDateFormat.format(now + daysFromNow * 24 * 60 * 60 * 1000);
+  return addCivilDays(civilDateFormat.format(now), daysFromNow);
 }

@@ -5,6 +5,8 @@ import { api } from "../../../convex/_generated/api";
 const demoModules = [
   "demo-administrator-accounts-adapter",
   "demo-professional-review-adapter",
+  "demo-professional-agenda-reader",
+  "demo-student-availability-adapter",
   "demo-professional-accompaniment-reader",
   "demo-professional-accompaniment-data",
   "demo-intern-accompaniment-reader",
@@ -22,19 +24,29 @@ const accompaniment = {
 
 type Composition = typeof import("../src/composition/mobile-dependencies");
 
-// Carga la composición con el Site URL fijado, que es el modo del APK, y cuenta las fábricas demo.
-function loadComposition({ siteUrl }: { siteUrl: string | undefined }) {
+// Carga una composición aislada y registra qué adaptadores construye.
+function loadComposition({
+  siteUrl,
+  runtime = "test",
+}: {
+  siteUrl: string | undefined;
+  runtime?: "test" | "production";
+}) {
   const demoFactories = new Map<string, jest.Mock>();
   const query = jest.fn();
   const mutation = jest.fn();
+  const createClient = jest.fn(() => ({ query, mutation }));
   let composition!: Composition;
   const previous = {
-    siteUrl: process.env.EXPO_PUBLIC_CONVEX_SITE_URL,
-    url: process.env.EXPO_PUBLIC_CONVEX_URL,
+    NODE_ENV: process.env.NODE_ENV,
+    EXPO_PUBLIC_CONVEX_SITE_URL: process.env.EXPO_PUBLIC_CONVEX_SITE_URL,
+    EXPO_PUBLIC_CONVEX_URL: process.env.EXPO_PUBLIC_CONVEX_URL,
   };
   if (siteUrl === undefined) delete process.env.EXPO_PUBLIC_CONVEX_SITE_URL;
   else process.env.EXPO_PUBLIC_CONVEX_SITE_URL = siteUrl;
-  process.env.EXPO_PUBLIC_CONVEX_URL = "https://example.convex.cloud";
+  if (siteUrl === undefined) delete process.env.EXPO_PUBLIC_CONVEX_URL;
+  else process.env.EXPO_PUBLIC_CONVEX_URL = "https://example.convex.cloud";
+  process.env.NODE_ENV = runtime;
   try {
     jest.isolateModules(() => {
       for (const name of demoModules) {
@@ -52,18 +64,17 @@ function loadComposition({ siteUrl }: { siteUrl: string | undefined }) {
       }
       jest.doMock("../src/infrastructure/convex-client", () => ({
         ...jest.requireActual("../src/infrastructure/convex-client"),
-        createMobileConvexClient: () => ({ query, mutation }),
+        createMobileConvexClient: createClient,
       }));
       composition = require("../src/composition/mobile-dependencies");
     });
   } finally {
-    for (const [key, value] of Object.entries(previous)) {
-      const variable = key === "siteUrl" ? "EXPO_PUBLIC_CONVEX_SITE_URL" : "EXPO_PUBLIC_CONVEX_URL";
+    for (const [variable, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[variable];
       else process.env[variable] = value;
     }
   }
-  return { composition, demoFactories, query, mutation };
+  return { composition, demoFactories, query, mutation, createClient };
 }
 
 function loadInstitutionalComposition() {
@@ -150,18 +161,38 @@ describe("composición con ingreso institucional", () => {
     );
   });
 
-  test("la agenda del Profesional sigue siendo demostración local y no consulta Convex", async () => {
+  test("la agenda del Profesional consulta Convex en modo institucional", async () => {
     const { composition, query, mutation } = loadInstitutionalComposition();
 
+    query.mockResolvedValue({ items: [], hasMore: false, nextCursor: null });
     const agenda =
       await composition.mobileDependencies.professionalAgendaReader.readProfessionalAgenda();
 
-    expect(agenda).toBeDefined();
-    expect(query).not.toHaveBeenCalled();
+    expect(agenda.appointments).toEqual([]);
+    expect(getFunctionName(query.mock.calls[0]![0])).toBe(
+      getFunctionName(api.presentation.appointments.listAppointments),
+    );
     expect(mutation).not.toHaveBeenCalled();
   });
 
-  test("sin Site URL crea los adaptadores demo, lo que prueba que la comprobación los detecta", () => {
+  test("un arranque normal sin variables usa Convex UCT y no construye adaptadores demo", () => {
+    const { composition, demoFactories, createClient } = loadComposition({
+      siteUrl: undefined,
+      runtime: "production",
+    });
+
+    expect(composition.authMode).toBe("institutional");
+    expect([...demoFactories.values()].every((factory) => factory.mock.calls.length === 0)).toBe(
+      true,
+    );
+    composition.getMobileConvexClient();
+    expect(createClient).toHaveBeenCalledWith(
+      "https://ceretime-convex.inf.uct.cl",
+      expect.objectContaining({ getAuthToken: expect.any(Function) }),
+    );
+  });
+
+  test("Jest puede crear adaptadores con datos ficticios", () => {
     const { composition, demoFactories } = loadComposition({ siteUrl: undefined });
 
     expect(composition.authMode).toBe("demo");

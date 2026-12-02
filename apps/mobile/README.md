@@ -19,17 +19,17 @@ bun run mobile:android
 
 Para validar la interfaz nativa, ejecuta `bun run mobile:android` y revisa la aplicación en el emulador Android `Medium_Phone`.
 
-La navegación funciona sin backend ni inicio de sesión institucional. El envío simulado confirma por defecto y acepta una variable de entorno opcional para demostrar la recuperación ante errores. La pantalla de acceso permite elegir un rol simulado directamente. La sesión vive únicamente en memoria y se pierde al reiniciar o recargar el proceso de la aplicación. El icono de salida del encabezado cierra la sesión y vuelve al selector.
+La app abre el ingreso institucional y se conecta a Convex UCT de forma predeterminada.
 
 ## Mapa de rutas
 
 | URL                           | Acceso        | Resultado                                                                            |
 | ----------------------------- | ------------- | ------------------------------------------------------------------------------------ |
 | `/`                           | Público       | Redirige a `/login` o al inicio del rol activo.                                      |
-| `/login`                      | Sin sesión    | Ingreso institucional (Google) o, sin Site URL, selector de roles ficticios.         |
+| `/login`                      | Sin sesión    | Ingreso institucional con Google Workspace.                                          |
 | `/estudiante`                 | Estudiante    | Inicio con acceso a Nueva solicitud y Mis solicitudes.                               |
-| `/estudiante/nueva-solicitud` | Estudiante    | Formulario, envío simulado y confirmación de TI4-8 y TI4-30.                         |
-| `/estudiante/solicitudes`     | Estudiante    | Listado ficticio de solicitudes propias y estados de carga.                          |
+| `/estudiante/nueva-solicitud` | Estudiante    | Formulario, envío y confirmación de la solicitud.                                    |
+| `/estudiante/solicitudes`     | Estudiante    | Listado de solicitudes propias y estados de carga.                                   |
 | `/estudiante/solicitudes/:id` | Estudiante    | Detalle de una solicitud propia.                                                     |
 | `/profesional`                | Profesional   | Agenda profesional con timeline, detalle de actividades y navegación inferior.       |
 | `/practicante`                | Practicante   | Redirige según las asignaciones de la sesión.                                        |
@@ -38,11 +38,9 @@ La navegación funciona sin backend ni inicio de sesión institucional. El enví
 | `/administrador`              | Administrador | Inicio provisional de habilitación de cuentas.                                       |
 | Cualquier ruta inexistente    | Público       | Página no encontrada con regreso al inicio.                                          |
 
-Para comprobar los estados del listado del Practicante, selecciona un escenario ficticio antes de iniciar Expo. Usa `EXPO_PUBLIC_PRACTITIONER_ACCOMPANIMENT_MODE=empty` para la lista vacía, `error` para el error controlado y `EXPO_PUBLIC_PRACTITIONER_ACCOMPANIMENT_DELAY_MS=1200` para observar la carga. Las variables sólo cambian datos de prueba y no contienen secretos.
-
 ## Ingreso institucional
 
-Con `EXPO_PUBLIC_CONVEX_URL` y `EXPO_PUBLIC_CONVEX_SITE_URL` en `.env.local`, `/login` ofrece las cuentas `@alu.uct.cl` y `@uct.cl` de Google Workspace en lugar de los roles ficticios. El navegador del sistema autentica y vuelve a la app por el esquema `ceretime`; el rol sale de `getSessionWithRole` y la cookie de sesión queda en el almacén seguro del dispositivo (`expo-secure-store`). Al abrir la app se vuelve a consultar al servidor: una sesión que ya no reconoce se descarta. Cerrar sesión borra la cookie y el token del dispositivo aunque el servidor no responda. Sin `EXPO_PUBLIC_CONVEX_SITE_URL` queda la demostración local. Las solicitudes, los acompañamientos asignados y las cuentas administrativas consultan Convex. En este APK de integración, Horarios del Estudiante y Agenda del Profesional conservan sus adaptadores de demostración.
+`/login` acepta cuentas `@alu.uct.cl` y `@uct.cl` de Google Workspace. Para apuntar a otro entorno, configura las dos URLs públicas del mismo deployment en `apps/mobile/.env.local` siguiendo `.env.example`. El navegador del sistema autentica y vuelve a la app por el esquema `ceretime`; el rol sale de `getSessionWithRole` y la cookie de sesión queda en el almacén seguro del dispositivo (`expo-secure-store`). Al abrir la app se vuelve a consultar al servidor: una sesión que ya no reconoce se descarta. Cerrar sesión borra la cookie y el token del dispositivo aunque el servidor no responda. Las solicitudes, los acompañamientos, los horarios, las agendas y las cuentas administrativas consultan Convex. El Profesional puede coordinar una atención desde el acompañamiento y registrar asistencia y seguimiento desde su agenda. El Estudiante puede reservar, reagendar y cancelar desde Horarios. Estudiante y Practicante consultan el seguimiento compartido. En Android, Horarios permite guardar el archivo de calendario que devuelve el servidor. Para añadir la atención a Google Calendar, vincula primero la cuenta desde CERETI Web.
 
 El backend debe publicar el plugin `expo()` de Better Auth y aceptar `ceretime://` como origen de confianza; sin eso el navegador no puede devolver la sesión a la app. Los módulos nativos nuevos (`expo-secure-store`, `expo-web-browser`) exigen reconstruir la app con `bun run mobile:android`.
 
@@ -53,7 +51,7 @@ app/
 ├── +not-found.tsx              Recuperación de direcciones inexistentes
 ├── (public)/
 │   ├── _layout.tsx
-│   └── login.tsx               Ingreso institucional o selector de rol
+│   └── login.tsx               Ingreso institucional
 └── (protected)/
     ├── _layout.tsx             Protección por rol
     ├── estudiante/             _layout.tsx + index.tsx
@@ -70,9 +68,9 @@ Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege la
 
 - Agrega las pantallas de cada rol dentro de su carpeta. El control del layout superior cubre las rutas nuevas de esa carpeta.
 - Mantén componentes reutilizables y estado de navegación en `src/presentation/`, fuera de `app/`, para que Expo Router no los convierta en rutas.
-- TI4-7 ya integra el selector y el proveedor de sesión simulados. El punto de composición inyecta el adapter y los perfiles de demostración; la autenticación institucional reemplazará el adapter en ese punto.
+- El punto de composición inyecta la sesión institucional y los adaptadores de Convex. Las pruebas inyectan perfiles y adaptadores ficticios.
 - Los identificadores de `roles.ts` son locales a la navegación. No definen contratos compartidos con el backend.
-- Esta protección controla la navegación del cliente. La autorización real debe verificarse en el backend cuando se integre la API.
+- Esta protección controla la navegación del cliente. Convex autoriza cada operación.
 
 ## Matriz de accesibilidad
 
@@ -106,8 +104,8 @@ Jest transforma las dependencias dentro de `.bun` y resuelve Expo desde el works
 
 ### Recorrido en dispositivo o emulador
 
-1. Abrir la aplicación y comprobar que aparece el selector de roles.
-2. Entrar con cada rol, verificar su inicio y volver mediante «Cambiar de rol».
+1. Abrir la aplicación y comprobar que ofrece el ingreso institucional.
+2. Entrar con una cuenta de prueba de cada rol, verificar su inicio y volver mediante «Cerrar sesión».
 3. Entrar como practicante asignado y como practicante sin asignación, y comprobar las rutas `/practicante/asignaciones` y `/practicante/sin-asignacion`. <!-- cspell:disable-line -->
 4. Usar Atrás después de salir y comprobar que no reaparece el contenido protegido.
 5. Abrir un enlace `ceretime://estudiante` sin sesión y comprobar el regreso al acceso. Repetir con los demás roles.
@@ -118,7 +116,7 @@ La evidencia nativa y la revisión de otro integrante deben completarse antes de
 
 ## Formulario del estudiante: TI4-8
 
-Desde el inicio del Estudiante, abrir **Nueva solicitud**. La pantalla permite describir la necesidad y el resultado esperado, seleccionar varios apoyos de acceso y agregar otro en texto libre, elegir modalidad y días de disponibilidad, indicar una franja horaria opcional y describir el medio accesible preferido para recibir información. **Enviar solicitud** comprueba los campos localmente y, cuando son válidos, inicia el flujo simulado de TI4-30. El borrador se pierde al salir.
+Desde el inicio del Estudiante, abrir **Nueva solicitud**. La pantalla permite describir la necesidad y el resultado esperado, seleccionar varios apoyos de acceso y agregar otro en texto libre, elegir modalidad y días de disponibilidad, indicar una franja horaria opcional y describir el medio accesible preferido para recibir información. **Enviar solicitud** comprueba los campos localmente y, cuando son válidos, envía la solicitud a Convex. El borrador se pierde al salir.
 
 Las fuentes son RF-04 y la sección Solicitudes de la especificación del prototipo. Los nombres de los campos se alinean con las proyecciones provisionales de TI4-5, consultadas en el PR #5. `request-form-state.ts` contiene exclusivamente valores editables de presentación, con horarios como texto y selecciones locales. El flujo de TI4-30 los mapea a un comando provisional antes de entregarlos al adaptador inyectado.
 
@@ -126,22 +124,12 @@ Decisiones provisionales de presentación: necesidad, resultado, modalidad, al
 menos un día y medio de información requieren respuesta; los apoyos y la franja
 horaria son opcionales. Si se completa una hora, se exigen ambas en formato
 HH:MM y en orden creciente. No son reglas canónicas del backend. No se piden
-RUT, diagnósticos, adjuntos, nombre ni correo: la sesión temporal sólo contiene
-un rol y la identidad institucional se integrará posteriormente.
+RUT, diagnósticos, adjuntos, nombre ni correo: Convex obtiene
+la identidad de la cuenta autenticada.
 
-## Envío simulado: TI4-30
+## Envío de solicitudes
 
-El formulario usa un puerto de aplicación independiente del lector de TI4-29. La app inyecta un adaptador de demostración que espera brevemente y devuelve un comprobante ficticio. El envío, el lector estudiantil y la revisión profesional comparten un escenario en memoria. Una solicitud nueva puede ponerse en revisión y aceptarse desde Profesional; el Estudiante consulta el mismo acompañamiento resultante. **Reiniciar demostración**, en el acceso, restablece el escenario completo y conserva las preferencias de accesibilidad. El [guion de demostración](docs/demostracion.md) describe el recorrido y sus límites. Los datos se conservan mientras el proceso de la aplicación está abierto; el adaptador no llama a Convex ni replica reglas del backend.
-
-Durante el envío, los campos y las acciones quedan deshabilitados y una guarda inmediata impide iniciar una segunda promesa. Si el adaptador falla, los campos vuelven a quedar editables y **Reintentar envío** valida y envía los valores visibles del formulario. Cuando el adaptador responde, el formulario se reemplaza por una confirmación con una referencia de prueba.
-
-El modo normal no necesita configuración. Para demostrar el error controlado, inicia Expo desde la raíz con el escenario `fail-once`:
-
-```sh
-EXPO_PUBLIC_STUDENT_REQUEST_DEMO_MODE=fail-once bun run mobile:start --clear
-```
-
-El primer intento falla y el reintento confirma la solicitud. La variable es pública y solo selecciona el comportamiento del adaptador ficticio; no contiene secretos. Expo inserta las variables `EXPO_PUBLIC_` en el bundle, por lo que debes recargar completamente la aplicación después de cambiarla. También puedes copiar `apps/mobile/.env.example` a `apps/mobile/.env.local`, seleccionar `success` o `fail-once` y ejecutar `bun run mobile:start --clear`.
+Durante el envío, los campos y las acciones quedan deshabilitados. Si el envío falla, los campos vuelven a quedar editables. Cuando Convex confirma el registro, la pantalla muestra el comprobante. Las pruebas de Jest usan los adaptadores ficticios para cubrir los estados de carga, error y éxito.
 
 La presentación toma como referencia **Inicio - Portal Estudiante (Móvil)** del [proyecto de Stitch](https://stitch.withgoogle.com/projects/9057834843157775417), pantalla `8eba1da09323417bac7d8f939c65ea79`. No hay una vista específica de Nueva solicitud: el flujo de estudiante adapta la tipografía Fira Sans, los colores y las superficies al formulario de TI4-8, sin incorporar agendas, perfiles ni datos de los mockups de otros roles.
 Los tokens utilizados viven en `tailwind.config.js` y sólo se aplican al flujo del
@@ -168,8 +156,8 @@ Para verificar el formulario:
 2. Corregir los errores y comprobar que se conservan los valores ya ingresados.
 3. Seleccionar y desmarcar varios apoyos y días; cambiar entre modalidades.
 4. Probar una franja incompleta, una hora inválida y una franja invertida.
-5. Con el modo `success`, completar los campos obligatorios, pulsar **Enviar solicitud** dos veces con rapidez y comprobar que la acción muestra **Enviando solicitud…**, queda deshabilitada y termina con la confirmación `SOL-DEMO-006` en un proceso nuevo. Abrir **Mis solicitudes** y comprobar que la referencia aparece en el listado y abre su detalle. Los envíos siguientes incrementan la referencia.
-6. Reiniciar Expo con `EXPO_PUBLIC_STUDENT_REQUEST_DEMO_MODE=fail-once`, repetir el formulario y comprobar que el primer intento muestra el error sin borrar los campos. Pulsar **Reintentar envío** y comprobar la confirmación.
+5. Con una cuenta de prueba autorizada, enviar una solicitud de prueba y comprobar que aparece en **Mis solicitudes**.
+6. Ante una interrupción de la conexión, comprobar que el formulario conserva los campos y revisar el listado antes de reenviar.
 7. Volver al inicio, cambiar de rol y verificar que otros roles no abren la ruta.
 8. En dispositivo, comprobar teclado, desplazamiento, etiquetas accesibles y texto ampliado. Adjuntar evidencia al PR identificando el commit probado.
 
@@ -179,15 +167,7 @@ Las pruebas `student-request.test.tsx` y `student-request-demo-mode.test.tsx` ej
 
 Desde el inicio del Estudiante, abre **Mis solicitudes**. El listado muestra sus solicitudes y cada tarjeta abre el detalle correspondiente. El detalle presenta la referencia, las fechas, la necesidad, el resultado esperado, las necesidades de acceso, la modalidad y el medio preferido para recibir información. La representación accesible del estado pertenece a TI4-31 y el acompañamiento resultante a TI4-35.
 
-La implementación obtiene una proyección ficticia mediante `StudentAreaReader`. Para comprobar la carga, el listado vacío, el error con reintento y el éxito, reinicia Expo con una de estas configuraciones:
-
-```sh
-EXPO_PUBLIC_STUDENT_AREA_DEMO_MODE=success EXPO_PUBLIC_STUDENT_AREA_DELAY_MS=1200 bun run mobile:start --clear
-EXPO_PUBLIC_STUDENT_AREA_DEMO_MODE=empty bun run mobile:start --clear
-EXPO_PUBLIC_STUDENT_AREA_DEMO_MODE=error bun run mobile:start --clear
-```
-
-Las variables sólo controlan datos ficticios y no contienen secretos. Después de cambiar una variable `EXPO_PUBLIC_`, recarga completamente la aplicación. Un identificador que no pertenezca a la proyección del estudiante muestra una recuperación controlada y no consulta datos de otro estudiante.
+El lector de Mobile solicita a Convex la proyección de la sesión. Si el servidor deniega el acceso a un identificador, la pantalla muestra un error controlado.
 
 La evidencia nativa del recorrido se registra en [docs/evidence/ti4-19](./docs/evidence/ti4-19/README.md).
 

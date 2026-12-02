@@ -1,3 +1,4 @@
+import { SharedFollowUpSection } from "../components/shared-follow-up-section";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef } from "react";
 import {
@@ -101,7 +102,14 @@ export function InternAccompanimentDetailContent({
     );
   }
 
-  return data ? <DetailCard accompaniment={data} /> : null;
+  if (!data) return null;
+
+  return (
+    <>
+      <DetailCard accompaniment={data} />
+      {data.followUp && <SharedFollowUpSection records={data.followUp} />}
+    </>
+  );
 }
 
 function AssignedInternAccompanimentDetail() {

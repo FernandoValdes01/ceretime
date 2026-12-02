@@ -45,14 +45,21 @@ interface MorePages {
 export function useStudentAvailability(
   port: StudentAvailabilityPort,
   accompanimentId: string,
+  professionalId?: string,
 ): StudentAvailabilityState {
   const [range] = useState(() => {
     const now = Date.now();
     return { from: civilDate(now), to: civilDate(now, RANGE_DAYS - 1) };
   });
   const read = useCallback(
-    () => port.searchSlots({ accompanimentId, ...range, limit: PAGE_SIZE }),
-    [port, accompanimentId, range],
+    () =>
+      port.searchSlots({
+        accompanimentId,
+        ...(professionalId ? { professionalId } : {}),
+        ...range,
+        limit: PAGE_SIZE,
+      }),
+    [port, accompanimentId, professionalId, range],
   );
   const first = useAsyncResource(read);
   const [more, setMore] = useState<MorePages | null>(null);
@@ -69,6 +76,7 @@ export function useStudentAvailability(
     try {
       const page = await port.searchSlots({
         accompanimentId,
+        ...(professionalId ? { professionalId } : {}),
         ...range,
         limit: PAGE_SIZE,
         cursor: current.nextCursor,
@@ -83,7 +91,7 @@ export function useStudentAvailability(
     } catch (error) {
       setMore({ ...current, loading: false, error });
     }
-  }, [first.status, first.data, more, port, accompanimentId, range]);
+  }, [first.status, first.data, more, port, accompanimentId, professionalId, range]);
 
   if (first.status !== "success") {
     return first.status === "error"

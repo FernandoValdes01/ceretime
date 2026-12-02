@@ -124,6 +124,7 @@ test("la agenda avanza fechas civiles entre meses y ofrece días vacíos sin dup
   expect(createDemoProfessionalAgenda(1).appointments).toHaveLength(1);
 });
 
+// Recorre varias pantallas reales; con la suite en paralelo supera el límite de 5 s por defecto.
 test("recorre la solicitud real de las pantallas entre Estudiante y Profesional y permite repetir la demostración", async () => {
   mobileDependencies.resetDemo();
   renderRouter(path.resolve(__dirname, "../app"));
@@ -173,4 +174,4 @@ test("recorre la solicitud real de las pantallas entre Estudiante y Profesional 
       ),
     ).toBe(false),
   );
-});
+}, 20_000);

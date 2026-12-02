@@ -5,13 +5,14 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import type { InternAccompanimentReader } from "../application/intern-accompaniment-port";
 import type { InternAccompaniment } from "../domain/intern-accompaniment-models";
 import type { MobileConvexClient } from "./convex-client";
+import { readSharedFollowUp } from "./convex-shared-follow-up-reader";
 import { readAllKeysetPages } from "./read-all-pages";
 
 type BackendAccompanimentView = FunctionReturnType<
   typeof api.presentation.accompaniments.getAccompaniment
 >;
 
-// El Practicante solo conserva id, objetivo y estado, aunque el servidor devolviera más campos.
+// La lista conserva solamente los datos necesarios para identificar cada asignación.
 function toMinimizedAccompaniment(view: BackendAccompanimentView): InternAccompaniment {
   return { id: view._id, objective: view.objective, status: view.status, view: "minimized" };
 }
@@ -37,7 +38,10 @@ export function createConvexPractitionerAccompanimentReader(
       const view = await client.query(api.presentation.accompaniments.getAccompaniment, {
         accompanimentId,
       });
-      return toMinimizedAccompaniment(view);
+      return {
+        ...toMinimizedAccompaniment(view),
+        followUp: await readSharedFollowUp(client, accompanimentId, "minimized"),
+      };
     },
   };
 }

@@ -181,17 +181,8 @@ test("usa el mismo transporte para mutations y actions públicas", async () => {
   ]);
 });
 
-test("la composición valida la variable y reutiliza el cliente sin cambiar la demostración", () => {
-  const previousUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
-  const demoReader = mobileDependencies.studentAreaReader;
-  try {
-    delete process.env.EXPO_PUBLIC_CONVEX_URL;
-    expect(() => getMobileConvexClient()).toThrow("EXPO_PUBLIC_CONVEX_URL");
-    process.env.EXPO_PUBLIC_CONVEX_URL = deploymentUrl;
-    expect(getMobileConvexClient()).toBe(getMobileConvexClient());
-    expect(mobileDependencies.studentAreaReader).toBe(demoReader);
-  } finally {
-    if (previousUrl === undefined) delete process.env.EXPO_PUBLIC_CONVEX_URL;
-    else process.env.EXPO_PUBLIC_CONVEX_URL = previousUrl;
-  }
+test("la composición reutiliza el cliente de Convex sin recrear los adaptadores", () => {
+  const studentAreaReader = mobileDependencies.studentAreaReader;
+  expect(getMobileConvexClient()).toBe(getMobileConvexClient());
+  expect(mobileDependencies.studentAreaReader).toBe(studentAreaReader);
 });
