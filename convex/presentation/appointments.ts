@@ -4,7 +4,7 @@ import {
   addAppointmentToGoogleCalendar as addAppointmentToGoogleCalendarUseCase,
   getAppointmentCalendarFile as getAppointmentCalendarFileUseCase,
   getCalendarConnection as getCalendarConnectionUseCase,
-  loadCalendarAppointment,
+  loadCalendarFileAppointment,
   type AppointmentCalendarResult,
   type CalendarAppointmentContext,
 } from "../application/calendar/calendar";
@@ -521,9 +521,10 @@ export const listAccompanimentAppointments = query({
 });
 
 /**
- * Descarga el `.ics` de una atención propia. Es la alternativa que no depende
- * de Google Calendar ni de un consentimiento adicional: funciona aunque la
- * cuenta no esté vinculada o el proveedor esté caído.
+ * Descarga el `.ics` de una atención del Estudiante dueño o de cualquiera de
+ * sus profesionales. Es la alternativa que no depende de Google Calendar ni de
+ * un consentimiento adicional: funciona aunque la cuenta no esté vinculada o el
+ * proveedor esté caído.
  */
 export const getAppointmentCalendarFile = query({
   args: { appointmentId: v.string() },
@@ -534,7 +535,7 @@ export const getAppointmentCalendarFile = query({
       await getAppointmentCalendarFileUseCase(
         {
           loadAppointment: (input) =>
-            loadCalendarAppointment(
+            loadCalendarFileAppointment(
               {
                 auth: privacyAwareAuthorizationReader(ctx),
                 appointments: appointmentCalendarReader(ctx),

@@ -47,6 +47,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   "/administrador/cuentas": "Gestiona las cuentas del personal.",
   "/administrador/espacios": "Administra los espacios de atención y sus condiciones de acceso.",
   "/administrador/privacidad": "Atiende las solicitudes de privacidad y su plazo.",
+  "/administrador/conservacion": "Define cuánto se conservan los datos de cada categoría.",
   "/administrador/reportes": "Consulta y exporta los indicadores agregados.",
   "/administrador/auditoria": "Revisa la bitácora de eventos.",
 };

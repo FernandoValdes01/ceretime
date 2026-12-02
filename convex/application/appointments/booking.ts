@@ -5,6 +5,7 @@ import {
 } from "../../domain/appointments/participants";
 import {
   expandAvailabilitySlots,
+  hasSlotStarted,
   slotsCoverInterval,
   type AvailabilitySlot,
 } from "../../domain/availability/availability";
@@ -381,6 +382,11 @@ export async function bookAppointment(
     return denied();
   }
 
+  // Un cupo ya iniciado o terminado no se reserva aunque siga publicado: la
+  // disponibilidad recurrente también expande las horas pasadas del día.
+  const occurredAt = deps.now === undefined ? Date.now() : deps.now();
+  if (hasSlotStarted(input, occurredAt)) return noAvailability();
+
   const slot = await resolveBookableSlot(deps, {
     ...input,
     professionalId: professionals.professionalId,
@@ -409,7 +415,6 @@ export async function bookAppointment(
   });
   if (occupied.status === "error") return occupied;
 
-  const occurredAt = deps.now === undefined ? Date.now() : deps.now();
   await auditAppointmentChange(deps.audit, {
     action: "booked",
     actorId: grant.data.callerId,

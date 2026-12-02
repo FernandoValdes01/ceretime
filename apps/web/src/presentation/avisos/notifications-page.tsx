@@ -27,17 +27,32 @@ import {
 import { PushPreference } from "./push-preference.tsx";
 
 /**
- * Bandeja de avisos del Estudiante y del Profesional (TI2-172).
+ * Bandeja de avisos del Estudiante, del Profesional (TI2-172) y del Practicante.
  *
  * Lista los avisos propios con leídos y pendientes (TI2-154). Al abrir uno,
  * el Backend vuelve a evaluar el permiso sobre su recurso: si sigue vigente,
  * se marca como leído y se navega al detalle; si no, se avisa sin revelar el
  * motivo y el aviso sigue en la bandeja. El texto sale de la clase del aviso,
  * sin datos del recurso. Debajo están las preferencias opcionales: avisos
- * push en este navegador y el vínculo con Google Calendar.
+ * push en este navegador y, para quien puede vincularlo, Google Calendar. El
+ * Practicante no vincula Calendar y solo abre avisos de atenciones de sus
+ * acompañamientos asignados.
  */
 
-export type NotificationsAudience = "student" | "professional";
+export type NotificationsAudience = "student" | "professional" | "practitioner";
+
+/** Qué reúne la bandeja: el Practicante no tiene solicitudes propias. */
+const NOTICE_SUBJECT: Record<NotificationsAudience, string> = {
+  student: "Novedades de tus solicitudes y atenciones.",
+  professional: "Novedades de tus solicitudes y atenciones.",
+  practitioner: "Novedades de las atenciones de tus acompañamientos asignados.",
+};
+
+const NOTICE_SUBJECT_EMPTY: Record<NotificationsAudience, string> = {
+  student: "novedades de tus solicitudes y atenciones",
+  professional: "novedades de tus solicitudes y atenciones",
+  practitioner: "novedades de las atenciones de tus acompañamientos asignados",
+};
 
 const FILTERS: ReadonlyArray<{ value: NotificationReadStatus | undefined; label: string }> = [
   { value: undefined, label: "Todos" },
@@ -71,7 +86,7 @@ export function NotificationsPage({
           Avisos
         </h1>
         <p className="m-0 text-base text-on-surface-variant">
-          Novedades de tus solicitudes y atenciones. Abre un aviso para ver el detalle.
+          {NOTICE_SUBJECT[audience]} Abre un aviso para ver el detalle.
         </p>
       </div>
       <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
@@ -100,7 +115,7 @@ export function NotificationsPage({
         <NotificationList key={filter ?? "all"} filter={filter} audience={audience} />
       </StudentPanelErrorBoundary>
       <PushPreference />
-      <CalendarLinkPanel callbackStatus={calendarStatus} />
+      {audience === "practitioner" ? null : <CalendarLinkPanel callbackStatus={calendarStatus} />}
     </section>
   );
 }
@@ -172,7 +187,7 @@ function NotificationList({
                 : "Todavía no tienes avisos."
           }
         >
-          <p>Aquí aparecerán las novedades de tus solicitudes y atenciones.</p>
+          <p>Aquí aparecerán las {NOTICE_SUBJECT_EMPTY[audience]}.</p>
         </EmptyState>
       ) : (
         <ul role="list" className="m-0 grid list-none gap-3 p-0">
@@ -251,7 +266,9 @@ function useNotificationTarget(audience: NotificationsAudience) {
       const params = { appointmentId: notification.appointmentId };
       void (audience === "student"
         ? navigate({ to: "/estudiante/atenciones/$appointmentId", params })
-        : navigate({ to: "/profesional/agenda/$appointmentId", params }));
+        : audience === "practitioner"
+          ? navigate({ to: "/practicante/atenciones/$appointmentId", params })
+          : navigate({ to: "/profesional/agenda/$appointmentId", params }));
       return;
     }
     if ("privacyRequestId" in notification) {
@@ -260,6 +277,8 @@ function useNotificationTarget(audience: NotificationsAudience) {
       void navigate({ to: "/estudiante/privacidad/$requestId", params });
       return;
     }
+    // El Practicante no lee solicitudes: no hay detalle al que llevarlo.
+    if (audience === "practitioner") return;
     const params = { requestId: notification.requestId };
     void (audience === "student"
       ? navigate({ to: "/estudiante/solicitudes/$requestId", params })

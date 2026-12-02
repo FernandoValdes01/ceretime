@@ -7,6 +7,7 @@ import {
   appointmentCancellationTarget,
   canAddAppointmentToCalendar,
   canBookAppointment,
+  canDownloadAppointmentCalendarFile,
   canChangeAccompanimentStatus,
   canCoordinateAppointment,
   canEditAvailability,
@@ -647,6 +648,14 @@ export type AuthorizableAppointmentWithParticipants = AuthorizableAppointment & 
   readonly additionalProfessionalIds: readonly string[];
 };
 
+/** Atención con participantes que se autoriza para un participante concreto. */
+type ParticipantAppointmentRequest = {
+  readonly tokenIdentifier: string | null;
+  readonly appointment: AuthorizableAppointmentWithParticipants;
+  readonly privacyCategory?: PrivacyDataCategory;
+  readonly now?: () => number;
+};
+
 /**
  * Acceso en línea de una atención (TI2-142): el Estudiante dueño o cualquiera
  * de sus profesionales, responsable o adicional, con perfil vigente, asignación
@@ -655,32 +664,62 @@ export type AuthorizableAppointmentWithParticipants = AuthorizableAppointment & 
  */
 export async function authorizeAppointmentOnlineAccess(
   reader: AuthorizationReader,
-  request: {
-    readonly tokenIdentifier: string | null;
-    readonly appointment: AuthorizableAppointmentWithParticipants;
-    readonly privacyCategory?: PrivacyDataCategory;
-    readonly now?: () => number;
-  },
+  request: ParticipantAppointmentRequest,
 ): Promise<ApiResult<AppointmentChangeGrant>> {
+  const loaded = await loadParticipantAppointmentContext(reader, request, "query");
+  if (loaded === null) return denied();
+  const actor = appointmentChangeActorForRole(loaded.context.role);
+  if (actor === null || !canUseAppointmentOnlineAccess(loaded.context)) return denied();
+  return okResult({ callerId: loaded.callerId, actor });
+}
+
+/**
+ * Archivo `.ics` de una atención: el Estudiante dueño o cualquiera de sus
+ * profesionales con asignación activa (ver
+ * `canDownloadAppointmentCalendarFile`). Conserva el bloqueo de privacidad de
+ * la categoría de calendario que ya aplicaba al Estudiante.
+ */
+export async function authorizeAppointmentCalendarFile(
+  reader: AuthorizationReader,
+  request: ParticipantAppointmentRequest,
+): Promise<ApiResult<AgendaGrant>> {
+  const loaded = await loadParticipantAppointmentContext(reader, request, "change");
+  if (loaded === null || !canDownloadAppointmentCalendarFile(loaded.context)) return denied();
+  return okResult({ callerId: loaded.callerId });
+}
+
+/**
+ * Contexto de una atención que cuenta como profesional a cualquiera de sus
+ * participantes, no solo al responsable. `null` sin perfil, con un
+ * acompañamiento que no coincide o con el tratamiento bloqueado.
+ */
+async function loadParticipantAppointmentContext(
+  reader: AuthorizationReader,
+  request: ParticipantAppointmentRequest,
+  treatment: "query" | "change",
+): Promise<{
+  readonly callerId: string;
+  readonly context: AppointmentChangeAuthorizationContext;
+} | null> {
   const profile = await findCaller(reader, request.tokenIdentifier);
-  if (profile === null) return denied();
+  if (profile === null) return null;
   const accompaniment = await reader.getAccompaniment(request.appointment.accompanimentId);
   if (accompaniment === null || accompaniment._id !== request.appointment.accompanimentId) {
-    return denied();
+    return null;
   }
-  if (await isTreatmentBlocked(reader, request, accompaniment.studentId, "query")) return denied();
+  if (await isTreatmentBlocked(reader, request, accompaniment.studentId, treatment)) return null;
   const assignments = await reader.findActiveAssignments(accompaniment._id, profile._id);
-  const context: AppointmentChangeAuthorizationContext = {
-    ...buildAuthorizationContext({ profile, accompaniment, assignments }),
-    accompanimentStatus: accompaniment.status,
-    isAppointmentStudent:
-      request.appointment.studentId === profile._id &&
-      accompaniment.studentId === request.appointment.studentId,
-    isAppointmentProfessional: isAppointmentProfessional(profile._id, request.appointment),
+  return {
+    callerId: profile._id,
+    context: {
+      ...buildAuthorizationContext({ profile, accompaniment, assignments }),
+      accompanimentStatus: accompaniment.status,
+      isAppointmentStudent:
+        request.appointment.studentId === profile._id &&
+        accompaniment.studentId === request.appointment.studentId,
+      isAppointmentProfessional: isAppointmentProfessional(profile._id, request.appointment),
+    },
   };
-  const actor = appointmentChangeActorForRole(context.role);
-  if (actor === null || !canUseAppointmentOnlineAccess(context)) return denied();
-  return okResult({ callerId: profile._id, actor });
 }
 
 /**

@@ -6,12 +6,15 @@ import "./admin-lists.css";
 import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
 import {
   canEnableIntern,
+  canHoldInternAccess,
   useEnableIntern,
   useInternAccounts,
+  useRevokeAllInternAccess,
   type InternAccountItem,
   type InternAccountsPage,
 } from "./professional-interns-data.ts";
 import { RowMenu } from "./row-menu.tsx";
+import { ModalDialog } from "../shared/modal-dialog.tsx";
 import { Toast } from "./toast.tsx";
 import { useToast } from "./use-toast.ts";
 import {
@@ -29,7 +32,9 @@ import { staffAccountStatusLabel, staffInstitutionalStatusLabel } from "./admin-
  * pendientes con `enableIntern` de TI2-140. La autorización vive en Convex:
  * sin permiso la lectura muestra acceso denegado y cada acción denegada avisa
  * sin revelar motivo. Habilitar no concede acompañamientos: la asignación se
- * hace por acompañamiento, en el detalle del Profesional.
+ * hace por acompañamiento, en el detalle del Profesional. Desde aquí también
+ * se retiran de una vez todos los accesos del practicante en los
+ * acompañamientos a cargo de la sesión (RF-39).
  */
 
 const PRACTICANTES_DENIED_HINT = "Si crees que deberías verlas, consulta con CERETI.";
@@ -264,23 +269,28 @@ function InternAccountRow({
   notify: (message: string) => void;
 }) {
   const enableAccount = useEnableIntern();
-  const [pendingAction, setPendingAction] = useState(false);
+  const revokeAllAccess = useRevokeAllInternAccess();
+  const [pendingAction, setPendingAction] = useState<"enable" | "revokeAll" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
   const pendingRef = useRef(false);
 
   const institutionalLabel = staffInstitutionalStatusLabel(account.institutionalStatus);
   const vigenteLabel = staffAccountStatusLabel(account.accountStatus);
 
-  async function runEnable() {
+  async function runAction(
+    action: "enable" | "revokeAll",
+    run: () => Promise<string>,
+    fallback: string,
+  ) {
     if (pendingRef.current) {
       return;
     }
     pendingRef.current = true;
-    setPendingAction(true);
+    setPendingAction(action);
     setActionError(null);
     try {
-      await enableAccount({ userId: account._id });
-      notify(`Cuenta de ${account.fullName} habilitada.`);
+      notify(await run());
     } catch (error) {
       const publicError = publicErrorOf(error);
       if (publicError !== null) {
@@ -290,16 +300,40 @@ function InternAccountRow({
             : publicError.message,
         );
       } else {
-        setActionError("No pudimos habilitar la cuenta. Inténtalo de nuevo.");
+        setActionError(fallback);
       }
     } finally {
       pendingRef.current = false;
-      setPendingAction(false);
+      setPendingAction(null);
+      setConfirmRevokeAll(false);
     }
   }
 
-  const busy = pendingAction;
+  function runEnable() {
+    return runAction(
+      "enable",
+      async () => {
+        await enableAccount({ userId: account._id });
+        return `Cuenta de ${account.fullName} habilitada.`;
+      },
+      "No pudimos habilitar la cuenta. Inténtalo de nuevo.",
+    );
+  }
+
+  function runRevokeAll() {
+    return runAction(
+      "revokeAll",
+      async () => {
+        const { revokedCount } = await revokeAllAccess({ userId: account._id });
+        return revokeAllMessage(account.fullName, revokedCount);
+      },
+      "No pudimos retirar los accesos. Inténtalo de nuevo.",
+    );
+  }
+
+  const busy = pendingAction !== null;
   const canEnable = canEnableIntern(account.institutionalStatus);
+  const canRevokeAll = canHoldInternAccess(account.institutionalStatus);
 
   return (
     <li tabIndex={-1}>
@@ -312,15 +346,27 @@ function InternAccountRow({
           Estado: {institutionalLabel} · Cuenta: {vigenteLabel}
         </p>
         <div className="admin-list__actions">
-          {canEnable ? (
+          {canEnable || canRevokeAll ? (
             <RowMenu
               label={`Acciones para ${account.fullName}`}
               disabled={busy}
               items={[
-                {
-                  label: pendingAction ? "Habilitando…" : "Habilitar cuenta",
-                  onSelect: () => void runEnable(),
-                },
+                ...(canEnable
+                  ? [
+                      {
+                        label: pendingAction === "enable" ? "Habilitando…" : "Habilitar cuenta",
+                        onSelect: () => void runEnable(),
+                      },
+                    ]
+                  : []),
+                ...(canRevokeAll
+                  ? [
+                      {
+                        label: "Retirar todos sus accesos",
+                        onSelect: () => setConfirmRevokeAll(true),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ) : null}
@@ -330,7 +376,46 @@ function InternAccountRow({
             {actionError}
           </p>
         ) : null}
+        {confirmRevokeAll ? (
+          <ModalDialog
+            title="Retirar todos sus accesos"
+            description={`${account.fullName} dejará de ver los acompañamientos que tienes a tu cargo. Los accesos que concedió otro profesional no cambian.`}
+            onClose={() => setConfirmRevokeAll(false)}
+            busy={pendingAction === "revokeAll"}
+            className="admin-confirm"
+          >
+            <div className="admin-confirm__actions">
+              <button
+                type="button"
+                className="student-portal__btn student-portal__btn--ghost"
+                onClick={() => setConfirmRevokeAll(false)}
+                disabled={pendingAction === "revokeAll"}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="student-portal__btn student-portal__btn--primary"
+                onClick={() => void runRevokeAll()}
+                disabled={pendingAction === "revokeAll"}
+                aria-busy={pendingAction === "revokeAll"}
+              >
+                {pendingAction === "revokeAll" ? "Retirando…" : "Retirar accesos"}
+              </button>
+            </div>
+          </ModalDialog>
+        ) : null}
       </div>
     </li>
   );
+}
+
+/** Aviso tras retirar todos los accesos, con la cantidad que informa el Backend. */
+function revokeAllMessage(fullName: string, revokedCount: number): string {
+  if (revokedCount === 0) {
+    return `${fullName} no tenía accesos en tus acompañamientos.`;
+  }
+  return revokedCount === 1
+    ? `Retiramos el acceso de ${fullName} a 1 acompañamiento.`
+    : `Retiramos el acceso de ${fullName} a ${revokedCount} acompañamientos.`;
 }

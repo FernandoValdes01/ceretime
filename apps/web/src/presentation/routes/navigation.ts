@@ -69,6 +69,7 @@ export const PORTAL_NAVIGATION = {
         exact: false,
         icon: "handshake",
       },
+      { to: "/practicante/avisos", label: "Avisos", exact: false, icon: "bell-ring" },
     ],
   },
   admin: {
@@ -79,6 +80,7 @@ export const PORTAL_NAVIGATION = {
       { to: "/administrador/cuentas", label: "Cuentas", exact: false, icon: "user-round-cog" },
       { to: "/administrador/espacios", label: "Espacios", exact: false, icon: "building" },
       { to: "/administrador/privacidad", label: "Privacidad", exact: false, icon: "shield-check" },
+      { to: "/administrador/conservacion", label: "Conservación", exact: false, icon: "clock" },
       { to: "/administrador/reportes", label: "Reportes", exact: false, icon: "chart-column" },
       { to: "/administrador/auditoria", label: "Auditoría", exact: false, icon: "scroll-text" },
     ],

@@ -15,6 +15,7 @@ import {
   createPrivacyRetentionException as createPrivacyRetentionExceptionInfra,
   listActiveRetentionExceptionsForCategory,
   listActiveRetentionExceptionsForSubject,
+  listPrivacyRetentionRules as listStoredRetentionRules,
   liftPrivacyRetentionException as liftPrivacyRetentionExceptionInfra,
   upsertPrivacyRetentionRule as upsertPrivacyRetentionRuleInfra,
 } from "../infrastructure/privacy/repository";
@@ -36,6 +37,7 @@ import {
   createRetentionExceptionUseCase,
   liftRetentionExceptionUseCase,
   listActiveRetentionExceptionsUseCase,
+  listRetentionRulesUseCase,
   upsertRetentionRuleUseCase,
 } from "../application/privacy/retention";
 import { unwrapApiResult } from "./session";
@@ -509,6 +511,43 @@ function retentionStoreForQuery(ctx: QueryCtx) {
     liftException: async () => ({ status: "not_found" as const }),
   };
 }
+
+/**
+ * Reglas de conservación registradas (ADR-0003), una por categoría como
+ * máximo. Solo el Administrador vigente; una categoría sin regla no aparece.
+ */
+export const listPrivacyRetentionRules = query({
+  args: { version: v.optional(version) },
+  returns: v.array(
+    v.object({
+      category: privacyDataCategoryUnion,
+      retentionDays: v.optional(v.number()),
+      disposition: privacyRetentionDispositionUnion,
+      legalBasisNote: v.optional(v.string()),
+      updatedAt: v.number(),
+    }),
+  ),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const result = await listRetentionRulesUseCase(
+      {
+        profiles: privacyProfileReader(ctx),
+        rules: {
+          listRules: async () =>
+            (await listStoredRetentionRules(ctx)).map((rule) => ({
+              category: rule.category,
+              ...(rule.retentionDays === undefined ? {} : { retentionDays: rule.retentionDays }),
+              disposition: rule.disposition,
+              ...(rule.legalBasisNote === undefined ? {} : { legalBasisNote: rule.legalBasisNote }),
+              updatedAt: rule.updatedAt,
+            })),
+        },
+      },
+      { tokenIdentifier: identity?.tokenIdentifier ?? null },
+    );
+    return [...unwrapApiResult(result)];
+  },
+});
 
 export const upsertPrivacyRetentionRule = mutation({
   args: {

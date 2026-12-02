@@ -4,6 +4,8 @@ import {
   invalidRequestFields,
   requestProvenanceChannelOf,
   toRequestExchange,
+  type GeneralAvailability,
+  type ModalityPreference,
   type RequestProvenanceChannel,
 } from "../../domain/requests/request";
 import type {
@@ -157,7 +159,8 @@ export async function listOpenRequestsUseCase<RequestId extends string, UserId e
 ): Promise<
   ApiResult<
     PaginationResult<
-      Pick<RequestEntity<RequestId, UserId>, "_id" | "studentId" | "status" | "createdAt">
+      Pick<RequestEntity<RequestId, UserId>, "_id" | "studentId" | "status" | "createdAt"> &
+        RequestLogistics & { readonly provenanceChannel: RequestProvenanceChannel }
     >
   >
 > {
@@ -173,9 +176,44 @@ export async function listOpenRequestsUseCase<RequestId extends string, UserId e
         studentId: adapted.studentId,
         status: adapted.status,
         createdAt: adapted.createdAt,
+        ...requestLogisticsOf(row),
+        provenanceChannel: requestProvenanceChannelOf(row),
       };
     }),
   });
+}
+
+/**
+ * Logística del envío que la bandeja muestra antes de tomar la solicitud:
+ * modalidad preferida y disponibilidad general. Ayuda a decidir quién la toma
+ * sin exponer a todos los Profesionales texto libre ni necesidades de acceso,
+ * que siguen solo en el detalle de quien la toma.
+ */
+type RequestLogistics = {
+  readonly modalityPreference?: ModalityPreference;
+  /** Copia con lista mutable, la forma que declara el validador público. */
+  readonly generalAvailability?: Omit<GeneralAvailability, "preferredWeekdays"> & {
+    readonly preferredWeekdays: number[];
+  };
+};
+
+function requestLogisticsOf(row: {
+  readonly modalityPreference?: ModalityPreference;
+  readonly generalAvailability?: GeneralAvailability;
+}): RequestLogistics {
+  return {
+    ...(row.modalityPreference === undefined ? {} : { modalityPreference: row.modalityPreference }),
+    ...(row.generalAvailability === undefined
+      ? {}
+      : {
+          generalAvailability: {
+            preferredWeekdays: [...row.generalAvailability.preferredWeekdays],
+            ...(row.generalAvailability.preferredTimeRange === undefined
+              ? {}
+              : { preferredTimeRange: row.generalAvailability.preferredTimeRange }),
+          },
+        }),
+  };
 }
 
 /** Capacidades del detalle. */
@@ -193,8 +231,9 @@ export interface GetRequestDetailDeps<
 }
 
 /**
- * Detalle público: la entidad más los textos del intercambio, la razón de
- * cierre, el canal de procedencia y las derivaciones (TI2-143). De las
+ * Detalle público: la entidad más la descripción de la necesidad y el
+ * resultado esperado que escribió el Estudiante, los textos del intercambio,
+ * la razón de cierre, el canal de procedencia y las derivaciones (TI2-143). De las
  * derivaciones no viaja quién contactó ni quién derivó: el detalle no entrega
  * identificadores de personal. Una solicitud aceptada suma el
  * `accompanimentId` que abrió (TI2-183), para enlazar ambos.
@@ -203,24 +242,28 @@ type RequestDetail<
   RequestId extends string,
   UserId extends string,
   AccompanimentId extends string,
-> = RequestEntity<RequestId, UserId> & {
-  readonly informationRequest?: string;
-  readonly informationResponse?: string;
-  readonly closureReason?: string;
-  readonly provenanceChannel: RequestProvenanceChannel;
-  readonly incomingReferral?: {
-    readonly originUnit: string;
-    readonly referredAt: number;
-    readonly contactedAt?: number;
-    readonly acceptedAt?: number;
+> = RequestEntity<RequestId, UserId> &
+  RequestLogistics & {
+    readonly needSummary?: string;
+    readonly expectedOutcome?: string;
+    readonly preferredAccessibleInformationChannel?: string;
+    readonly informationRequest?: string;
+    readonly informationResponse?: string;
+    readonly closureReason?: string;
+    readonly provenanceChannel: RequestProvenanceChannel;
+    readonly incomingReferral?: {
+      readonly originUnit: string;
+      readonly referredAt: number;
+      readonly contactedAt?: number;
+      readonly acceptedAt?: number;
+    };
+    readonly outgoingReferral?: {
+      readonly destinationUnit: string;
+      readonly referredAt: number;
+      readonly reason: string;
+    };
+    readonly accompanimentId?: AccompanimentId;
   };
-  readonly outgoingReferral?: {
-    readonly destinationUnit: string;
-    readonly referredAt: number;
-    readonly reason: string;
-  };
-  readonly accompanimentId?: AccompanimentId;
-};
 
 /**
  * Detalle que recibe quien ya puede leer la solicitud (TI2-141): la entidad
@@ -242,9 +285,21 @@ async function toRequestDetail<
   const entity = toEntity(request);
   const changes = await deps.requests.listRecentTransitions(request._id);
   const accompanimentId = await deps.accompaniments.findAccompanimentIdForRequest(request._id);
-  const { incomingReferral, outgoingReferral } = request;
+  const {
+    incomingReferral,
+    outgoingReferral,
+    needSummary,
+    expectedOutcome,
+    preferredAccessibleInformationChannel,
+  } = request;
   return {
     ...entity,
+    ...(needSummary === undefined ? {} : { needSummary }),
+    ...(expectedOutcome === undefined ? {} : { expectedOutcome }),
+    ...requestLogisticsOf(request),
+    ...(preferredAccessibleInformationChannel === undefined
+      ? {}
+      : { preferredAccessibleInformationChannel }),
     ...toRequestExchange(entity.status, changes),
     provenanceChannel: requestProvenanceChannelOf(request),
     ...(incomingReferral === undefined

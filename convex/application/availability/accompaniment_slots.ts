@@ -83,6 +83,8 @@ export interface SearchAccompanimentSlotsDeps {
   readonly compatibility: CompatibilitySpaceSource;
   readonly occupancy: SlotOccupancyReader;
   readonly load: ProfessionalLoadReader;
+  /** Reloj del servidor para descartar cupos ya iniciados; las pruebas lo fijan. */
+  readonly now?: () => number;
 }
 
 /** Cupo compatible con su opción de catálogo, antes de comprobar la ocupación. */
@@ -144,6 +146,7 @@ export async function searchAccompanimentSlots(
 
   // Compatibilidad sobre toda la ventana: decide los grupos y el motivo de la
   // ausencia. La ocupación, más costosa, se comprueba después y solo lo justo.
+  const now = deps.now === undefined ? Date.now() : deps.now();
   const groups = new Map<string, SlotGroup>();
   let incompatible = 0;
   let readable = 0;
@@ -153,6 +156,7 @@ export async function searchAccompanimentSlots(
       from: input.from,
       to: input.to,
       timeZone: input.timeZone,
+      now,
     });
     if (expanded === null) continue;
     readable += 1;

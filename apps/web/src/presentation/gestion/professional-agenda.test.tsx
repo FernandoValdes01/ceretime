@@ -11,6 +11,7 @@ import {
   formatAppointmentTimeRange,
 } from "./gestion-labels.ts";
 import { setAgendaPortForTests } from "./professional-agenda-data.ts";
+import { ACCESS_DENIED_MESSAGE } from "../shared/view-states.tsx";
 
 /**
  * Pruebas de la agenda del Profesional (TI2-115).
@@ -167,6 +168,7 @@ function puertoAgendaBase(): AgendaPort {
     reviewAppointmentJustification: () => Promise.resolve({ status: "reviewed" }),
     getOnlineAccess: () => Promise.resolve({ status: "not_applicable" }),
     setOnlineAccessLink: () => Promise.resolve({ status: "saved" }),
+    getAppointmentCalendarFile: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
     saveBlock: () => Promise.resolve({ status: "saved", blockId: "bloque-ficticio-1" }),
     saveException: () => Promise.resolve({ status: "saved", exceptionId: "excepcion-ficticia-1" }),
@@ -1246,5 +1248,61 @@ describe("enlace de Google Meet (TI2-164)", () => {
 
     await screen.findByLabelText("Cambiar a");
     expect(screen.queryByRole("region", { name: "Enlace de Google Meet" })).toBeNull();
+  });
+});
+
+describe("archivo .ics del Profesional", () => {
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => "blob:ics-ficticio");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  test("una atención vigente descarga el .ics de esa atención", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    const getFile = vi.fn<AgendaPort["getAppointmentCalendarFile"]>(() =>
+      Promise.resolve({
+        status: "ok",
+        file: { fileName: "atencion-programada.ics", content: "BEGIN:VCALENDAR" },
+      }),
+    );
+    port.getAppointmentCalendarFile = getFile;
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Descargar .ics" }));
+
+    expect(await screen.findByText("Descargamos el archivo .ics de esta atención.")).toBeDefined();
+    expect(getFile).toHaveBeenCalledWith("aten-ficticio-futura");
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  test("un rechazo del Backend se informa sin descargar", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({ status: "ok", appointment: { ...ATENCION_FUTURA } });
+    port.getAppointmentCalendarFile = () => Promise.resolve({ status: "denied" });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Descargar .ics" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(ACCESS_DENIED_MESSAGE);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  test("una atención que ya no está vigente no ofrece el .ics", async () => {
+    const port = puertoAgendaBase();
+    port.getAppointment = () =>
+      Promise.resolve({
+        status: "ok",
+        appointment: { ...ATENCION_FUTURA, status: "cancelled_by_cereti" },
+      });
+    comoProfesional(port);
+    renderAt("/profesional/agenda/aten-ficticio-futura");
+
+    await screen.findByText("Cancelada por CERETI");
+    expect(screen.queryByRole("button", { name: "Descargar .ics" })).toBeNull();
   });
 });

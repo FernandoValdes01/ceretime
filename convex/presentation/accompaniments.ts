@@ -362,6 +362,31 @@ export const revokeAccompanimentAccess = action({
   },
 });
 
+/**
+ * Retira de una vez todos los accesos de un Practicante (RF-39) en los
+ * acompañamientos donde quien llama tiene asignación profesional activa; los
+ * de otros profesionales se conservan. Devuelve cuántos acompañamientos
+ * perdieron el acceso. `unauthorized` sin permiso; `conflict` si el usuario no
+ * es practicante o tiene más accesos de los que se retiran de una vez.
+ */
+export const revokeAllInternAccess = action({
+  args: { userId: v.id("users") },
+  returns: v.object({ revokedCount: v.number() }),
+  handler: async (ctx, args): Promise<{ revokedCount: number }> => {
+    const tokenIdentifier = (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+    const result = await ctx.runMutation(internal.operations.accompaniments.revokeAllInternAccess, {
+      tokenIdentifier,
+      userId: args.userId,
+    });
+    const revoked = await unwrapAuditedActionResult(ctx, result, {
+      tokenIdentifier,
+      action: "assignment:revoked",
+      resourceType: "assignment",
+    });
+    return { revokedCount: revoked.revokedAccompanimentIds.length };
+  },
+});
+
 const statusChangeArgs = {
   accompanimentId: v.id("accompaniments"),
 };

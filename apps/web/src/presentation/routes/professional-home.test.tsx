@@ -205,6 +205,7 @@ function puertoAgenda(responses: AgendaResponses) {
     reviewAppointmentJustification: () => Promise.resolve({ status: "reviewed" }),
     getOnlineAccess: () => Promise.resolve({ status: "not_applicable" }),
     setOnlineAccessLink: () => Promise.resolve({ status: "saved" }),
+    getAppointmentCalendarFile: () => Promise.resolve({ status: "denied" }),
     listAvailability: () => Promise.resolve({ status: "empty" }),
     saveBlock: () => Promise.resolve({ status: "denied" }),
     saveException: () => Promise.resolve({ status: "denied" }),
