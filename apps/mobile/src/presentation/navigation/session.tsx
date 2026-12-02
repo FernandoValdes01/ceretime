@@ -13,6 +13,7 @@ import {
   type AuthCredentials,
   type AuthRole,
   type AuthSession,
+  type DemoAccessAccount,
   type InstitutionalPopulation,
 } from "../../domain/auth-models";
 import { isInstitutionalAuthPort, type AuthPort } from "../../application/auth-port";
@@ -33,6 +34,12 @@ type NavigationSession = {
   readonly accessDeniedRole: AuthRole | null;
   /** Verdadero mientras la app consulta al servidor si la sesión guardada sigue vigente. */
   readonly isRestoring: boolean;
+  /** Cuentas de prueba que el servidor ofrece tras el ingreso institucional; vacío cuando no hay elección pendiente. */
+  readonly demoAccounts: readonly DemoAccessAccount[];
+  /** Reemplaza la sesión institucional por la cuenta de prueba de ese rol. */
+  readonly signInDemo: (role: AuthRole) => Promise<boolean>;
+  /** Descarta el acceso de prueba y sigue con la cuenta propia. */
+  readonly continueWithOwnAccount: () => void;
   readonly signIn: (credentials: AuthCredentials) => Promise<boolean>;
   readonly signInInstitutional: (population: InstitutionalPopulation) => Promise<boolean>;
   readonly signOut: () => Promise<boolean>;
@@ -45,7 +52,7 @@ type NavigationSession = {
 
 type SessionState = Pick<
   NavigationSession,
-  "session" | "status" | "error" | "accessDeniedRole" | "isRestoring"
+  "session" | "status" | "error" | "accessDeniedRole" | "isRestoring" | "demoAccounts"
 > & {
   readonly port: AuthPort;
 };
@@ -58,12 +65,18 @@ function initialSession(port: AuthPort): SessionState {
     error: null,
     accessDeniedRole: null,
     isRestoring: false,
+    demoAccounts: [],
   };
 }
 
 // Solo el ingreso institucional guarda sesión en el dispositivo y necesita recuperarla al abrir.
 function startingSession(port: AuthPort): SessionState {
   return { ...initialSession(port), isRestoring: isInstitutionalAuthPort(port) };
+}
+
+// El acceso de prueba solo existe con la cuenta institucional; cualquier otra sesión sigue directo a su portal.
+async function readDemoAccounts(port: AuthPort, session: AuthSession | null) {
+  return session && isInstitutionalAuthPort(port) ? port.readDemoAccess() : [];
 }
 
 const SessionContext = createContext<NavigationSession | null>(null);
@@ -129,6 +142,7 @@ export function NavigationSessionProvider({
       setState((previous) => ({ ...previous, status: "loading", error: null }));
       try {
         const nextSession = await signIn();
+        const demoAccounts = await readDemoAccounts(authPort, nextSession);
         if (operation.current !== operationId) return false;
         if (!nextSession) {
           setState({
@@ -142,6 +156,7 @@ export function NavigationSessionProvider({
           ...initialSession(authPort),
           session: nextSession,
           status: "authenticated",
+          demoAccounts,
         });
         return true;
       } catch (cause) {
@@ -172,6 +187,49 @@ export function NavigationSessionProvider({
         : false,
     [authPort, runSignIn],
   );
+
+  // Un rechazo conserva la sesión propia y la elección, para reintentar o seguir con la cuenta propia.
+  const signInDemo = useCallback(
+    async (demoRole: AuthRole) => {
+      if (!isInstitutionalAuthPort(authPort)) return false;
+      if (activePort.current !== authPort || pendingOperation.current) return false;
+      const operationId = ++operation.current;
+      pendingOperation.current = "login";
+      setState((previous) => ({ ...previous, status: "loading", error: null }));
+      try {
+        const nextSession = await authPort.signInDemo(demoRole);
+        if (operation.current !== operationId) return false;
+        setState({
+          ...initialSession(authPort),
+          session: nextSession,
+          status: nextSession ? "authenticated" : "unauthenticated",
+        });
+        return nextSession !== null;
+      } catch (cause) {
+        if (operation.current !== operationId) return false;
+        setState((previous) => ({
+          ...previous,
+          status: "error",
+          error: toMobileOperationError(cause, "No fue posible entrar con la cuenta de prueba.")
+            .message,
+        }));
+        return false;
+      } finally {
+        if (operation.current === operationId) pendingOperation.current = null;
+      }
+    },
+    [authPort],
+  );
+
+  const continueWithOwnAccount = useCallback(() => {
+    if (pendingOperation.current) return;
+    setState((previous) => ({
+      ...previous,
+      demoAccounts: [],
+      status: "authenticated",
+      error: null,
+    }));
+  }, []);
 
   const signOut = useCallback(async () => {
     if (activePort.current !== authPort || pendingOperation.current) return false;
@@ -218,6 +276,9 @@ export function NavigationSessionProvider({
         error: current.error,
         accessDeniedRole: current.accessDeniedRole,
         isRestoring: current.isRestoring,
+        demoAccounts: current.demoAccounts,
+        signInDemo,
+        continueWithOwnAccount,
         signIn,
         signInInstitutional,
         signOut,

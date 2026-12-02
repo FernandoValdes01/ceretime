@@ -224,10 +224,10 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
     ],
   ])("clasifica el rechazo envuelto por el cliente Convex: %s", async (message, code) => {
     // Ejecuta el envoltorio real del cliente con una respuesta fallida, sin abrir una conexión.
-    const error = await BaseConvexClient.prototype.mutation
+    const error = await BaseConvexClient.prototype.action
       .call(
         {
-          mutationInternal: async () => ({
+          actionInternal: async () => ({
             success: false,
             errorMessage: `[Request ID: demo] Server Error\nUncaught Error: ${message}\n    at registerRequest (convex/application/requests/commands.ts:62:10)\n`,
             logLines: [],
@@ -249,10 +249,10 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
     for (const input of [
       new Error(`Fallo interno: ${message}`),
       new Error(
-        `[CONVEX M(presentation/requests:createRequest)] Uncaught Error: ${message} secreto`,
+        `[CONVEX A(presentation/requests:createRequest)] Uncaught Error: ${message} secreto`,
       ),
-      new Error(`[CONVEX M(presentation/requests:takeRequest)] Uncaught Error: ${message}`),
-      new Error(`[CONVEX M(presentation/requests:createRequest)] Server Error`),
+      new Error(`[CONVEX A(presentation/requests:takeRequest)] Uncaught Error: ${message}`),
+      new Error(`[CONVEX A(presentation/requests:createRequest)] Server Error`),
     ]) {
       const error = toStudentOperationError(input, "createRequest");
       expect(error.code).toBe("unavailable");

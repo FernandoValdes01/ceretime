@@ -1,4 +1,3 @@
-import { getMobileConvexClient, mobileDependencies } from "../composition/mobile-dependencies";
 import { API_ERROR_MESSAGES, type ApiErrorCode } from "../../../../convex/domain/errors/api_error";
 import { makeFunctionReference } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
@@ -169,26 +168,14 @@ test.each([undefined, "", "   ", "not-a-url", "https://mobile-test.convex.site"]
 test("usa el mismo transporte para mutations y actions públicas", async () => {
   const { client, fetchMock } = setup();
   fetchMock.mockResolvedValue(httpResponse({ status: "success", value: null }));
-  await client.mutation(api.presentation.requests.createRequest, { accessNeeds: "Acceso físico" });
+  await client.mutation(api.presentation.appointments.cancelAppointment, {
+    appointmentId: "appointment-1",
+    version: "v1",
+  });
   // Una referencia pública tipada permite probar actions sin inventar un endpoint de CERETI.
   await client.action(makeFunctionReference<"action">("test:publicAction"), {});
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     `${deploymentUrl}/api/mutation`,
     `${deploymentUrl}/api/action`,
   ]);
-});
-
-test("la composición valida la variable y reutiliza el cliente sin cambiar la demostración", () => {
-  const previousUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
-  const demoReader = mobileDependencies.studentAreaReader;
-  try {
-    delete process.env.EXPO_PUBLIC_CONVEX_URL;
-    expect(() => getMobileConvexClient()).toThrow("EXPO_PUBLIC_CONVEX_URL");
-    process.env.EXPO_PUBLIC_CONVEX_URL = deploymentUrl;
-    expect(getMobileConvexClient()).toBe(getMobileConvexClient());
-    expect(mobileDependencies.studentAreaReader).toBe(demoReader);
-  } finally {
-    if (previousUrl === undefined) delete process.env.EXPO_PUBLIC_CONVEX_URL;
-    else process.env.EXPO_PUBLIC_CONVEX_URL = previousUrl;
-  }
 });

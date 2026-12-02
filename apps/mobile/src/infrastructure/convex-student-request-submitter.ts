@@ -15,7 +15,7 @@ import type { MobileConvexClient } from "./convex-client";
 import { notifyStudentAreaChanged } from "./convex-student-area-reader";
 import { toStudentOperationError } from "./student-contract-mappers";
 
-type WriteClient = Pick<MobileConvexClient, "mutation">;
+type WriteClient = Pick<MobileConvexClient, "action">;
 
 export interface ConvexStudentRequestSubmitter extends StudentRequestSubmitter {
   readonly requestActions: StudentRequestActions;
@@ -71,7 +71,7 @@ export function createConvexStudentRequestSubmitter({
       const requestId = command.requestId as Id<"requests">;
       try {
         if (command.kind === "cancelRequest") {
-          const cancelled = await client.mutation(api.presentation.requests.cancelRequest, {
+          const cancelled = await client.action(api.presentation.requests.cancelRequest, {
             requestId,
             reason: command.reason,
           });
@@ -79,7 +79,7 @@ export function createConvexStudentRequestSubmitter({
           notifyStudentAreaChanged();
           return mapBackendStudentRequest(cancelled);
         }
-        const responded = await client.mutation(
+        const responded = await client.action(
           api.presentation.requests.respondToInformationRequest,
           { requestId, response: command.response },
         );
@@ -97,7 +97,7 @@ export function createConvexStudentRequestSubmitter({
     async submitStudentRequest(command) {
       const { accessNeeds, generalAvailability, ...rest } = command;
       try {
-        const created = await client.mutation(api.presentation.requests.createRequest, {
+        const created = await client.action(api.presentation.requests.createRequest, {
           ...rest,
           accessNeeds: accessNeeds.map(({ id, label }) => ({ id, label })),
           // El validador de Convex pide arreglos mutables; el modelo local los declara de solo lectura.

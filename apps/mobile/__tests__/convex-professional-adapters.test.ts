@@ -30,11 +30,11 @@ const fullAccompaniment = {
 
 function setup() {
   const query = jest.fn();
-  const mutation = jest.fn();
-  const client = { query, mutation } as never;
+  const action = jest.fn();
+  const client = { query, action } as never;
   return {
     query,
-    mutation,
+    action,
     review: createConvexProfessionalReviewAdapter(client),
     accompaniments: createConvexProfessionalAccompanimentReader(client),
   };
@@ -68,20 +68,20 @@ describe("bandeja del Profesional", () => {
   });
 
   test("tomar una solicitud usa takeRequest y devuelve el estado del servidor", async () => {
-    const { mutation, review } = setup();
-    mutation.mockResolvedValue(request("requests:1", "under_review", { accessNeeds: "x" }));
+    const { action, review } = setup();
+    action.mockResolvedValue(request("requests:1", "under_review", { accessNeeds: "x" }));
 
     const receipt = await review.performProfessionalRequestAction("requests:1", "startReview");
 
-    expect(mutation).toHaveBeenCalledWith(api.presentation.requests.takeRequest, {
+    expect(action).toHaveBeenCalledWith(api.presentation.requests.takeRequest, {
       requestId: "requests:1",
     });
     expect(receipt.request.status).toBe("underReview");
   });
 
   test("pedir información envía el motivo recortado", async () => {
-    const { mutation, review } = setup();
-    mutation.mockResolvedValue(
+    const { action, review } = setup();
+    action.mockResolvedValue(
       request("requests:2", "awaiting_information_or_acceptance", { accessNeeds: "x" }),
     );
 
@@ -93,7 +93,7 @@ describe("bandeja del Profesional", () => {
       },
     );
 
-    expect(mutation).toHaveBeenCalledWith(api.presentation.requests.requestAdditionalInformation, {
+    expect(action).toHaveBeenCalledWith(api.presentation.requests.requestAdditionalInformation, {
       requestId: "requests:2",
       reason: "¿Qué horarios tienes?",
     });
@@ -101,15 +101,15 @@ describe("bandeja del Profesional", () => {
   });
 
   test("aceptar abre un acompañamiento y relee la solicitud aceptada", async () => {
-    const { query, mutation, review } = setup();
-    mutation.mockResolvedValue(fullAccompaniment);
+    const { query, action, review } = setup();
+    action.mockResolvedValue(fullAccompaniment);
     query.mockResolvedValue(request("requests:2", "accepted", { accessNeeds: "x" }));
 
     const receipt = await review.performProfessionalRequestAction("requests:2", "accept", {
       objective: "Apoyo en evaluaciones",
     });
 
-    expect(mutation).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(api.presentation.requests.getRequest, {
       requestId: "requests:2",
     });
@@ -121,8 +121,8 @@ describe("bandeja del Profesional", () => {
   });
 
   test("si la relectura falla tras aceptar, informa la aceptación ya guardada", async () => {
-    const { query, mutation, review } = setup();
-    mutation.mockResolvedValue(fullAccompaniment);
+    const { query, action, review } = setup();
+    action.mockResolvedValue(fullAccompaniment);
     query.mockRejectedValue(new Error("Network request failed"));
 
     const receipt = await review.performProfessionalRequestAction("requests:2", "accept", {
@@ -142,7 +142,7 @@ describe("bandeja del Profesional", () => {
   });
 
   test("la bandeja conserva la fecha y los datos previos si la relectura falla tras aceptar", async () => {
-    const { query, mutation, review } = setup();
+    const { query, action, review } = setup();
     const waiting = request("requests:2", "awaiting_information_or_acceptance", {
       accessNeeds: "Intérprete",
     });
@@ -154,7 +154,7 @@ describe("bandeja del Profesional", () => {
       if (name === getFunctionName(api.presentation.requests.listOpenRequests)) return page([]);
       throw new Error("Network request failed");
     });
-    mutation.mockResolvedValue(fullAccompaniment);
+    action.mockResolvedValue(fullAccompaniment);
     const { result } = renderHook(() => useProfessionalReview(review));
     await waitFor(() => expect(result.current.status).toBe("success"));
     const before = result.current.requests[0];
@@ -175,18 +175,18 @@ describe("bandeja del Profesional", () => {
   });
 
   test("sin motivo u objetivo no llama al servidor", async () => {
-    const { mutation, review } = setup();
+    const { action, review } = setup();
 
     await expect(
       review.performProfessionalRequestAction("requests:2", "accept", { objective: " " }),
     ).rejects.toBeInstanceOf(UserFacingError);
-    expect(mutation).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
   });
 
   test("un rechazo del servidor se propaga sin anunciar éxito", async () => {
-    const { mutation, review } = setup();
+    const { action, review } = setup();
     const conflict = Object.assign(new Error("conflict"), { data: { code: "conflict" } });
-    mutation.mockRejectedValue(conflict);
+    action.mockRejectedValue(conflict);
 
     await expect(review.performProfessionalRequestAction("requests:1", "startReview")).rejects.toBe(
       conflict,
@@ -238,10 +238,32 @@ describe("acompañamientos del Profesional", () => {
 
   test("el detalle usa getAccompaniment y propaga la denegación del servidor", async () => {
     const { query, accompaniments } = setup();
-    query.mockResolvedValueOnce(fullAccompaniment);
+    query.mockResolvedValueOnce(fullAccompaniment).mockResolvedValueOnce({
+      assigned: [
+        { userId: "users:1", fullName: "Profesional a cargo", isCaller: true },
+        { userId: "users:2", fullName: "Profesional de apoyo", isCaller: false },
+      ],
+    });
     await expect(accompaniments.readAccompaniment("accompaniments:1")).resolves.toMatchObject({
       id: "accompaniments:1",
+      coordination: {
+        professionalId: "users:1",
+        colleagues: [{ id: "users:2", fullName: "Profesional de apoyo" }],
+      },
     });
+
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      api.presentation.accompaniments.listAccompanimentProfessionals,
+      { accompanimentId: "accompaniments:1" },
+    );
+
+    query.mockResolvedValueOnce(fullAccompaniment).mockResolvedValueOnce({
+      assigned: [{ userId: "users:2", fullName: "Profesional de apoyo", isCaller: false }],
+    });
+    await expect(accompaniments.readAccompaniment("accompaniments:1")).resolves.not.toHaveProperty(
+      "coordination",
+    );
 
     const denied = Object.assign(new Error("No autorizado"), { data: { code: "unauthorized" } });
     query.mockRejectedValueOnce(denied);

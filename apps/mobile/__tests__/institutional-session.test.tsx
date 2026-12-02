@@ -3,7 +3,7 @@ import type { PropsWithChildren } from "react";
 
 import type { InstitutionalAuthPort } from "../src/application/auth-port";
 import { UserFacingError } from "../src/application/user-facing-error";
-import type { AuthSession } from "../src/domain/auth-models";
+import type { AuthSession, DemoAccessAccount } from "../src/domain/auth-models";
 import { demoAuthCredentials } from "../src/infrastructure/demo-auth-adapter";
 import { LoginScreen } from "../src/presentation/auth/login-screen";
 import {
@@ -21,11 +21,28 @@ const professionalSession: AuthSession = {
   },
 };
 
+const demoStudentSession: AuthSession = {
+  user: {
+    id: "demo.estudiante@alu.uct.cl",
+    displayName: "Estudiante de Prueba",
+    email: "demo.estudiante@alu.uct.cl",
+    role: "estudiante",
+    assignedAccompaniments: [],
+  },
+};
+
+const demoAccounts: readonly DemoAccessAccount[] = [
+  { role: "estudiante", email: "demo.estudiante@alu.uct.cl" },
+  { role: "profesional", email: "demo.profesional@uct.cl" },
+];
+
 function createPort(overrides: Partial<InstitutionalAuthPort> = {}) {
   const port = {
     restoreSession: jest.fn(async () => null),
     signInInstitutional: jest.fn(async () => professionalSession),
     logout: jest.fn(async () => undefined),
+    readDemoAccess: jest.fn(async (): Promise<readonly DemoAccessAccount[]> => []),
+    signInDemo: jest.fn(async (): Promise<AuthSession | null> => demoStudentSession),
     ...overrides,
   } satisfies InstitutionalAuthPort;
   return port;
@@ -53,6 +70,18 @@ describe("sesión institucional", () => {
     await waitFor(() => expect(result.current.isRestoring).toBe(false));
     expect(result.current.status).toBe("authenticated");
     expect(result.current.role).toBe("profesional");
+  });
+
+  test("restaura la cuenta propia sin volver a ofrecer el acceso de prueba", async () => {
+    const port = createPort({
+      restoreSession: jest.fn(async () => professionalSession),
+      readDemoAccess: jest.fn(async () => demoAccounts),
+    });
+    const { result } = renderSession(port);
+
+    await waitFor(() => expect(result.current.session).toEqual(professionalSession));
+    expect(result.current.demoAccounts).toEqual([]);
+    expect(port.readDemoAccess).not.toHaveBeenCalled();
   });
 
   test("sin sesión guardada queda en el acceso sin mostrar un error", async () => {
@@ -194,5 +223,63 @@ describe("pantalla de ingreso institucional", () => {
     await waitFor(() => expect(port.signInInstitutional).toHaveBeenCalledWith("personal"));
     expect(await screen.findByRole("alert")).toHaveTextContent(/No se completó el ingreso/);
     expect(screen.getByRole("button", { name: "Continuar con cuenta @alu.uct.cl" })).toBeEnabled();
+  });
+});
+
+describe("acceso de prueba", () => {
+  test("tras el ingreso ofrece las cuentas de prueba y entra con la del rol elegido", async () => {
+    const port = createPort({ readDemoAccess: jest.fn(async () => demoAccounts) });
+    const { result } = renderSession(port);
+    await waitFor(() => expect(result.current.isRestoring).toBe(false));
+
+    await act(async () => {
+      await result.current.signInInstitutional("estudiante");
+    });
+    expect(result.current.demoAccounts).toEqual(demoAccounts);
+
+    await act(async () => {
+      await result.current.signInDemo("estudiante");
+    });
+    expect(port.signInDemo).toHaveBeenCalledWith("estudiante");
+    expect(result.current.role).toBe("estudiante");
+    expect(result.current.session?.user.email).toBe("demo.estudiante@alu.uct.cl");
+    expect(result.current.demoAccounts).toEqual([]);
+  });
+
+  test("seguir con la cuenta propia descarta la elección sin cambiar la sesión", async () => {
+    const port = createPort({ readDemoAccess: jest.fn(async () => demoAccounts) });
+    const { result } = renderSession(port);
+    await waitFor(() => expect(result.current.isRestoring).toBe(false));
+    await act(async () => {
+      await result.current.signInInstitutional("personal");
+    });
+
+    act(() => result.current.continueWithOwnAccount());
+
+    expect(result.current.demoAccounts).toEqual([]);
+    expect(result.current.role).toBe("profesional");
+    expect(port.signInDemo).not.toHaveBeenCalled();
+  });
+
+  test("si la cuenta de prueba falla conserva la sesión propia y la elección", async () => {
+    const port = createPort({
+      readDemoAccess: jest.fn(async () => demoAccounts),
+      signInDemo: jest.fn(async () => {
+        throw new UserFacingError("No se pudo entrar con la cuenta de prueba.");
+      }),
+    });
+    const { result } = renderSession(port);
+    await waitFor(() => expect(result.current.isRestoring).toBe(false));
+    await act(async () => {
+      await result.current.signInInstitutional("personal");
+    });
+
+    await act(async () => {
+      await result.current.signInDemo("profesional");
+    });
+
+    expect(result.current.error).toBe("No se pudo entrar con la cuenta de prueba.");
+    expect(result.current.role).toBe("profesional");
+    expect(result.current.demoAccounts).toEqual(demoAccounts);
   });
 });

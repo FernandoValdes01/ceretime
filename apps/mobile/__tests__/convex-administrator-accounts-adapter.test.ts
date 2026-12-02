@@ -22,11 +22,11 @@ function page<Item>(items: Item[], isDone = true, continueCursor = "") {
 
 function setup() {
   const query = jest.fn();
-  const mutation = jest.fn();
+  const action = jest.fn();
   return {
     query,
-    mutation,
-    adapter: createConvexAdministratorAccountsAdapter({ query, mutation } as never),
+    action,
+    adapter: createConvexAdministratorAccountsAdapter({ query, action } as never),
   };
 }
 
@@ -75,15 +75,15 @@ describe("cuentas de personal sobre Convex", () => {
   });
 
   test("un conflicto conserva el motivo que redacta el servidor y otro error no se filtra", async () => {
-    const { mutation, adapter } = setup();
-    mutation.mockRejectedValueOnce(
+    const { action, adapter } = setup();
+    action.mockRejectedValueOnce(
       new ConvexError({ code: "conflict", message: "No puedes revocar tu propia cuenta." }),
     );
     await expect(adapter.revokeStaffAccount("users:1")).rejects.toThrow(
       "No puedes revocar tu propia cuenta.",
     );
 
-    mutation.mockRejectedValueOnce(
+    action.mockRejectedValueOnce(
       new ConvexError({ code: "unauthorized", message: "No autorizado." }),
     );
     await expect(adapter.enableStaffAccount("users:1")).rejects.toMatchObject({

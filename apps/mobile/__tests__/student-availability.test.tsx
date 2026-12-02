@@ -89,6 +89,63 @@ describe("vista de horarios del Estudiante", () => {
     expect(screen.getAllByRole("radio")[0]).toBeChecked();
   });
 
+  test.each([
+    [{ data: { code: "unauthorized" } }, "No tienes permiso para realizar esta acción."],
+    [{ data: { code: "conflict" } }, "El horario ya no está disponible. Elige otro de la lista."],
+    [
+      { data: { code: "no_availability" } },
+      "El horario ya no está disponible. Elige otro de la lista.",
+    ],
+    [{ code: "network_error" }, "No se pudo conectar. Revisa tu conexión e intenta nuevamente."],
+    [new Error("private"), "No pudimos actualizar la atención. Intenta nuevamente."],
+  ])("muestra el mensaje de reserva correspondiente a %j", async (error, message) => {
+    renderScreen({
+      searchSlots: async () => available([inPerson("a", 12, 0)]),
+      bookSlot: jest.fn().mockRejectedValue(error),
+    });
+    fireEvent.press(await screen.findByRole("radio", { name: /10:00 a 11:00/ }));
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar reserva" }));
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+  });
+
+  test("confirma la reserva del horario seleccionado", async () => {
+    const slot = inPerson("a", 12, 0);
+    const bookSlot = jest.fn().mockResolvedValue(undefined);
+    renderScreen({ searchSlots: async () => available([slot]), bookSlot });
+
+    fireEvent.press(await screen.findByRole("radio", { name: /10:00 a 11:00/ }));
+    expect(bookSlot).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar reserva" }));
+
+    expect(await screen.findByText("Atención reservada.")).toBeOnTheScreen();
+    expect(bookSlot).toHaveBeenCalledWith(expect.any(String), slot, []);
+  });
+
+  test("cambia el horario y cancela una atención propia tras confirmar cada cambio", async () => {
+    const slot = inPerson("a", 12, 0);
+    const rescheduleAppointment = jest.fn().mockResolvedValue(undefined);
+    const cancelAppointment = jest.fn().mockResolvedValue(undefined);
+    renderScreen({
+      searchSlots: async () => available([slot]),
+      readAppointments: async () => [{ ...online("appointment-1", 12, 4), status: "scheduled" }],
+      bookSlot: jest.fn(),
+      rescheduleAppointment,
+      cancelAppointment,
+    });
+
+    fireEvent.press(await screen.findByRole("button", { name: "Reagendar" }));
+    fireEvent.press(await screen.findByRole("radio", { name: /10:00 a 11:00/ }));
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar cambio de horario" }));
+    expect(await screen.findByText("Atención reagendada.")).toBeOnTheScreen();
+    expect(rescheduleAppointment).toHaveBeenCalledWith("appointment-1", slot);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Cancelar atención" }));
+    expect(cancelAppointment).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole("button", { name: "Confirmar cancelación" }));
+    expect(await screen.findByText("Atención cancelada.")).toBeOnTheScreen();
+    expect(cancelAppointment).toHaveBeenCalledWith("appointment-1");
+  });
+
   test("avisa cuando el horario elegido ya no aparece al actualizar", async () => {
     const searchSlots = jest
       .fn<Promise<SlotSearchResult>, [Parameters<StudentAvailabilityPort["searchSlots"]>[0]]>()

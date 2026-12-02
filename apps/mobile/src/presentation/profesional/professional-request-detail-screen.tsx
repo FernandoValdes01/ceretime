@@ -1,3 +1,4 @@
+import { StudentAction } from "../estudiante/student-screen";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -367,6 +368,16 @@ function AccompanimentCard({ request }: { readonly request: ProfessionalRequest 
       </View>
       <DetailRow label="Estado" value="Activo" />
       <DetailRow label="Referencia" value={accompaniment.id} />
+      <StudentAction
+        label="Abrir acompañamiento"
+        secondary
+        onPress={() =>
+          router.push({
+            pathname: "/profesional/acompanamientos/[accompanimentId]",
+            params: { accompanimentId: accompaniment.id },
+          })
+        }
+      />
       {accompaniment.createdAt ? (
         <DetailRow label="Creado el" value={formatRequestDate(accompaniment.createdAt)} />
       ) : null}

@@ -76,7 +76,7 @@ const userId = (accountId: string) => accountId as Id<"users">;
 
 /** Cuentas de personal sobre las operaciones públicas de Convex (TI2-137, TI4-84). */
 export function createConvexAdministratorAccountsAdapter(
-  client: Pick<MobileConvexClient, "query" | "mutation">,
+  client: Pick<MobileConvexClient, "query" | "action">,
 ): AdministratorAccountsPort {
   return {
     async readStaffAccounts(role) {
@@ -101,13 +101,13 @@ export function createConvexAdministratorAccountsAdapter(
 
     async enableStaffAccount(accountId) {
       await explainingConflicts(() =>
-        client.mutation(api.presentation.accounts.enableAccount, { userId: userId(accountId) }),
+        client.action(api.presentation.accounts.enableAccount, { userId: userId(accountId) }),
       );
     },
 
     async revokeStaffAccount(accountId, reason) {
       await explainingConflicts(() =>
-        client.mutation(api.presentation.accounts.revokeAccount, {
+        client.action(api.presentation.accounts.revokeAccount, {
           userId: userId(accountId),
           reason,
         }),

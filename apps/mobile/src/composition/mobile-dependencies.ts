@@ -1,3 +1,6 @@
+import { createDemoStudentAvailabilityAdapter } from "../infrastructure/demo-student-availability-adapter";
+import { createConvexStudentAvailabilityAdapter } from "../infrastructure/convex-student-availability-adapter";
+import { createConvexProfessionalAgendaReader } from "../infrastructure/convex-professional-agenda-reader";
 import type { AuthPort } from "../application/auth-port";
 import {
   createAuthTokenSupplier,
@@ -50,6 +53,7 @@ export function createDemoDataDependencies() {
   const demoStudentAreaStore = createDemoStudentAreaStore();
   const professionalAccompanimentStore = createDemoProfessionalAccompanimentStore();
   return {
+    studentAvailabilityPort: createDemoStudentAvailabilityAdapter(),
     studentAreaReader: createDemoStudentAreaReader({
       delayMs: readDelayMs(process.env.EXPO_PUBLIC_STUDENT_AREA_DELAY_MS),
       mode: readDemoMode(process.env.EXPO_PUBLIC_STUDENT_AREA_DEMO_MODE),
@@ -78,9 +82,12 @@ export function createDemoDataDependencies() {
   };
 }
 
-// Con el Site URL de Convex configurado el ingreso es el institucional real; sin él, la demostración local.
 const convexSiteUrl = process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.trim();
-export const authMode: "institutional" | "demo" = convexSiteUrl ? "institutional" : "demo";
+const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL?.trim();
+
+// Los escenarios ficticios se conservan para las pruebas de pantallas.
+export const authMode: "institutional" | "demo" =
+  process.env.NODE_ENV === "test" && !convexSiteUrl && !convexUrl ? "demo" : "institutional";
 
 let institutionalAuth:
   | {
@@ -91,35 +98,43 @@ let institutionalAuth:
 
 // El cliente de Better Auth y su proveedor de tokens se comparten con el transporte de Convex.
 function getInstitutionalAuth() {
-  if (!convexSiteUrl) throw new Error("Configura EXPO_PUBLIC_CONVEX_SITE_URL.");
   if (!institutionalAuth) {
+    if (!convexUrl || !convexSiteUrl) {
+      throw new Error(
+        "Configura EXPO_PUBLIC_CONVEX_URL y EXPO_PUBLIC_CONVEX_SITE_URL para Mobile.",
+      );
+    }
     const authClient = createInstitutionalAuthClient(convexSiteUrl);
     institutionalAuth = { authClient, tokens: createAuthTokenSupplier(authClient) };
   }
   return institutionalAuth;
 }
 
-// Con ingreso institucional solo se crean adaptadores reales; la demostración local queda para la
-// agenda del profesional, cuya conexión en Mobile queda pendiente.
 function createDataDependencies(): DataDependencies {
   if (authMode === "demo") return createDemoDataDependencies();
   const client = lazyConvexClient();
+  const professionalAccompanimentReader = createConvexProfessionalAccompanimentReader(client);
   return {
+    studentAvailabilityPort: createConvexStudentAvailabilityAdapter(client),
     studentAreaReader: createSessionStudentAreaReader(client),
     studentRequestSubmitter: createConvexStudentRequestSubmitter({ client }),
     administratorAccountsPort: createConvexAdministratorAccountsAdapter(client),
-    professionalAgendaReader: createDemoProfessionalAgendaReader(),
-    professionalAccompanimentReader: createConvexProfessionalAccompanimentReader(client),
+    professionalAgendaReader: createConvexProfessionalAgendaReader(
+      client,
+      professionalAccompanimentReader,
+    ),
+    professionalAccompanimentReader,
     professionalReviewPort: createConvexProfessionalReviewAdapter(client),
     internAccompanimentReader: createConvexPractitionerAccompanimentReader(client),
   };
 }
 
-// El transporte se crea en la primera llamada: una URL ausente falla al consultar, no al abrir la app.
-function lazyConvexClient(): Pick<MobileConvexClient, "query" | "mutation"> {
+// Crea el transporte al hacer la primera llamada.
+function lazyConvexClient(): MobileConvexClient {
   return {
     query: (query, args) => getMobileConvexClient().query(query, args),
     mutation: (mutation, args) => getMobileConvexClient().mutation(mutation, args),
+    action: (action, args) => getMobileConvexClient().action(action, args),
   };
 }
 
@@ -129,10 +144,6 @@ function createAuthPort(): AuthPort {
   return createConvexAuthAdapter({ authClient, convexClient: lazyConvexClient(), tokens });
 }
 
-// Punto único donde la app elige las implementaciones de cada puerto. Con ingreso institucional (hay
-// Site URL) los datos salen de Convex, salvo la agenda del profesional, que sigue siendo demostración
-// local. Sin él, todo es demostración local. Preferencias (AsyncStorage) y voz (módulos nativos) no
-// dependen del modo; conectar la agenda se hace aquí.
 export const mobileDependencies = {
   ...createDataDependencies(),
   accessibilityPreferencesPort: createLocalAccessibilityPreferencesAdapter(),
@@ -148,9 +159,8 @@ export const mobileDependencies = {
 
 let convexClient: MobileConvexClient | undefined;
 
-// Se crea al usarlo: la demostración local no requiere configurar un backend.
 export function getMobileConvexClient(): MobileConvexClient {
-  convexClient ??= createMobileConvexClient(process.env.EXPO_PUBLIC_CONVEX_URL, {
+  convexClient ??= createMobileConvexClient(convexUrl, {
     getAuthToken:
       authMode === "institutional" ? getInstitutionalAuth().tokens.getAuthToken : undefined,
   });

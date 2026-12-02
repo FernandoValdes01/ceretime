@@ -15,6 +15,12 @@ export const authRoleIds = ["estudiante", "profesional", "practicante", "adminis
 
 export type AuthRole = (typeof authRoleIds)[number];
 
+/** Cuenta ficticia del acceso de prueba que el servidor ofrece a quien hará la demostración. */
+export interface DemoAccessAccount {
+  readonly role: AuthRole;
+  readonly email: string;
+}
+
 export interface AuthCredentials {
   readonly email: string;
   readonly password: string;
