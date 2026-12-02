@@ -174,3 +174,37 @@ test(
   },
   API_TEST_TIMEOUT_MS,
 );
+
+test(
+  "una cuenta de la muestra de prueba recibe el recordatorio sin correo ni push",
+  async () => {
+    fixDateAt(BOOKED_AT);
+    const t = convexTest(schema, modules);
+    const real = await seedAgenda(t, "real");
+    const demo = await seedAgenda(t, "demo");
+    // La muestra de #239 usa cuentas `demo.*`; sus avisos no generan correos.
+    await t.run(async (ctx) => {
+      await ctx.db.patch(demo.student, { email: "demo.apoyo9@alu.uct.cl" });
+    });
+
+    vi.setSystemTime(START_AT - 3 * HOUR);
+    await sweep(t);
+
+    const deliveriesOf = async (appointmentId: string) =>
+      await t.run(async (ctx) => {
+        const events = (await ctx.db.query("notificationEvents").take(100)).filter(
+          (event) => event.kind === "appointment_reminder" && event.appointmentId === appointmentId,
+        );
+        const deliveries = await ctx.db.query("notificationDeliveries").take(100);
+        return {
+          reminders: events.length,
+          deliveries: deliveries.filter((delivery) =>
+            events.some((event) => event._id === delivery.eventId),
+          ).length,
+        };
+      });
+    expect(await deliveriesOf(real.appointmentId)).toEqual({ reminders: 1, deliveries: 1 });
+    expect(await deliveriesOf(demo.appointmentId)).toEqual({ reminders: 1, deliveries: 0 });
+  },
+  API_TEST_TIMEOUT_MS,
+);

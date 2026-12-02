@@ -34,6 +34,11 @@ export interface UpcomingAppointmentRow {
   readonly startAt: number;
   /** Cuándo se fijó el horario vigente: la reserva o el último reagendamiento. */
   readonly scheduledAt: number;
+  /**
+   * Verdadero cuando el Estudiante es una cuenta de la muestra de prueba
+   * (`isDemoEmail`): su recordatorio queda en la bandeja sin correo ni push.
+   */
+  readonly studentIsDemoAccount: boolean;
 }
 
 export interface UpcomingAppointmentsReader {
@@ -53,7 +58,13 @@ export interface UpcomingAppointmentsReader {
 
 export interface SendDueAppointmentRemindersDeps {
   readonly appointments: UpcomingAppointmentsReader;
+  /** Registro que encola correo y push. */
   readonly notifications: NotificationEventRecorder;
+  /**
+   * Registro solo en la bandeja, sin despacho externo, para las cuentas de la
+   * muestra de prueba: sus avisos nunca generan correos (`acceso-de-prueba.md`).
+   */
+  readonly internalNotifications: NotificationEventRecorder;
   /** Reloj del servidor; las pruebas lo fijan. */
   readonly now?: () => number;
 }
@@ -94,7 +105,8 @@ export async function sendDueAppointmentReminders(
   let reminded = 0;
   for (const row of page.rows) {
     if (!isAppointmentReminderDue(row, now)) continue;
-    await deps.notifications.record(
+    const recorder = row.studentIsDemoAccount ? deps.internalNotifications : deps.notifications;
+    await recorder.record(
       notificationEventsForReminder(
         {
           appointmentId: row.id,

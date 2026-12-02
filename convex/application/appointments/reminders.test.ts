@@ -26,6 +26,7 @@ function row(id: string, status: AppointmentStatus, startAt: number): UpcomingAp
     status,
     startAt,
     scheduledAt: SCHEDULED_WEEK_BEFORE,
+    studentIsDemoAccount: false,
   };
 }
 
@@ -66,7 +67,12 @@ async function sweepAll(reader: UpcomingAppointmentsReader, now = NOW) {
   };
   while (position !== null) {
     const result = await sendDueAppointmentReminders(
-      { appointments: reader, notifications, now: () => now },
+      {
+        appointments: reader,
+        notifications,
+        internalNotifications: fakeNotifications(),
+        now: () => now,
+      },
       { ...position, limit: 1 },
     );
     position = result.next === null ? null : { ...result.next };
@@ -139,10 +145,37 @@ describe("recordatorio de atenciones vigentes", () => {
     ]);
   });
 
+  test("una cuenta de prueba recibe su recordatorio solo en la bandeja, sin correo ni push", async () => {
+    const notifications = fakeNotifications();
+    const internalNotifications = fakeNotifications();
+    await sendDueAppointmentReminders(
+      {
+        appointments: fakeReader([
+          row("real", "scheduled", NOW + 3 * HOUR),
+          { ...row("demo", "scheduled", NOW + 4 * HOUR), studentIsDemoAccount: true },
+        ]),
+        notifications,
+        internalNotifications,
+        now: () => NOW,
+      },
+      { statusIndex: 0, cursor: null, limit: 10 },
+    );
+
+    expect(notifications.events.map((event) => event.recipientId)).toEqual(["student-real"]);
+    expect(internalNotifications.events.map((event) => event.recipientId)).toEqual([
+      "student-demo",
+    ]);
+  });
+
   test("un estado fuera del recorrido termina sin leer", async () => {
     const reader = fakeReader([]);
     const result = await sendDueAppointmentReminders(
-      { appointments: reader, notifications: fakeNotifications(), now: () => NOW },
+      {
+        appointments: reader,
+        notifications: fakeNotifications(),
+        internalNotifications: fakeNotifications(),
+        now: () => NOW,
+      },
       { statusIndex: REMINDED_APPOINTMENT_STATUSES.length, cursor: null, limit: 10 },
     );
     expect(result).toEqual({ reminded: 0, next: null });

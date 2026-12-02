@@ -22,7 +22,10 @@ import {
   upcomingAppointmentsReader,
 } from "../infrastructure/appointments/repository";
 import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
-import { notificationEventRecorder } from "../infrastructure/notifications/repository";
+import {
+  internalNotificationEventRecorder,
+  notificationEventRecorder,
+} from "../infrastructure/notifications/repository";
 import { justificationDecisionUnion } from "../infrastructure/validators";
 import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
 
@@ -89,6 +92,7 @@ export const sendDueAppointmentReminders = internalMutation({
       {
         appointments: upcomingAppointmentsReader(ctx),
         notifications: notificationEventRecorder(ctx),
+        internalNotifications: internalNotificationEventRecorder(ctx),
       },
       { statusIndex: args.statusIndex, cursor: args.cursor, limit: REMINDER_SWEEP_LIMIT },
     );

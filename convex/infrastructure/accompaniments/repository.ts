@@ -276,7 +276,6 @@ export async function insertActiveAssignment(
   });
 }
 
-/** Lote de filas activas de la terna para revocación. */
 /**
  * Acompañamientos con asignación activa de Practicante del usuario. Lee por
  * `by_user_and_status_and_assigned_role_and_accompaniment` hasta `take`
@@ -300,6 +299,7 @@ export async function listActiveInternAccompanimentIds(
   };
 }
 
+/** Lote de filas activas de la terna para revocación. */
 export async function takeActiveTripleRows(
   ctx: MutationCtx,
   triple: AssignmentTriple,

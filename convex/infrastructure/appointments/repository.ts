@@ -1,5 +1,6 @@
 ﻿import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { isDemoEmail } from "../../domain/auth/demo_access";
 import {
   APPOINTMENT_CONTRACT_VERSION,
   APPOINTMENT_STATUS_VALUES,
@@ -857,12 +858,19 @@ export function upcomingAppointmentsReader(ctx: DbReader) {
           status: row.status,
           startAt: row.startsAt,
           scheduledAt: await lastScheduleChangeAt(ctx, row),
+          studentIsDemoAccount: await isDemoAccount(ctx, row.studentId),
           ...(additionalProfessionalIds.length === 0 ? {} : { additionalProfessionalIds }),
         });
       }
       return { rows, cursor: page.continueCursor, isDone: page.isDone };
     },
   };
+}
+
+/** Verdadero si el usuario es una cuenta de la muestra de prueba (`demo.*`). */
+async function isDemoAccount(ctx: DbReader, userId: Id<"users">): Promise<boolean> {
+  const user = await ctx.db.get(userId);
+  return user !== null && isDemoEmail(user.email);
 }
 
 /** Instante de la última reserva o reagendamiento auditado de la atención. */
