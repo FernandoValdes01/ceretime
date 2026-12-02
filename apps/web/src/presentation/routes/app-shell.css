@@ -396,6 +396,25 @@ html {
     position: static;
   }
 
+  /* El panel de accesibilidad se alineaba al borde derecho de su botón, que
+     no está en el borde de la pantalla: con 320 px se salía por la izquierda
+     y ocultaba sus propios controles (WCAG 1.4.10, TI2-178). En pantallas
+     estrechas se ancla a la fila de marca y acciones, con 1rem a cada lado. */
+  .app-shell__bar {
+    position: relative;
+  }
+
+  .app-shell__bar .a11y-wrap {
+    position: static;
+  }
+
+  .app-shell__bar .a11y-panel {
+    top: calc(100% - 0.25rem);
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+  }
+
   /* Navegación en una sola fila que se desliza (TI2-177): apilada ocupaba
      hasta cuatro filas, casi media pantalla. La barra queda visible y el
      enlace cortado en el borde indica que hay más; con teclado, cada enlace

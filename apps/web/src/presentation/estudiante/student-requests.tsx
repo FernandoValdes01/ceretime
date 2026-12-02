@@ -257,7 +257,9 @@ function RequestCard({ request }: { request: OwnRequestItem }) {
             <span
               // El texto libre puede repetir una etiqueta: la posición es la clave estable.
               key={index}
-              className="max-w-full truncate rounded-full bg-surface-container px-3 py-1 text-sm text-on-surface"
+              // Se ajusta en vez de truncarse: con espaciado de texto ampliado
+              // el chip cortaba la necesidad (WCAG 1.4.12, TI2-178).
+              className="max-w-full rounded-full [overflow-wrap:anywhere] bg-surface-container px-3 py-1 text-sm text-on-surface"
             >
               {need}
             </span>
@@ -490,6 +492,12 @@ function OwnRequestDetailContent({ request }: { request: OwnRequestDetail }) {
       </div>
       <dl className="m-0 flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-6">
         <DetailRow term="Enviada">{formatPanelDate(request.createdAt)}</DetailRow>
+        {request.needSummary === undefined ? null : (
+          <DetailRow term="Lo que necesitas">{request.needSummary}</DetailRow>
+        )}
+        {request.expectedOutcome === undefined ? null : (
+          <DetailRow term="Lo que esperas lograr">{request.expectedOutcome}</DetailRow>
+        )}
         <DetailRow term="Necesidades de acceso">{request.accessNeeds}</DetailRow>
         {request.informationResponse === undefined ? null : (
           <DetailRow term="Tu última respuesta">{request.informationResponse}</DetailRow>

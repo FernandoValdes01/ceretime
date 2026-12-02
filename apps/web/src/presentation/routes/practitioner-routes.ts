@@ -2,8 +2,10 @@ import { createRoute } from "@tanstack/react-router";
 import {
   PractitionerAccompanimentDetailRouteComponent,
   PractitionerAccompanimentsRouteComponent,
+  PractitionerAppointmentDetailRouteComponent,
   PractitionerIndexRouteComponent,
   PractitionerLayoutRouteComponent,
+  PractitionerNotificationsRouteComponent,
 } from "./route-components.tsx";
 import { rootRoute } from "./root-route.ts";
 
@@ -39,10 +41,24 @@ const practitionerAccompanimentDetailRoute = createRoute({
   component: PractitionerAccompanimentDetailRouteComponent,
 });
 
+const practitionerAppointmentDetailRoute = createRoute({
+  getParentRoute: () => practitionerLayoutRoute,
+  path: "atenciones/$appointmentId",
+  component: PractitionerAppointmentDetailRouteComponent,
+});
+
+const practitionerNotificationsRoute = createRoute({
+  getParentRoute: () => practitionerLayoutRoute,
+  path: "avisos",
+  component: PractitionerNotificationsRouteComponent,
+});
+
 export const practitionerRoutes = [
   practitionerLayoutRoute.addChildren([
     practitionerIndexRoute,
     practitionerAccompanimentsRoute,
     practitionerAccompanimentDetailRoute,
+    practitionerAppointmentDetailRoute,
+    practitionerNotificationsRoute,
   ]),
 ] as const;

@@ -1,3 +1,7 @@
+import type {
+  RequestGeneralAvailability,
+  RequestProvenanceChannel,
+} from "./request-context-labels.ts";
 import { useCallback, useState } from "react";
 import { isRequestState, type RequestState } from "../../../../../convex/domain/index.ts";
 
@@ -19,6 +23,10 @@ export type RequestListItem = {
   readonly _id: string;
   readonly status: string;
   readonly createdAt: number;
+  /** Solo la bandeja: logística del envío y procedencia, sin textos libres. */
+  readonly modalityPreference?: string;
+  readonly generalAvailability?: RequestGeneralAvailability;
+  readonly provenanceChannel?: RequestProvenanceChannel;
 };
 
 /** Página tal como la devuelve el Backend: claves `page`, `isDone` y cursor. */

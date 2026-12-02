@@ -255,6 +255,19 @@ export type OnlineAccessResult =
   | { readonly status: "error"; readonly message: string };
 
 /**
+ * Archivo `.ics` de una atención para el calendario personal de quien la
+ * participa. El Backend decide quién puede descargarlo y lleva solo título
+ * genérico y horario.
+ */
+export type AppointmentCalendarFileResult =
+  | {
+      readonly status: "ok";
+      readonly file: { readonly fileName: string; readonly content: string };
+    }
+  | { readonly status: "denied" }
+  | { readonly status: "error"; readonly message: string };
+
+/**
  * Entrada del editor de bloques (TI2-103): forma tipada sin identidad ni
  * propiedad. El profesional dueño lo asigna el Backend; la interfaz nunca
  * envía `professionalId` como prueba de propiedad ni decide permisos de otro
@@ -500,6 +513,7 @@ export interface AgendaPort {
   ): Promise<ReviewAppointmentJustificationResult>;
   getOnlineAccess(appointmentId: string): Promise<OnlineAccessResult>;
   setOnlineAccessLink(input: SetOnlineAccessLinkInput): Promise<SetOnlineAccessLinkResult>;
+  getAppointmentCalendarFile(appointmentId: string): Promise<AppointmentCalendarFileResult>;
   listAvailability(): Promise<ListAvailabilityResult>;
   saveBlock(input: SaveBlockInput): Promise<SaveBlockResult>;
   saveException(input: SaveExceptionInput): Promise<SaveExceptionResult>;

@@ -53,7 +53,7 @@ function ShellBrand({ navigation }: { navigation: (typeof PORTAL_NAVIGATION)[Por
     <Link
       to={navigation.brandHome}
       className="app-shell__brand"
-      aria-label={`CERETI, ir al inicio del ${navigation.title}`}
+      aria-label={`CERETI ${navigation.title}: ir al inicio`}
     >
       {/* Logo de CERETI en todos los portales (TI4-70); el enlace ya se nombra. */}
       <img
@@ -63,8 +63,10 @@ function ShellBrand({ navigation }: { navigation: (typeof PORTAL_NAVIGATION)[Por
         aria-hidden="true"
       />
       <span className="app-shell__name">
-        <strong>CERETI</strong>
-        <span>{navigation.title}</span>
+        {/* El espacio separa ambos textos cuando la marca se lee en línea
+            (lateral de Administración); sin él el nombre visible era
+            «CERETIPortal…» y no coincidía con el accesible (WCAG 2.5.3). */}
+        <strong>CERETI</strong> <span>{navigation.title}</span>
       </span>
     </Link>
   );

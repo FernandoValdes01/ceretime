@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   DEFAULT_MINIMUM_GROUP_SIZE,
   MAX_MINIMUM_GROUP_SIZE,
@@ -37,6 +37,7 @@ import {
 } from "./admin-reports-data.ts";
 import { appointmentStatusLabel, requestStatusLabel } from "./gestion-labels.ts";
 import "./admin-reports.css";
+import { Toast } from "./toast.tsx";
 import { useToast } from "./use-toast.ts";
 
 /**
@@ -75,7 +76,7 @@ export function AdminReportsPage() {
     modality: "all",
   });
   const [filterError, setFilterError] = useState<string | null>(null);
-  const { toast, showToast } = useToast();
+  const { toast, showToast, dismissToast } = useToast();
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -183,12 +184,28 @@ export function AdminReportsPage() {
         </AuditedAccessGate>
       </PanelErrorBoundary>
 
-      {toast !== null ? (
-        <p role="status" className="toast">
-          {toast}
-        </p>
-      ) : null}
+      {toast !== null ? <Toast message={toast} onDismiss={dismissToast} /> : null}
     </section>
+  );
+}
+
+/**
+ * Contenedor con desplazamiento horizontal de una tabla de reportes. En
+ * pantallas estrechas la tabla es más ancha que la vista: se enfoca con Tab
+ * para desplazarla con flechas y se nombra con el título de su sección. Es un
+ * grupo y no otra región: la sección ya es la región con ese nombre, y NVDA
+ * la anunciaba dos veces (WCAG 2.1.1 y 1.4.10, TI2-178).
+ */
+function TableScroll({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  return (
+    <div
+      className="admin-reports__table-wrap"
+      role="group"
+      aria-labelledby={labelledBy}
+      tabIndex={0}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -460,7 +477,7 @@ function AdminReportsLoaded({
 
       <section aria-labelledby="report-requests-title" className="student-portal__section">
         <h2 id="report-requests-title">Solicitudes por estado</h2>
-        <div className="admin-reports__table-wrap">
+        <TableScroll labelledBy="report-requests-title">
           <table className="admin-reports__table">
             <thead>
               <tr>
@@ -487,12 +504,12 @@ function AdminReportsLoaded({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </TableScroll>
       </section>
 
       <section aria-labelledby="report-appointments-title" className="student-portal__section">
         <h2 id="report-appointments-title">Atenciones, cancelaciones e inasistencias</h2>
-        <div className="admin-reports__table-wrap">
+        <TableScroll labelledBy="report-appointments-title">
           <table className="admin-reports__table">
             <thead>
               <tr>
@@ -539,7 +556,7 @@ function AdminReportsLoaded({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </TableScroll>
       </section>
 
       <section aria-labelledby="report-threshold-title" className="student-portal__section">

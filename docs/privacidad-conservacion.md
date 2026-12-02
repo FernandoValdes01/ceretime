@@ -13,6 +13,8 @@ La conservación se configura por categoría de datos personales mediante `upser
 
 No existe un plazo por defecto en código: si `retentionDays` está ausente, la categoría queda pendiente de definición por la UCT.
 
+`listPrivacyRetentionRules` (solo Administrador) devuelve las reglas registradas, a lo sumo una por categoría, con `category`, `retentionDays?`, `disposition`, `legalBasisNote?` y `updatedAt`; una categoría sin regla no aparece. La Web del Administrador las muestra y edita en `/administrador/conservacion`: cada categoría del inventario indica su plazo («Sin plazo aprobado» si falta), qué ocurre al vencer y la referencia normativa, y se guarda con `upsertPrivacyRetentionRule` tras validar el plazo con `isValidPrivacyRetentionDays` y el largo de la referencia. Las excepciones siguen gestionándose por la API.
+
 ## Excepciones por obligación o procedimiento abierto
 
 Una excepción suspende temporalmente la eliminación o anonimización de una categoría, acotada a un titular o a una solicitud de privacidad. Se registra con `createPrivacyRetentionException` (solo Administrador) indicando:

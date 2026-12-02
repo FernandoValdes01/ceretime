@@ -1,36 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 /**
- * Aviso flotante que desaparece solo (TI2-169).
+ * Aviso flotante de confirmación (TI2-169).
  *
- * Guarda el mensaje para que la vista lo anuncie con `role="status"` y lo
- * retira a los 5 segundos. Limpia el temporizador al desmontar.
+ * Guarda el mensaje para que `Toast` lo anuncie con `role="status"`. No se
+ * retira por tiempo (WCAG 2.2.1, TI2-178): antes desaparecía a los 5 s y quien
+ * lee despacio o usa ampliación no alcanzaba a leerlo. Queda hasta que la
+ * persona lo cierra o hasta que otra acción lo reemplaza.
  */
-export function useToast(timeoutMs = 5000) {
+export function useToast() {
   const [toast, setToast] = useState<string | null>(null);
-  const timer = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-      }
-    };
-  }, []);
-
-  const showToast = useCallback(
-    (message: string) => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-      }
-      setToast(message);
-      timer.current = window.setTimeout(() => {
-        setToast(null);
-        timer.current = null;
-      }, timeoutMs);
-    },
-    [timeoutMs],
-  );
-
-  return { toast, showToast };
+  const showToast = useCallback((message: string) => setToast(message), []);
+  const dismissToast = useCallback(() => setToast(null), []);
+  return { toast, showToast, dismissToast };
 }

@@ -24,6 +24,11 @@ import "../routes/student-portal.css";
 import { requestStatusLabel } from "./gestion-labels.ts";
 import { DetailRow } from "./detail-row.tsx";
 import {
+  generalAvailabilityLabel,
+  modalityPreferenceLabel,
+  provenanceLabel,
+} from "./request-context-labels.ts";
+import {
   usePagedList,
   type RequestListItem,
   type RequestListPage,
@@ -56,9 +61,11 @@ import {
  * professional-requests.css por TI2-130): 44px de alto táctil mínimo y foco
  * visible de 3px según DESIGN.md. El anillo usa el token --color-focus-ring
  * del tema; el resto del lenguaje (listas, fichas, botones) sigue en
- * student-portal.css hasta que su responsable lo migre.
+ * student-portal.css hasta que su responsable lo migre. La fila envuelve: con
+ * texto «Muy grande» el estado y la fecha no caben en una línea de 320 px
+ * (TI2-178).
  */
-const GESTION_ROW = "flex items-center gap-2 min-h-[44px] px-3 py-2 text-inherit";
+const GESTION_ROW = "flex flex-wrap items-center gap-2 min-h-[44px] px-3 py-2 text-inherit";
 const GESTION_FOCUS_VISIBLE =
   "focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-[2px]";
 
@@ -73,14 +80,21 @@ const GESTION_LINK = `flex min-h-[44px] w-fit items-center gap-1 rounded-[0.5rem
 /**
  * Campos de texto de los diálogos (TI2-92, migrado por TI2-130): el anillo de
  * foco usa la variable de compatibilidad --ct-ring (igual que antes); no se
- * cambia al token del tema para no alterar el color vigente.
+ * cambia al token del tema para no alterar el color vigente. El color del
+ * borde va aparte: `outline` sin error y peligro con error, para que no
+ * compitan dos colores. El de `--ct-line` tenía 1,2:1 sobre el diálogo y era
+ * el único límite del campo (WCAG 1.4.11, TI2-178).
  */
 const GESTION_TEXTAREA =
-  "w-full min-h-32 resize-y rounded-[0.5rem] border border-(--ct-line) bg-(--ct-card) px-4 py-3 text-base leading-normal text-(--ct-ink) transition-[border-color,box-shadow] duration-150 focus-visible:border-(--ct-primary) focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-(--ct-ring) focus-visible:outline-offset-[2px]";
+  "w-full min-h-32 resize-y rounded-[0.5rem] border bg-(--ct-card) px-4 py-3 text-base leading-normal text-(--ct-ink) transition-[border-color,box-shadow] duration-150 focus-visible:border-(--ct-primary) focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-(--ct-ring) focus-visible:outline-offset-[2px]";
 const GESTION_TEXTAREA_ERROR =
   "border-(--ct-danger) focus-visible:shadow-[0_0_0_3px_var(--ct-danger-bg)]";
-/** Selector del filtro: 44px de alto táctil, etiqueta visible y foco de 3px. */
-const GESTION_SELECT = `min-h-[44px] rounded-[0.5rem] border border-(--ct-line) bg-(--ct-card) px-3 text-base text-(--ct-ink) ${GESTION_FOCUS_VISIBLE}`;
+/**
+ * Selector del filtro: 44px de alto táctil, etiqueta visible y foco de 3px.
+ * Borde `outline` como los demás campos: el de `--ct-line` tenía 1,2:1 sobre
+ * blanco (WCAG 1.4.11, TI2-178).
+ */
+const GESTION_SELECT = `min-h-[44px] rounded-[0.5rem] border border-outline bg-(--ct-card) px-3 text-base text-(--ct-ink) ${GESTION_FOCUS_VISIBLE}`;
 const GESTION_BUTTON_DISABLED = "disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
@@ -166,6 +180,23 @@ function StatusFilter({ selected }: { selected: RequestState | undefined }) {
   );
 }
 
+/**
+ * Contexto mínimo de la bandeja: modalidad, disponibilidad y procedencia, en
+ * líneas de texto. Las solicitudes anteriores sin esos datos no muestran nada.
+ */
+function triageContextOf(request: RequestListItem): string[] {
+  const lines: string[] = [];
+  if (request.modalityPreference !== undefined) {
+    lines.push(`Prefiere: ${modalityPreferenceLabel(request.modalityPreference)}`);
+  }
+  if (request.generalAvailability !== undefined) {
+    lines.push(`Disponible: ${generalAvailabilityLabel(request.generalAvailability)}`);
+  }
+  const provenance = provenanceLabel(request.provenanceChannel);
+  if (provenance !== null) lines.push(provenance);
+  return lines;
+}
+
 function RequestRow({
   request,
   listSearch,
@@ -179,12 +210,18 @@ function RequestRow({
 }) {
   // Cada «Tomar» de la bandeja nombra su fila para el lector de pantalla.
   const rowId = useId();
+  const context = triageContextOf(request);
   const content = (
     <>
       <span className="student-portal__chip">{requestStatusLabel(request.status)}</span>
       <span className="student-portal__item-meta">
         Registrada el {formatAgendaShortDate(request.createdAt)}
       </span>
+      {context.map((line) => (
+        <span key={line} className="student-portal__item-meta block">
+          {line}
+        </span>
+      ))}
     </>
   );
 
@@ -608,17 +645,6 @@ function responsibleRow(status: string): { term: string; value: string } {
 }
 
 /** Procedencia legible (TI2-158); una solicitud anterior sin dato no muestra fila. */
-function provenanceLabel(channel: RequestDetail["provenanceChannel"]): string | null {
-  switch (channel) {
-    case "official_channel":
-      return "Registrada por CERETI desde un canal oficial";
-    case "student":
-      return "Enviada por el estudiante";
-    default:
-      return null;
-  }
-}
-
 /** Fecha registrada de un paso de la derivación de entrada, o «Pendiente». */
 function referralStepLabel(at: number | undefined): string {
   return at === undefined ? "Pendiente" : `Registrado el ${formatAgendaShortDate(at)}`;
@@ -742,7 +768,28 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
         </DetailRow>
         <DetailRow label={responsible.term}>{responsible.value}</DetailRow>
         <DetailRow label="Registrada">{formatAgendaShortDate(request.createdAt)}</DetailRow>
+        {request.needSummary === undefined ? null : (
+          <DetailRow label="Descripción de la necesidad">{request.needSummary}</DetailRow>
+        )}
+        {request.expectedOutcome === undefined ? null : (
+          <DetailRow label="Resultado esperado">{request.expectedOutcome}</DetailRow>
+        )}
         <DetailRow label="Necesidades de acceso">{request.accessNeeds}</DetailRow>
+        {request.modalityPreference === undefined ? null : (
+          <DetailRow label="Modalidad preferida">
+            {modalityPreferenceLabel(request.modalityPreference)}
+          </DetailRow>
+        )}
+        {request.generalAvailability === undefined ? null : (
+          <DetailRow label="Disponibilidad">
+            {generalAvailabilityLabel(request.generalAvailability)}
+          </DetailRow>
+        )}
+        {request.preferredAccessibleInformationChannel === undefined ? null : (
+          <DetailRow label="Medio accesible preferido">
+            {request.preferredAccessibleInformationChannel}
+          </DetailRow>
+        )}
         {request.informationRequest === undefined ? null : (
           <DetailRow label="Información pedida al estudiante">
             {request.informationRequest}
@@ -1262,7 +1309,7 @@ function ReviewTextDialog({
                 id={unitId}
                 ref={unitRef}
                 type="text"
-                className={`${GESTION_TEXTAREA} min-h-[44px] ${unitError ? GESTION_TEXTAREA_ERROR : ""}`}
+                className={`${GESTION_TEXTAREA} min-h-[44px] ${unitError ? GESTION_TEXTAREA_ERROR : "border-outline"}`}
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
                 maxLength={REFERRAL_UNIT_MAX_LENGTH}
@@ -1289,7 +1336,7 @@ function ReviewTextDialog({
             <textarea
               id={fieldId}
               ref={fieldRef}
-              className={`${GESTION_TEXTAREA} ${fieldError ? GESTION_TEXTAREA_ERROR : ""}`}
+              className={`${GESTION_TEXTAREA} ${fieldError ? GESTION_TEXTAREA_ERROR : "border-outline"}`}
               value={text}
               onChange={(event) => setText(event.target.value)}
               maxLength={maxLength?.value}

@@ -8,6 +8,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import { GENERIC_AUTH_MESSAGES } from "../../application/session/institutional-login.ts";
 import type { AssignedAccompanimentsPage } from "../gestion/practitioner-accompaniments-data.ts";
 import { requestOwnProfile } from "../session/own-profile-provisioning.ts";
+import { axeViolations } from "../accessibility/axe-check.ts";
 import { createAppRouter } from "./router.tsx";
 import type {
   WebSessionAndRole,
@@ -335,6 +336,22 @@ describe("encabezado común y cierre de sesión (TI2-133)", () => {
     },
   );
 
+  test.each(PORTALES)("$nombre no tiene barreras que axe detecte (TI2-178)", async (portal) => {
+    sessionMocks.setPair({
+      session: sesionPersonal(`${portal.rol}@uct.cl`),
+      role: rolDe(portal.rol, `${portal.rol}@uct.cl`),
+    });
+    renderAt(portal.ruta);
+
+    await screen.findByRole("heading", { name: portal.titulo });
+    expect(await axeViolations()).toEqual([]);
+
+    // El nombre de la marca contiene su texto visible, con espacio entre
+    // «CERETI» y el portal, para quien la activa por voz (WCAG 2.5.3).
+    const marca = screen.getByRole("link", { name: `CERETI ${portal.titulo}: ir al inicio` });
+    expect(marca.textContent?.replace(/\s+/g, " ").trim()).toBe(`CERETI ${portal.titulo}`);
+  });
+
   test("Cerrar sesión invalida la sesión de Better Auth y vuelve al índice", async () => {
     sessionMocks.setPair({
       session: sesionPersonal("pro@uct.cl"),
@@ -396,7 +413,9 @@ describe("límites de navegación por rol (TI2-20)", () => {
     const hrefs = portalHrefs();
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
-      expect(["/practicante", "/practicante/acompanamientos"]).toContain(href);
+      expect(["/practicante", "/practicante/acompanamientos", "/practicante/avisos"]).toContain(
+        href,
+      );
     }
   });
 
@@ -416,6 +435,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
           href === "/administrador/cuentas" ||
           href === "/administrador/espacios" ||
           href === "/administrador/privacidad" ||
+          href === "/administrador/conservacion" ||
           href === "/administrador/reportes" ||
           href === "/administrador/auditoria",
       ).toBe(true);
@@ -426,6 +446,7 @@ describe("límites de navegación por rol (TI2-20)", () => {
     expect(hrefs).toContain("/administrador/espacios");
     expect(hrefs).toContain("/administrador/cuentas");
     expect(hrefs).toContain("/administrador/privacidad");
+    expect(hrefs).toContain("/administrador/conservacion");
     expect(hrefs).toContain("/administrador/reportes");
     expect(hrefs).toContain("/administrador/auditoria");
   });
@@ -447,7 +468,15 @@ describe("límites de navegación por rol (TI2-20)", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent?.trim()),
-    ).toEqual(["Inicio", "Cuentas", "Espacios", "Privacidad", "Reportes", "Auditoría"]);
+    ).toEqual([
+      "Inicio",
+      "Cuentas",
+      "Espacios",
+      "Privacidad",
+      "Conservación",
+      "Reportes",
+      "Auditoría",
+    ]);
     expect(
       within(sidebar as HTMLElement).getByRole("button", { name: "Cerrar sesión" }),
     ).toBeDefined();

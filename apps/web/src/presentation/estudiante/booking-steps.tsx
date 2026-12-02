@@ -26,7 +26,7 @@ export function BookingSteps({ current }: { current: 1 | 2 }) {
             <li
               key={label}
               aria-current={active ? "step" : undefined}
-              className="flex flex-1 items-center gap-3"
+              className="flex min-w-0 flex-1 items-center gap-3"
             >
               <span
                 aria-hidden="true"
@@ -49,7 +49,7 @@ export function BookingSteps({ current }: { current: 1 | 2 }) {
               {step < BOOKING_STEPS.length ? (
                 <span
                   aria-hidden="true"
-                  className={`h-1 min-w-6 flex-1 rounded-full ${done ? "bg-primary" : "bg-outline-variant"}`}
+                  className={`h-1 min-w-0 flex-1 rounded-full ${done ? "bg-primary" : "bg-outline-variant"}`}
                 />
               ) : null}
             </li>
