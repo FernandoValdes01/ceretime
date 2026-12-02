@@ -19,13 +19,18 @@ import { publicErrorOf } from "../../infrastructure/convex/public-error.ts";
  * (`student-request-form-data.ts`): un rechazo por el estado actual o por los
  * datos muestra el mensaje público del Backend, que explica por qué; la
  * denegación usa el aviso genérico y cualquier otro fallo (un error del
- * servidor o un código que la Web no espera) es recuperable con mensaje
- * propio. Nunca se muestra `error.message` del SDK.
+ * servidor, un corte de conexión con la acción ya en vuelo o un código que la
+ * Web no espera) es recuperable con mensaje propio. Nunca se muestra
+ * `error.message` del SDK.
  *
- * Una red caída no llega como fallo: Convex guarda la acción y la reenvía
- * cuando vuelve la conexión, así que la promesa queda pendiente. Por eso la
- * pantalla consulta `useBackendConnected` para avisar la espera en vez de
- * esperar un rechazo.
+ * Si no hay conexión antes de enviar, Convex retiene la llamada y la envía
+ * cuando vuelve la conexión, manteniendo la promesa pendiente (por eso la
+ * pantalla consulta `useBackendConnected` para avisar la espera y permitir
+ * cerrar el diálogo). Si la conexión se corta con la acción ya en curso, el
+ * SDK no la reenvía al reconectar: rechaza la promesa y llega como `failed`.
+ * En cancelar y responder, si el cambio ya se había guardado antes del corte,
+ * la suscripción reactiva actualiza el estado y un reintento posterior recibe
+ * `conflict` sin duplicar efecto.
  */
 
 export type OwnRequestActionOutcome =

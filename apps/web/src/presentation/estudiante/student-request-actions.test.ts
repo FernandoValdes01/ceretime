@@ -65,13 +65,19 @@ describe("toOwnRequestActionFailure", () => {
     expect(toOwnRequestActionFailure(backendError(data))).toEqual({ status: "denied" });
   });
 
-  // Convex no rechaza una mutación por red caída (la reenvía cuando vuelve la conexión):
-  // `failed` llega por un error del servidor sin `data` pública o por un código
-  // que la Web no espera.
+  // Convex solo encola la acción si aún no salió del cliente; un corte con la acción
+  // ya en vuelo, un error del servidor sin `data` pública o un código inesperado
+  // llegan como `failed`.
   test.each([
     [
       "un código sin explicación para esta acción",
       backendError({ code: "no_availability", message: "x" }),
+    ],
+    [
+      "un corte de conexión con la acción en vuelo",
+      new Error(
+        "[CONVEX A(presentation/requests:cancelRequest)] Connection lost while action was in flight",
+      ),
     ],
     [
       "un error del servidor sin datos públicos",

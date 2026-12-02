@@ -46,7 +46,7 @@ import {
  * en el texto de su etiqueta, los grupos usan `fieldset` y `legend`, y los
  * errores se explican con texto junto al campo y en un resumen que recibe el
  * foco y enlaza a cada campo. El envío en curso se anuncia y bloquea el
- * botón para no repetir la mutation.
+ * botón para no repetir la acción.
  */
 export function StudentRequestFormPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -99,10 +99,11 @@ type SubmitState =
 
 /**
  * Fallo de causa desconocida: la solicitud pudo quedar registrada aunque la
- * respuesta no llegara, y desde TI2-165 un reenvío crea otra. Por eso no se
- * culpa a la red ni se promete que no habrá duplicado: se pide revisar
- * «Mis solicitudes» antes de reenviar, como el registro por canal oficial
- * (TI2-158). El borrador sigue guardado en la pestaña.
+ * respuesta no llegara. «Reintentar envío» reconcilia primero el intento en
+ * curso en esta pestaña (TI2-190), pero si el Estudiante edita el borrador o
+ * recarga la pestaña antes de reenviar se creará una fila nueva (TI2-165). Por
+ * eso no se culpa a la red ni se promete que nunca habrá duplicado: también se
+ * ofrece revisar «Mis solicitudes». El borrador sigue guardado en la pestaña.
  */
 const FAILED_MESSAGE =
   "No sabemos si tu solicitud quedó registrada. Lo que escribiste se conserva. Revisa «Mis solicitudes» antes de enviarla de nuevo; si no aparece, inténtalo otra vez.";

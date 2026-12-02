@@ -537,8 +537,8 @@ describe("estado, respuesta y cancelación de la solicitud propia (TI2-153)", ()
     expect(screen.queryByText("Cancelaste la solicitud.")).toBeNull();
   });
 
-  // `failed` llega por un error del servidor o un código inesperado, nunca por
-  // red caída: el mensaje no culpa a la conexión y ofrece cómo seguir.
+  // `failed` cubre un fallo del servidor, un código inesperado o un corte con la
+  // acción ya en vuelo: el mensaje no atribuye una sola causa y ofrece cómo seguir.
   test("el fallo no culpa a la conexión, conserva el texto y devuelve el foco al campo", async () => {
     mockedDetail = detallePropio({ status: "received" });
     cancelOwnRequest.mockResolvedValue({ status: "failed" });
@@ -590,8 +590,8 @@ describe("estado, respuesta y cancelación de la solicitud propia (TI2-153)", ()
     expect(screen.queryByText(/Sin conexión con CERETI/)).toBeNull();
   });
 
-  // Convex retiene la mutación sin conexión y la reenvía al volver: la promesa
-  // no termina, así que el diálogo avisa la espera y deja salir.
+  // Sin conexión antes de enviar, Convex encola la acción hasta reconectar y la
+  // promesa sigue pendiente: el diálogo avisa la espera y deja salir.
   test("sin conexión, el diálogo avisa que espera y permite salir", async () => {
     mockedDetail = detallePropio({ status: "received" });
     backendConnected = false;
