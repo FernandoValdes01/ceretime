@@ -175,19 +175,20 @@ describe("composición con ingreso institucional", () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
-  test("un arranque normal sin variables usa Convex UCT y no construye adaptadores demo", () => {
-    const { composition, demoFactories, createClient } = loadComposition({
-      siteUrl: undefined,
+  test("un arranque sin URLs explícitas rechaza la configuración", () => {
+    expect(() => loadComposition({ siteUrl: undefined, runtime: "production" })).toThrow(
+      "Configura EXPO_PUBLIC_CONVEX_URL y EXPO_PUBLIC_CONVEX_SITE_URL",
+    );
+  });
+
+  test("usa la URL configurada para el entorno de compilación", () => {
+    const { composition, createClient } = loadComposition({
+      siteUrl: "https://example.convex.site",
       runtime: "production",
     });
-
-    expect(composition.authMode).toBe("institutional");
-    expect([...demoFactories.values()].every((factory) => factory.mock.calls.length === 0)).toBe(
-      true,
-    );
     composition.getMobileConvexClient();
     expect(createClient).toHaveBeenCalledWith(
-      "https://ceretime-convex.inf.uct.cl",
+      "https://example.convex.cloud",
       expect.objectContaining({ getAuthToken: expect.any(Function) }),
     );
   });

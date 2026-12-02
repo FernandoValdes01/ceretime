@@ -74,3 +74,40 @@ test("envía la sala, el profesional y los instantes autorizados en cada cambio"
     ],
   ]);
 });
+
+test("conserva las atenciones en curso y excluye las que ya terminaron o fueron canceladas", async () => {
+  jest.spyOn(Date, "now").mockReturnValue(1000);
+  const ongoing = {
+    id: "ongoing",
+    startAt: 500,
+    endAt: 1500,
+    modality: "online",
+    status: "scheduled",
+  };
+  const upcoming = {
+    ...ongoing,
+    id: "upcoming",
+    startAt: 2000,
+    endAt: 3000,
+    status: "rescheduled",
+  };
+  const query = jest.fn().mockResolvedValue({
+    items: [
+      { ...ongoing, id: "ended", endAt: 1000 },
+      ongoing,
+      upcoming,
+      { ...ongoing, id: "cancelled", status: "cancelled_by_student" },
+    ],
+    hasMore: false,
+    nextCursor: null,
+  });
+  const port = createConvexStudentAvailabilityAdapter({
+    query,
+    mutation: jest.fn(),
+    action: jest.fn(),
+  });
+
+  await expect(
+    port.readAppointments?.("accompaniment-1", "2026-12-01", "2026-12-14"),
+  ).resolves.toEqual([ongoing, upcoming]);
+});

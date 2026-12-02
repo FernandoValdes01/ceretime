@@ -72,6 +72,18 @@ describe("sesión institucional", () => {
     expect(result.current.role).toBe("profesional");
   });
 
+  test("restaura la cuenta propia sin volver a ofrecer el acceso de prueba", async () => {
+    const port = createPort({
+      restoreSession: jest.fn(async () => professionalSession),
+      readDemoAccess: jest.fn(async () => demoAccounts),
+    });
+    const { result } = renderSession(port);
+
+    await waitFor(() => expect(result.current.session).toEqual(professionalSession));
+    expect(result.current.demoAccounts).toEqual([]);
+    expect(port.readDemoAccess).not.toHaveBeenCalled();
+  });
+
   test("sin sesión guardada queda en el acceso sin mostrar un error", async () => {
     const { result } = renderSession(createPort());
 

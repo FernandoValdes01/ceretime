@@ -105,33 +105,26 @@ export function NavigationSessionProvider({
     if (isInstitutionalAuthPort(authPort)) {
       operationId = ++operation.current;
       pendingOperation.current = "restore";
-      authPort
-        .restoreSession()
-        .then(async (restored) => ({
-          restored,
-          demoAccounts: await readDemoAccounts(authPort, restored),
-        }))
-        .then(
-          ({ restored, demoAccounts }) => {
-            if (operation.current !== operationId) return;
-            pendingOperation.current = null;
-            setState({
-              ...initialSession(authPort),
-              session: restored,
-              status: restored ? "authenticated" : "unauthenticated",
-              demoAccounts,
-            });
-          },
-          (cause) => {
-            if (operation.current !== operationId) return;
-            pendingOperation.current = null;
-            setState({
-              ...initialSession(authPort),
-              status: "error",
-              error: toMobileOperationError(cause, "No fue posible recuperar tu sesión.").message,
-            });
-          },
-        );
+      authPort.restoreSession().then(
+        (restored) => {
+          if (operation.current !== operationId) return;
+          pendingOperation.current = null;
+          setState({
+            ...initialSession(authPort),
+            session: restored,
+            status: restored ? "authenticated" : "unauthenticated",
+          });
+        },
+        (cause) => {
+          if (operation.current !== operationId) return;
+          pendingOperation.current = null;
+          setState({
+            ...initialSession(authPort),
+            status: "error",
+            error: toMobileOperationError(cause, "No fue posible recuperar tu sesión.").message,
+          });
+        },
+      );
     }
     return () => {
       activePort.current = null;

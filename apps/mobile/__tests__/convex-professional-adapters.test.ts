@@ -252,6 +252,19 @@ describe("acompañamientos del Profesional", () => {
       },
     });
 
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      api.presentation.accompaniments.listAccompanimentProfessionals,
+      { accompanimentId: "accompaniments:1" },
+    );
+
+    query.mockResolvedValueOnce(fullAccompaniment).mockResolvedValueOnce({
+      assigned: [{ userId: "users:2", fullName: "Profesional de apoyo", isCaller: false }],
+    });
+    await expect(accompaniments.readAccompaniment("accompaniments:1")).resolves.not.toHaveProperty(
+      "coordination",
+    );
+
     const denied = Object.assign(new Error("No autorizado"), { data: { code: "unauthorized" } });
     query.mockRejectedValueOnce(denied);
     await expect(accompaniments.readAccompaniment("accompaniments:9")).rejects.toBe(denied);

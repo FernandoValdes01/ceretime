@@ -14,6 +14,7 @@ import { useAsyncResource } from "@/presentation/hooks/use-async-resource";
 import { useStudentAvailability } from "@/presentation/hooks/use-student-availability";
 import { OperationAnnouncement } from "../accessibility/operation-announcement";
 import { AppIcon } from "../components/app-icon";
+import { mobileOperationErrorCode, toMobileOperationError } from "../to-mobile-operation-error";
 import { useStudentAreaContext } from "./student-area-provider";
 import {
   civilDate,
@@ -185,7 +186,7 @@ export function AccompanimentSlots({
   async function performAppointmentChange(
     change: () => Promise<void>,
     success: string,
-    failure = "No pudimos actualizar la atención. Revisa los horarios e intenta nuevamente.",
+    { failure = "No pudimos actualizar la atención. Intenta nuevamente.", takesSlot = false } = {},
   ) {
     if (bookingInFlight.current) return;
     bookingInFlight.current = true;
@@ -196,8 +197,15 @@ export function AccompanimentSlots({
       setRescheduling(null);
       setCancelling(null);
       setBookingMessage(success);
-    } catch {
-      setBookingMessage(failure);
+    } catch (error) {
+      const code = mobileOperationErrorCode(error);
+      if (isMobileAccessDenied(error)) {
+        setBookingMessage("No tienes permiso para realizar esta acción.");
+      } else if (takesSlot && (code === "conflict" || code === "no_availability")) {
+        setBookingMessage("El horario ya no está disponible. Elige otro de la lista.");
+      } else {
+        setBookingMessage(toMobileOperationError(error, failure).message);
+      }
     } finally {
       setSelectedId(null);
       bookingInFlight.current = false;
@@ -210,12 +218,15 @@ export function AccompanimentSlots({
     if (!selected) return;
     if (rescheduling && port.rescheduleAppointment) {
       const change = port.rescheduleAppointment;
-      await performAppointmentChange(() => change(rescheduling, selected), "Atención reagendada.");
+      await performAppointmentChange(() => change(rescheduling, selected), "Atención reagendada.", {
+        takesSlot: true,
+      });
     } else if (!rescheduling && port.bookSlot) {
       const book = port.bookSlot;
       await performAppointmentChange(
         () => book(accompanimentId, selected, additionalProfessionalIds),
         "Atención reservada.",
+        { takesSlot: true },
       );
     }
   }
@@ -256,7 +267,10 @@ export function AccompanimentSlots({
                   }
                 },
                 "Atención guardada en Google Calendar.",
-                "No pudimos conectar Google Calendar. Revisa el vínculo de tu cuenta en CERETI Web.",
+                {
+                  failure:
+                    "No pudimos conectar Google Calendar. Revisa el vínculo de tu cuenta en CERETI Web.",
+                },
               );
             }}
           />
@@ -274,7 +288,7 @@ export function AccompanimentSlots({
                   }
                 },
                 "Archivo de calendario guardado.",
-                "No se guardó el archivo. Elige una carpeta para descargarlo.",
+                { failure: "No se guardó el archivo. Elige una carpeta para descargarlo." },
               );
             }}
           />

@@ -19,16 +19,19 @@ const publicRequestMessages = new Set([
   "Se requiere el objetivo para abrir el acompañamiento",
 ]);
 
+export function mobileOperationErrorCode(error: unknown): string | undefined {
+  const data = isRecord(error) && isRecord(error.data) ? error.data : error;
+  return isRecord(data) && typeof data.code === "string" ? data.code : undefined;
+}
+
 export function toMobileOperationError(error: unknown, fallback: string): Error {
   if (error instanceof UserFacingError) return error;
-  const data = isRecord(error) && isRecord(error.data) ? error.data : error;
-  if (isRecord(data) && data.code === "network_error") {
+  const code = mobileOperationErrorCode(error);
+  if (code === "network_error") {
     return new UserFacingError("No se pudo conectar. Revisa tu conexión e intenta nuevamente.");
   }
-  if (isRecord(data) && typeof data.code === "string") {
-    return new UserFacingError(
-      isApiErrorCode(data.code) ? API_ERROR_MESSAGES[data.code] : fallback,
-    );
+  if (code !== undefined) {
+    return new UserFacingError(isApiErrorCode(code) ? API_ERROR_MESSAGES[code] : fallback);
   }
   if (isRecord(error) && error.data === "No autorizado") {
     return new UserFacingError("No autorizado");

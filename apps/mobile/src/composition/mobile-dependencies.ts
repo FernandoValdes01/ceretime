@@ -82,14 +82,12 @@ export function createDemoDataDependencies() {
   };
 }
 
-const configuredSiteUrl = process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.trim();
-const convexSiteUrl = configuredSiteUrl || "https://ceretime-convex-site.inf.uct.cl";
-const convexUrl =
-  process.env.EXPO_PUBLIC_CONVEX_URL?.trim() || "https://ceretime-convex.inf.uct.cl";
+const convexSiteUrl = process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.trim();
+const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL?.trim();
 
 // Los escenarios ficticios se conservan para las pruebas de pantallas.
 export const authMode: "institutional" | "demo" =
-  process.env.NODE_ENV === "test" && !configuredSiteUrl ? "demo" : "institutional";
+  process.env.NODE_ENV === "test" && !convexSiteUrl && !convexUrl ? "demo" : "institutional";
 
 let institutionalAuth:
   | {
@@ -101,6 +99,11 @@ let institutionalAuth:
 // El cliente de Better Auth y su proveedor de tokens se comparten con el transporte de Convex.
 function getInstitutionalAuth() {
   if (!institutionalAuth) {
+    if (!convexUrl || !convexSiteUrl) {
+      throw new Error(
+        "Configura EXPO_PUBLIC_CONVEX_URL y EXPO_PUBLIC_CONVEX_SITE_URL para Mobile.",
+      );
+    }
     const authClient = createInstitutionalAuthClient(convexSiteUrl);
     institutionalAuth = { authClient, tokens: createAuthTokenSupplier(authClient) };
   }

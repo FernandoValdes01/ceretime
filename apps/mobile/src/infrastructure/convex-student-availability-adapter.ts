@@ -81,9 +81,10 @@ export function createConvexStudentAvailabilityAdapter(
           version: "v1",
         }),
       );
+      const now = Date.now();
       return appointments.reduce<StudentAppointment[]>(
         (upcoming, { id, startAt, endAt, modality, status }) => {
-          if ((status === "scheduled" || status === "rescheduled") && startAt > Date.now()) {
+          if ((status === "scheduled" || status === "rescheduled") && endAt > now) {
             upcoming.push({ id, startAt, endAt, modality, status });
           }
           return upcoming;
