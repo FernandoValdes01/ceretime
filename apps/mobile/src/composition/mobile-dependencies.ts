@@ -22,8 +22,12 @@ import { createNativeSpeechRecognitionAdapter } from "../infrastructure/native-s
 import { createDemoStudentAreaReader } from "../infrastructure/demo-student-area-reader";
 import { createDemoStudentRequestSubmitter } from "../infrastructure/demo-student-request-submitter";
 import { createDemoStudentAreaStore } from "../infrastructure/demo-student-area-store";
+import { createConvexAdministratorAccountsAdapter } from "../infrastructure/convex-administrator-accounts-adapter";
+import { createSessionStudentAreaReader } from "../infrastructure/convex-student-area-reader";
+import { createConvexStudentRequestSubmitter } from "../infrastructure/convex-student-request-submitter";
 import { createConvexProfessionalReviewAdapter } from "../infrastructure/convex-professional-review-adapter";
 import { createConvexProfessionalAccompanimentReader } from "../infrastructure/convex-professional-accompaniment-reader";
+import { createConvexPractitionerAccompanimentReader } from "../infrastructure/convex-practitioner-accompaniment-reader";
 
 type DemoReadMode = "success" | "empty" | "error";
 
@@ -95,16 +99,19 @@ function getInstitutionalAuth() {
   return institutionalAuth;
 }
 
-// Con ingreso institucional, los módulos ya conectados leen y escriben en Convex con la sesión real;
-// el resto conserva la demostración local hasta que su issue lo conecte.
-function createDataDependencies() {
-  const demo = createDemoDataDependencies();
-  if (authMode === "demo") return demo;
+// Con ingreso institucional solo se crean adaptadores reales; la demostración local queda para la
+// agenda del profesional, cuya conexión en Mobile queda pendiente.
+function createDataDependencies(): DataDependencies {
+  if (authMode === "demo") return createDemoDataDependencies();
   const client = lazyConvexClient();
   return {
-    ...demo,
-    professionalReviewPort: createConvexProfessionalReviewAdapter(client),
+    studentAreaReader: createSessionStudentAreaReader(client),
+    studentRequestSubmitter: createConvexStudentRequestSubmitter({ client }),
+    administratorAccountsPort: createConvexAdministratorAccountsAdapter(client),
+    professionalAgendaReader: createDemoProfessionalAgendaReader(),
     professionalAccompanimentReader: createConvexProfessionalAccompanimentReader(client),
+    professionalReviewPort: createConvexProfessionalReviewAdapter(client),
+    internAccompanimentReader: createConvexPractitionerAccompanimentReader(client),
   };
 }
 
@@ -122,10 +129,10 @@ function createAuthPort(): AuthPort {
   return createConvexAuthAdapter({ authClient, convexClient: lazyConvexClient(), tokens });
 }
 
-// Punto único donde la app elige las implementaciones de cada puerto. Los datos siguen siendo
-// demostración local salvo la sesión (ingreso institucional, si hay Site URL), la bandeja y los
-// acompañamientos del profesional (Convex con ingreso institucional), preferencias (AsyncStorage)
-// y voz (módulos nativos); conectar el resto de Convex se hace aquí.
+// Punto único donde la app elige las implementaciones de cada puerto. Con ingreso institucional (hay
+// Site URL) los datos salen de Convex, salvo la agenda del profesional, que sigue siendo demostración
+// local. Sin él, todo es demostración local. Preferencias (AsyncStorage) y voz (módulos nativos) no
+// dependen del modo; conectar la agenda se hace aquí.
 export const mobileDependencies = {
   ...createDataDependencies(),
   accessibilityPreferencesPort: createLocalAccessibilityPreferencesAdapter(),
@@ -151,30 +158,3 @@ export function getMobileConvexClient(): MobileConvexClient {
 }
 
 type DataDependencies = ReturnType<typeof createDemoDataDependencies>;
-
-export interface MobileConvexAdapterFactories {
-  student(
-    client: MobileConvexClient,
-  ): Pick<DataDependencies, "studentAreaReader" | "studentRequestSubmitter">;
-  professional(
-    client: MobileConvexClient,
-  ): Pick<
-    DataDependencies,
-    "professionalAgendaReader" | "professionalAccompanimentReader" | "professionalReviewPort"
-  >;
-  intern(client: MobileConvexClient): Pick<DataDependencies, "internAccompanimentReader">;
-  administrator(client: MobileConvexClient): Pick<DataDependencies, "administratorAccountsPort">;
-}
-
-/** Las próximas issues aportan las fábricas reales; esta base no reemplaza los adaptadores demo. */
-export function createConvexDataDependencies(
-  factories: MobileConvexAdapterFactories,
-): DataDependencies {
-  const client = getMobileConvexClient();
-  return {
-    ...factories.student(client),
-    ...factories.professional(client),
-    ...factories.intern(client),
-    ...factories.administrator(client),
-  };
-}

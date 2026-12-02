@@ -19,3 +19,25 @@ export async function readAllPages<Item>(
   }
   throw new Error(tooManyPagesMessage);
 }
+
+export async function readAllKeysetPages<Item, Cursor extends string>(
+  readPage: (
+    limit: number,
+    after: Cursor | undefined,
+  ) => Promise<{
+    items: readonly Item[];
+    hasMore: boolean;
+    lastId: Cursor | null;
+  }>,
+): Promise<Item[]> {
+  const items: Item[] = [];
+  let after: Cursor | undefined;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const result = await readPage(PAGE_SIZE, after);
+    items.push(...result.items);
+    if (!result.hasMore) return items;
+    if (!result.lastId || result.lastId === after) break;
+    after = result.lastId;
+  }
+  throw new Error(tooManyPagesMessage);
+}

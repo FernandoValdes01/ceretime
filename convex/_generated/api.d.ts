@@ -142,6 +142,7 @@ import type * as operations_audit from "../operations/audit.js";
 import type * as operations_availability from "../operations/availability.js";
 import type * as operations_calendar from "../operations/calendar.js";
 import type * as operations_demoAccess from "../operations/demoAccess.js";
+import type * as operations_demoShowcase from "../operations/demoShowcase.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
 import type * as operations_follow_up from "../operations/follow_up.js";
 import type * as operations_migrations from "../operations/migrations.js";
@@ -308,6 +309,7 @@ declare const fullApi: ApiFromModules<{
   "operations/availability": typeof operations_availability;
   "operations/calendar": typeof operations_calendar;
   "operations/demoAccess": typeof operations_demoAccess;
+  "operations/demoShowcase": typeof operations_demoShowcase;
   "operations/fictitiousData": typeof operations_fictitiousData;
   "operations/follow_up": typeof operations_follow_up;
   "operations/migrations": typeof operations_migrations;
