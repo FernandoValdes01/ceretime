@@ -197,7 +197,7 @@ describe("bandeja de avisos", () => {
     store.markRead.mockResolvedValue({ id: "n-1", readStatus: "read", readAt: 1 });
     const router = await renderPage("practitioner");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver el detalle/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/practicante/atenciones/apt-1"),
     );
