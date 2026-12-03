@@ -1,10 +1,1 @@
-import { RoleHome } from "../../../src/presentation/components/role-home";
-
-export default function AdministratorProfile() {
-  return (
-    <RoleHome
-      title="Perfil"
-      description="La configuración de tu perfil estará disponible próximamente."
-    />
-  );
-}
+export { ProfileScreen as default } from "../../../src/presentation/components/profile-screen";
