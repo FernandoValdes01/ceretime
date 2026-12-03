@@ -26,7 +26,7 @@ export type BackendAcceptedAccompaniment = FunctionReturnType<
   typeof api.presentation.requests.acceptRequest
 >;
 
-export { ACCESS_NEEDS_MAX_LENGTH } from "../../../../convex/domain/requests/request";
+export { ACCESS_NEEDS_MAX_LENGTH } from "../../../../convex/domain/index";
 
 export type BackendStudentRequest = BackendStudentRequestsPage["page"][number];
 export type BackendOpenRequest = BackendOpenRequestsPage["page"][number];

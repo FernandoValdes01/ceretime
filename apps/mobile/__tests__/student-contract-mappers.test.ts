@@ -5,7 +5,7 @@ import {
   StudentOperationError,
   type StudentPublicOperation,
 } from "../src/application/student-area-port";
-import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/requests/request";
+import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/index";
 import type { SubmitStudentRequestCommand } from "../src/domain/student-area-models";
 import {
   mapCreatedRequestToReceipt,

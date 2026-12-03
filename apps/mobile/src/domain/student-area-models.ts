@@ -1,4 +1,4 @@
-import type { AccompanimentRequestContent } from "../../../../convex/domain/requests/request";
+import type { AccompanimentRequestContent } from "../../../../convex/domain/index";
 import type {
   Accompaniment,
   GeneralAvailability,

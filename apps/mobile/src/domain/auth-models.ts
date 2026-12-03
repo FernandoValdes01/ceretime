@@ -1,7 +1,7 @@
 import {
   HOSTED_DOMAIN_BY_POPULATION,
   type InstitutionalPopulation,
-} from "../../../../convex/domain/auth/institutional_domain";
+} from "../../../../convex/domain/index";
 
 export type { InstitutionalPopulation };
 

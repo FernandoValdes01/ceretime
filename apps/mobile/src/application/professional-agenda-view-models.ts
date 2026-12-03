@@ -1,4 +1,4 @@
-import type { AppointmentStatus } from "../../../../convex/domain/appointments/appointment";
+import type { AppointmentStatus } from "../../../../convex/domain/index";
 
 /** Modelos de vista provisionales: el lector entrega colores, etiquetas y horarios civiles ya preparados. */
 export type ProfessionalAgendaAppointmentColor = "teal" | "ochre" | "green";
