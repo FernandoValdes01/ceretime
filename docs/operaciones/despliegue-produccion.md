@@ -21,6 +21,8 @@ Los despliegues van de uno en uno: un push nuevo espera a que termine el anterio
 
 Cambiar cualquiera de las variables `VITE_*` exige construir otra imagen.
 
+`apps/web/vercel.json` solo apaga los despliegues automáticos del proyecto `ceretime-web` de Vercel, que sigue conectado al repositorio aunque ya no se usa. Sin ese archivo, Vercel desplegaría cada push. Se borra junto con el proyecto de Vercel, no antes.
+
 ## Imagen
 
 `apps/web/Dockerfile` construye la SPA con Bun y la sirve con nginx sin privilegios en el puerto `8080`, configurable con la variable de entorno `PORT` al arrancar el contenedor. nginx entrega `index.html` para cualquier ruta que no sea un archivo y aplica las [cabeceras de seguridad](#cabeceras-de-seguridad), que se generan en el build desde `apps/web/security-headers.json` con `apps/web/docker/security-headers.ts`. Los assets con hash se cachean sin expirar; `index.html` y `push-sw.js` se revalidan en cada visita.
@@ -67,7 +69,6 @@ curl -sI http://localhost:8080/estudiante
 ```
 
 La respuesta debe ser `200` con las cuatro cabeceras de `security-headers.json`. Para probar el inicio de sesión en `http://localhost:8080`, ese origen debe estar autorizado en el deployment.
-
 
 ### Comprobación después de integrar
 

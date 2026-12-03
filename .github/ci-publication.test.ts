@@ -165,3 +165,12 @@ test("deploys Production only after the existing CI, Convex before the Web image
   expect(order.every((index) => index >= 0)).toBe(true);
   expect(order).toEqual([...order].sort((a, b) => a - b));
 });
+
+// Mientras exista el proyecto en Vercel, su integración con GitHub desplegaría cada push.
+test("keeps Vercel Git deployments disabled while the Vercel project exists", async () => {
+  const config = await Bun.file(`${import.meta.dir}/../apps/web/vercel.json`).json();
+  expect(config).toEqual({
+    $schema: "https://openapi.vercel.sh/vercel.json",
+    git: { deploymentEnabled: false },
+  });
+});
