@@ -58,7 +58,7 @@ test("stacks and base edits receive integrated CI with compatible names", () => 
     expect(ci.jobs[id].steps[0].with?.ref).toBeUndefined();
   }
 });
-test("Production runs only on a main push and metadata edits keep validation", () => {
+test("Production runs only on a main push and metadata edits do not cancel validation", () => {
   for (const action of ["opened", "synchronize", "reopened", "ready_for_review", "edited"]) {
     expect(evaluate(ci.jobs.production.if, event(73, action))).toBe(false);
   }
@@ -69,7 +69,7 @@ test("Production runs only on a main push and metadata edits keep validation", (
 });
 test("an old main rerun cannot promote Production over the current commit", async () => {
   const steps = ci.jobs.production.steps;
-  const step = steps.find((s: any) => s.id === "production-target");
+  const step = steps.find((s: any) => s.id === "current-main");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const messages: string[] = [];
   const core = {
@@ -99,7 +99,7 @@ test("an old main rerun cannot promote Production over the current commit", asyn
     ),
   ).toBe(true);
   for (const deploy of steps.slice(steps.indexOf(step) + 1)) {
-    expect(deploy.if).toBe("steps.production-target.outputs.result == 'true'");
+    expect(deploy.if).toBe("steps.current-main.outputs.result == 'true'");
   }
   expect(ci.jobs.production.concurrency["cancel-in-progress"]).toBe(false);
 });

@@ -45,6 +45,6 @@ Actualmente el ruleset permite squash y merge. Settings → General → Pull Req
 
 ## Pruebas y límites de la entrega
 
-ci-policy.test.ts evalúa los grupos y condiciones del YAML real con eventos simulados, prueba aislamiento, stacks, cambio de base, nombres requeridos, Preview vigente/obsoleto y Production sobre el main vigente. ci-publication.test.ts mantiene la ejecución del script real de publicación y la distinción head/build SHA.
+ci-policy.test.ts evalúa los grupos y condiciones del YAML real con eventos simulados, prueba aislamiento, stacks, cambio de base, nombres requeridos y Production sobre el main vigente. ci-publication.test.ts mantiene la ejecución del script real de publicación de builds manuales y comprueba que Production espera los cuatro checks y despliega Convex antes de la imagen Web.
 
 Las pruebas de política no ejecutan el scheduler de GitHub ni Kubero. La ejecución remota de la PR prueba la integración de los jobs sobre su merge commit; los casos de dos pushes, stack y cambio de base también tienen simulaciones locales, sin crear PR auxiliares ni promover producción.

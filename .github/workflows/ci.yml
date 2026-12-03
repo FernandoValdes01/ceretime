@@ -138,7 +138,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Comprobar que Production corresponde al main vigente
-        id: production-target
+        id: current-main
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
@@ -148,20 +148,20 @@ jobs:
             return current;
 
       - name: Instalar Bun
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Instalar dependencias
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         run: bun install --frozen-lockfile
 
       # Producción usa la instancia propia de Convex en Kubero. El destino sale
       # de `VITE_CONVEX_URL`, así las funciones llegan al mismo backend que usa
       # la imagen Web construida a continuación.
       - name: Desplegar funciones de Convex
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         env:
           CONVEX_SELF_HOSTED_URL: ${{ vars.VITE_CONVEX_URL }}
           CONVEX_SELF_HOSTED_ADMIN_KEY: ${{ secrets.CONVEX_SELF_HOSTED_ADMIN_KEY }}
@@ -173,7 +173,7 @@ jobs:
           bunx convex deploy
 
       - name: Iniciar sesión en GitHub Container Registry
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
@@ -181,12 +181,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Owner del registro en minúsculas
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         id: owner
         run: echo "lc=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
       - name: Construir y publicar imagen Web
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
@@ -203,7 +203,7 @@ jobs:
       # 404: el pipeline o la app no coinciden. Cualquiera deja la Web sin la
       # imagen nueva, así que el job falla.
       - name: Reiniciar la Web en Kubero
-        if: steps.production-target.outputs.result == 'true'
+        if: steps.current-main.outputs.result == 'true'
         env:
           KUBERO_TOKEN: ${{ secrets.KUBERO_TOKEN }}
         run: |

@@ -9,7 +9,7 @@ Producción vive en Kubero UCT: la Web en `https://ceretime.inf.uct.cl` y la [in
 3. `Construir y publicar imagen Web` corre solo si Convex terminó bien, así la imagen nunca llama a funciones que el backend todavía no tiene. Construye `apps/web/Dockerfile` desde la raíz del repositorio y publica `ghcr.io/<owner>/ceretime:latest`.
 4. `Reiniciar la Web en Kubero` pide a Kubero reiniciar la app `ceretime`, que descarga la imagen nueva. El job falla si Kubero responde algo distinto de `200`.
 
-Los despliegues van de uno en uno: un push nuevo espera a que termine el anterior en lugar de cancelarlo a mitad, porque cortar uno podría dejar Convex actualizado sin la imagen Web que lo acompaña. Para volver a desplegar el `main` vigente, por ejemplo tras cambiar una variable, vuelve a ejecutar ese job desde el run de `CI` del último commit de `main`.
+Los despliegues van de uno en uno: un push nuevo espera a que termine el anterior en lugar de cancelarlo a mitad, porque cortar uno podría dejar Convex actualizado sin la imagen Web que lo acompaña. Si llegan varios mientras uno corre, GitHub conserva solo el más reciente en espera y cancela los intermedios. Para volver a desplegar el `main` vigente, por ejemplo tras cambiar una variable, vuelve a ejecutar ese job desde el run de `CI` del último commit de `main`.
 
 ## Configuración del repositorio
 
