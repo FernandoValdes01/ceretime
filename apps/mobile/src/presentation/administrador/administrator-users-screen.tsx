@@ -11,7 +11,6 @@ import {
 import { AppHeader } from "@/presentation/components/app-header";
 import { AppIcon } from "@/presentation/components/app-icon";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { toMobileOperationError } from "@/presentation/to-mobile-operation-error";
 import { AccountStatusBadge } from "./administrator-account-status-badge";
 import { useAdministratorAccountsContext } from "./administrator-accounts-provider";
@@ -74,81 +73,79 @@ export function AdministratorUsersScreen() {
   const { role, setRole, status, accounts, error, reload } = list;
 
   return (
-    <RoleGuard requiredRole="administrador">
-      <StudentFonts>
-        <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-          <AppHeader />
-          <ScrollView contentContainerStyle={styles.content}>
-            <View style={styles.introduction}>
-              <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-                Cuentas de personal
-              </StudentText>
-              <StudentText style={styles.description}>
-                Habilitar o revocar una cuenta cambia su acceso, no sus acompañamientos.
+    <StudentFonts>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+        <AppHeader />
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.introduction}>
+            <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
+              Cuentas de personal
+            </StudentText>
+            <StudentText style={styles.description}>
+              Habilitar o revocar una cuenta cambia su acceso, no sus acompañamientos.
+            </StudentText>
+          </View>
+
+          <RoleSwitch role={role} onChange={setRole} />
+
+          {status === "loading" ? (
+            <View style={styles.stateCard}>
+              <ActivityIndicator accessible={false} color="#087D70" />
+              <StudentText weight="semibold" style={styles.stateTitle}>
+                Cargando cuentas…
               </StudentText>
             </View>
-
-            <RoleSwitch role={role} onChange={setRole} />
-
-            {status === "loading" ? (
-              <View style={styles.stateCard}>
-                <ActivityIndicator accessible={false} color="#087D70" />
-                <StudentText weight="semibold" style={styles.stateTitle}>
-                  Cargando cuentas…
+          ) : null}
+          {status === "error" && isMobileAccessDenied(error) ? (
+            <View style={styles.stateCard}>
+              <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
+                Acceso denegado
+              </StudentText>
+              <StudentText style={styles.stateMessage}>
+                Tu cuenta no tiene permiso para administrar cuentas de personal.
+              </StudentText>
+            </View>
+          ) : null}
+          {status === "error" && !isMobileAccessDenied(error) ? (
+            <View style={styles.stateCard}>
+              <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
+                No pudimos cargar las cuentas
+              </StudentText>
+              <StudentText style={styles.stateMessage}>
+                {toMobileOperationError(error, "Intenta nuevamente.").message}
+              </StudentText>
+              <Pressable
+                cssInterop={false}
+                accessibilityRole="button"
+                onPress={reload}
+                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+              >
+                <StudentText weight="semibold" style={styles.retryText}>
+                  Reintentar
                 </StudentText>
-              </View>
-            ) : null}
-            {status === "error" && isMobileAccessDenied(error) ? (
-              <View style={styles.stateCard}>
-                <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
-                  Acceso denegado
-                </StudentText>
-                <StudentText style={styles.stateMessage}>
-                  Tu cuenta no tiene permiso para administrar cuentas de personal.
-                </StudentText>
-              </View>
-            ) : null}
-            {status === "error" && !isMobileAccessDenied(error) ? (
-              <View style={styles.stateCard}>
-                <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
-                  No pudimos cargar las cuentas
-                </StudentText>
-                <StudentText style={styles.stateMessage}>
-                  {toMobileOperationError(error, "Intenta nuevamente.").message}
-                </StudentText>
-                <Pressable
-                  cssInterop={false}
-                  accessibilityRole="button"
-                  onPress={reload}
-                  style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-                >
-                  <StudentText weight="semibold" style={styles.retryText}>
-                    Reintentar
-                  </StudentText>
-                </Pressable>
-              </View>
-            ) : null}
-            {status === "empty" ? (
-              <View style={styles.stateCard}>
-                <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
-                  No hay cuentas de {staffRoleLabels[role].toLowerCase()}
-                </StudentText>
-                <StudentText style={styles.stateMessage}>
-                  Las cuentas aparecen aquí cuando ingresan por primera vez.
-                </StudentText>
-              </View>
-            ) : null}
-            {status === "success" ? (
-              <View style={styles.accountList}>
-                {accounts.map((account) => (
-                  <AccountCard key={account.id} account={account} />
-                ))}
-              </View>
-            ) : null}
-          </ScrollView>
-        </SafeAreaView>
-      </StudentFonts>
-    </RoleGuard>
+              </Pressable>
+            </View>
+          ) : null}
+          {status === "empty" ? (
+            <View style={styles.stateCard}>
+              <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
+                No hay cuentas de {staffRoleLabels[role].toLowerCase()}
+              </StudentText>
+              <StudentText style={styles.stateMessage}>
+                Las cuentas aparecen aquí cuando ingresan por primera vez.
+              </StudentText>
+            </View>
+          ) : null}
+          {status === "success" ? (
+            <View style={styles.accountList}>
+              {accounts.map((account) => (
+                <AccountCard key={account.id} account={account} />
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
+    </StudentFonts>
   );
 }
 

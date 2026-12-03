@@ -62,7 +62,7 @@ app/
     └── administrador/         _layout.tsx + index.tsx
 ```
 
-Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege las rutas públicas y protegidas según exista una sesión. `RoleGuard` valida el rol dentro de cada sección y las guardas del practicante validan también sus asignaciones. Al eliminar la sesión, Expo Router retira las entradas protegidas del historial.
+Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege las rutas públicas y protegidas según exista una sesión. El `_layout` de cada rol aplica `RoleGuard` una sola vez, junto con sus providers, y las pantallas de `app/` solo reexportan su componente de `src/presentation`; las guardas del practicante validan además sus asignaciones. Al eliminar la sesión, Expo Router retira las entradas protegidas del historial.
 
 ## Continuar el desarrollo
 

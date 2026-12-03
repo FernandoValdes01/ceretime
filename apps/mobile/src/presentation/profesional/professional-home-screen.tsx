@@ -2,38 +2,35 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
 import { AppHeader } from "@/presentation/components/app-header";
 
 export function ProfessionalHomeScreen() {
   return (
-    <RoleGuard requiredRole="profesional">
-      <StudentFonts>
-        <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-          <AppHeader />
-          <ScrollView contentContainerStyle={styles.content}>
-            <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-              Inicio
+    <StudentFonts>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+        <AppHeader />
+        <ScrollView contentContainerStyle={styles.content}>
+          <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
+            Inicio
+          </StudentText>
+          <StudentText style={styles.description}>
+            Revisa tu agenda y mantén tus acompañamientos organizados.
+          </StudentText>
+          <Pressable
+            cssInterop={false}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir agenda"
+            onPress={() => router.replace("/profesional")}
+            style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+          >
+            <StudentText weight="semibold" style={styles.actionText}>
+              Ver agenda
             </StudentText>
-            <StudentText style={styles.description}>
-              Revisa tu agenda y mantén tus acompañamientos organizados.
-            </StudentText>
-            <Pressable
-              cssInterop={false}
-              accessibilityRole="button"
-              accessibilityLabel="Abrir agenda"
-              onPress={() => router.replace("/profesional")}
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-            >
-              <StudentText weight="semibold" style={styles.actionText}>
-                Ver agenda
-              </StudentText>
-            </Pressable>
-          </ScrollView>
-        </SafeAreaView>
-      </StudentFonts>
-    </RoleGuard>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    </StudentFonts>
   );
 }
 

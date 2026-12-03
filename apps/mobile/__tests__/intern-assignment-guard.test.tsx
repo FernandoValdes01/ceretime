@@ -19,9 +19,6 @@ jest.mock("../src/presentation/navigation/session", () => ({
     session: { user: { role: "practicante", assignedAccompaniments: mockAssignments } },
   }),
 }));
-jest.mock("../src/presentation/navigation/role-guard", () => ({
-  RoleGuard: ({ children }: { children: unknown }) => children,
-}));
 jest.mock("expo-router", () => {
   const { Text: MockText } = jest.requireActual("react-native");
   return { Redirect: ({ href }: { href: string }) => <MockText>{`redirige a ${href}`}</MockText> };

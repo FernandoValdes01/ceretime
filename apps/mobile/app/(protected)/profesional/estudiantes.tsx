@@ -1,5 +1,1 @@
-import { ProfessionalRequestsScreen } from "../../../src/presentation/profesional/professional-requests-screen";
-
-export default function ProfessionalStudentsRoute() {
-  return <ProfessionalRequestsScreen />;
-}
+export { ProfessionalRequestsScreen as default } from "../../../src/presentation/profesional/professional-requests-screen";

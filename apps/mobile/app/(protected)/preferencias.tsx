@@ -1,5 +1,1 @@
-import { AccessibilityPreferencesScreen } from "../../src/presentation/accessibility/accessibility-preferences-screen";
-
-export default function AccessibilityPreferencesRoute() {
-  return <AccessibilityPreferencesScreen />;
-}
+export { AccessibilityPreferencesScreen as default } from "../../src/presentation/accessibility/accessibility-preferences-screen";
