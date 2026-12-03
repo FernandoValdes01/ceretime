@@ -362,7 +362,9 @@ describe("bandeja del Profesional (TI2-91)", () => {
       const fila = document.getElementById(control.getAttribute("aria-describedby") ?? "");
       return fila?.textContent ?? "";
     });
-    for (const texto of textos) expect(texto).toMatch(/^Recibida.*Registrada el /);
+    // El código de cada solicitud distingue filas con el mismo estado y fecha.
+    for (const texto of textos) expect(texto).toMatch(/^SOL-\w{4}-\w{4}Recibida.*Registrada el /);
+    expect(new Set(textos).size).toBe(2);
     expect(new Set(controles.map((control) => control.getAttribute("aria-describedby"))).size).toBe(
       2,
     );

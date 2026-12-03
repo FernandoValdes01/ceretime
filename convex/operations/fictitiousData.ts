@@ -23,6 +23,7 @@ import {
 } from "../infrastructure/requests/repository";
 import { syncAppointmentProfessional } from "../infrastructure/appointments/repository";
 import { internalNotificationEventRecorder } from "../infrastructure/notifications/repository";
+import { fictitiousRequestSubmission } from "./fictitiousSubmission";
 
 /**
  * Dataset ficticio mínimo del Sprint 1 (TI2-30).
@@ -32,7 +33,7 @@ import { internalNotificationEventRecorder } from "../infrastructure/notificatio
  * El inventario vive en `docs/dataset-ficticio.md`.
  */
 
-/** La carga usa la forma anterior, que lanza sus rechazos: un error aquí es un dataset roto. */
+/** La carga lanza los rechazos de los casos de uso: un error aquí es un dataset roto. */
 function registered<T>(result: ApiResult<T>): T {
   if (result.status === "error") throw new Error(result.error.message);
   return result.data;
@@ -210,7 +211,10 @@ export const load = internalMutation({
             notifications: internalNotificationEventRecorder(ctx),
             now: Date.now,
           },
-          { tokenIdentifier: identityOf(student).tokenIdentifier, submission: { accessNeeds } },
+          {
+            tokenIdentifier: identityOf(student).tokenIdentifier,
+            submission: fictitiousRequestSubmission(accessNeeds),
+          },
         ),
       );
     await register(

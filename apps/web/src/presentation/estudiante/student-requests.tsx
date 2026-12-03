@@ -3,7 +3,10 @@ import { Link } from "@tanstack/react-router";
 // Fuente canónica del contrato de errores (TI2-23, TI2-88): el Backend
 // responde toda denegación con este código genérico, sin motivo ni
 // existencia del recurso. Se importa del barrel, no se duplica el literal.
-import { isOpenRequestState } from "../../../../../convex/domain/index.ts";
+import {
+  deriveRequestReferenceCode,
+  isOpenRequestState,
+} from "../../../../../convex/domain/index.ts";
 import {
   formatPanelDate,
   requestStatusDescription,
@@ -12,6 +15,7 @@ import {
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
+import { ReferenceCode } from "../shared/reference-code.tsx";
 import { DeniedState, LoadingState } from "../shared/view-states.tsx";
 import {
   PAGE_SIZE,
@@ -247,7 +251,8 @@ function RequestCard({ request }: { request: OwnRequestItem }) {
           {requestStatusLabel(request.status)}
         </span>
         <span className="text-sm text-on-surface-variant">
-          Enviada el {formatPanelDate(request.createdAt)}
+          <ReferenceCode code={deriveRequestReferenceCode(request._id)} /> · Enviada el{" "}
+          {formatPanelDate(request.createdAt)}
         </span>
       </span>
       {needs.length > 0 ? (
@@ -491,6 +496,9 @@ function OwnRequestDetailContent({ request }: { request: OwnRequestDetail }) {
         />
       </div>
       <dl className="m-0 flex flex-col gap-4 rounded-lg border border-border-low bg-surface-container-lowest p-6">
+        <DetailRow term="Código">
+          <ReferenceCode code={deriveRequestReferenceCode(request._id)} />
+        </DetailRow>
         <DetailRow term="Enviada">{formatPanelDate(request.createdAt)}</DetailRow>
         {request.needSummary === undefined ? null : (
           <DetailRow term="Lo que necesitas">{request.needSummary}</DetailRow>

@@ -7,6 +7,7 @@ import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { SPRINT_1_REQUEST_STATES } from "../domain/requests/state";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -137,9 +138,10 @@ test("Estudiante registra su solicitud y recibe la entidad pública", async () =
 
   // La solicitud se registra en estado recibido a nombre del propio Estudiante
   const asStudent = t.withIdentity(identityFor("ti9-est-1", "ti9-est-1@alu.uct.cl"));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Necesidad de acceso ficticia",
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+  );
   expect(created.status).toBe("received");
   expect(created.accessNeeds).toBe("Necesidad de acceso ficticia");
   expect(created.studentId).toBeDefined();
@@ -152,9 +154,10 @@ test("Sin identidad o sin rol Estudiante se deniega el registro", async () => {
 
   // Sin identidad no se registra nada
   await expect(
-    t.action(api.presentation.requests.createRequest, {
-      accessNeeds: "Necesidad de acceso ficticia",
-    }),
+    t.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+    ),
   ).rejects.toThrow("No autorizado");
 
   // Un Profesional no registra solicitudes de Estudiante
@@ -170,9 +173,10 @@ test("Sin identidad o sin rol Estudiante se deniega el registro", async () => {
   });
   const asProfessional = t.withIdentity(identityFor("ti9-pro-1", "ti9-pro-1@uct.cl"));
   await expect(
-    asProfessional.action(api.presentation.requests.createRequest, {
-      accessNeeds: "Necesidad de acceso ficticia",
-    }),
+    asProfessional.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+    ),
   ).rejects.toThrow("No autorizado");
 });
 
@@ -184,13 +188,15 @@ test("Estudiante lista solo sus solicitudes propias", async () => {
 
   // Cada estudiante registra su propia solicitud
   const asFirst = t.withIdentity(identityFor("ti9-est-2", "ti9-est-2@alu.uct.cl"));
-  await asFirst.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Primera ficticia",
-  });
+  await asFirst.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Primera ficticia"),
+  );
   const asSecond = t.withIdentity(identityFor("ti9-est-3", "ti9-est-3@alu.uct.cl"));
-  await asSecond.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Segunda ficticia",
-  });
+  await asSecond.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Segunda ficticia"),
+  );
 
   // Cada uno ve solo la suya
   const firstPage = await asFirst.query(api.presentation.requests.listOwnRequests, {
@@ -270,6 +276,51 @@ test("Profesional lista solo solicitudes tomadas", async () => {
     paginationOpts: { numItems: 10, cursor: null },
   });
   expect(page.page.map((item) => item._id)).toEqual([takenId]);
+});
+
+test("Un cursor de «Mis tomadas» sin versión vuelve a la primera página sin error", async () => {
+  const t = convexTest(schema, modules);
+  const studentId = await seedStudent(t, "cur-est-1");
+  const requestIds = [];
+  for (const accessNeeds of ["Primera ficticia", "Segunda ficticia"]) {
+    requestIds.push(
+      await t.mutation(internal.operations.requests.createTestRequest, {
+        studentId,
+        status: "received",
+        accessNeeds,
+      }),
+    );
+  }
+  await t.run(async (ctx) =>
+    ctx.db.insert("users", {
+      email: "cur-pro-1@uct.cl",
+      fullName: "Profesional Ficticio",
+      role: "professional",
+      institutionalStatus: "enabled",
+      accountStatus: "active",
+      tokenIdentifier: `${ISSUER}|cur-pro-1`,
+    }),
+  );
+  const asProfessional = t.withIdentity(identityFor("cur-pro-1", "cur-pro-1@uct.cl"));
+  for (const requestId of requestIds) {
+    await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
+  }
+
+  // Un cursor como los de antes del despliegue: sin versión y con una
+  // posición real de Convex emitida por otra consulta.
+  const otherQueryPosition = await t.run(
+    async (ctx) =>
+      (await ctx.db.query("requests").paginate({ numItems: 1, cursor: null })).continueCursor,
+  );
+  const page = await asProfessional.query(api.presentation.requests.listAuthorizedRequests, {
+    paginationOpts: {
+      numItems: 10,
+      cursor: JSON.stringify({ pos: otherQueryPosition, last: null }),
+    },
+  });
+
+  expect(page.page.map((item) => item._id)).toEqual([...requestIds].reverse());
+  expect(JSON.parse(page.continueCursor)).toMatchObject({ v: 2 });
 });
 
 test("Sin rol Profesional se deniega el listado autorizado", async () => {
@@ -715,9 +766,10 @@ test("Flujo público completo: registrar, tomar y pedir información", async () 
 
   // 1. El Estudiante registra y queda recibida
   const asStudent = t.withIdentity(identityFor("ti9-est-15", "ti9-est-15@alu.uct.cl"));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Necesidad de acceso ficticia",
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+  );
   expect(created.status).toBe("received");
 
   // 2. El Profesional toma e inicia la revisión
@@ -1213,9 +1265,10 @@ test("TI2-85: el Profesional con toma cierra sin acompañamiento desde revisión
   const asProfessional = t.withIdentity(identityOf("ti85-pro-2"));
 
   // En revisión: registrar, tomar y cerrar por la vía pública
-  const reviewed = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Necesidad de acceso ficticia",
-  });
+  const reviewed = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+  );
   await asProfessional.action(api.presentation.requests.takeRequest, {
     requestId: reviewed._id,
   });
@@ -1257,9 +1310,10 @@ test("TI2-85: el Profesional con toma cierra sin acompañamiento desde revisión
   expect(take).toHaveLength(1);
 
   // En espera: tras pedir información también se puede cerrar
-  const waiting = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Otra necesidad ficticia",
-  });
+  const waiting = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Otra necesidad ficticia"),
+  );
   await asProfessional.action(api.presentation.requests.takeRequest, { requestId: waiting._id });
   await asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
     requestId: waiting._id,
@@ -1389,14 +1443,15 @@ test("TI2-141: tras cerrar, el listado y el detalle del Profesional entregan la 
   await seedTake(t, openId, proId);
   await closeAs(t, identityOf("ti85-pro-8"), closedId, "Motivo ficticio");
 
-  // La cerrada sigue en el listado, con su estado, junto a la abierta
+  // La cerrada sigue en el listado, con su estado, junto a la abierta; la
+  // tomada más recientemente va primero.
   const asProfessional = t.withIdentity(identityOf("ti85-pro-8"));
   const page = await asProfessional.query(api.presentation.requests.listAuthorizedRequests, {
     paginationOpts: { numItems: 10, cursor: null },
   });
   expect(page.page.map((item) => [item._id, item.status])).toEqual([
-    [closedId, "closed_without_accompaniment"],
     [openId, "under_review"],
+    [closedId, "closed_without_accompaniment"],
   ]);
 
   // El detalle también la entrega
@@ -1420,9 +1475,10 @@ test("TI2-141: tras cancelar, el listado del Estudiante y el del Profesional con
     .query(api.presentation.requests.listOwnRequests, {
       paginationOpts: { numItems: 10, cursor: null },
     });
+  // De la más reciente a la más antigua.
   expect(own.page.map((item) => [item._id, item.status])).toEqual([
-    [cancelledId, "cancelled"],
     [openId, "received"],
+    [cancelledId, "cancelled"],
   ]);
   const ownDetail = await t
     .withIdentity(identityOf("ti85-est-13"))
@@ -1477,7 +1533,10 @@ test("TI2-141: el Estudiante responde lo pedido y la solicitud vuelve a revisió
 
   const created = await t
     .withIdentity(student)
-    .action(api.presentation.requests.createRequest, { accessNeeds: "Necesidad ficticia" });
+    .action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("Necesidad ficticia"),
+    );
   const requestId = created._id;
   await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
   await asProfessional.action(api.presentation.requests.requestAdditionalInformation, {
@@ -1840,8 +1899,9 @@ test("TI2-141: el envío completo rechaza campos vacíos, excesos y formas invá
     [{ needSummary: undefined }, "Describe la barrera o necesidad."],
     [{ modalityPreference: undefined }, "Indica si prefieres la modalidad presencial o en línea."],
     [{ generalAvailability: undefined }, "Selecciona al menos un día disponible."],
-    [{ accessNeeds: "Texto suelto" }, "como lista junto con los demás datos"],
     [{ accessNeeds: undefined }, "como lista junto con los demás datos"],
+    // TI2: la forma anterior, con las necesidades como texto, ya no existe
+    [{ accessNeeds: "Texto suelto" }, "Validator error"],
   ];
   for (const [changes, message] of cases) {
     await expect(send(changes)).rejects.toThrow(message);
@@ -1854,30 +1914,6 @@ test("TI2-141: el envío completo rechaza campos vacíos, excesos y formas invá
     preferredAccessibleInformationChannel: "a".repeat(200),
   });
   expect(await requestsOf(t, studentId)).toHaveLength(1);
-});
-
-test("TI2-141: las necesidades como texto con un solo campo de la forma completa piden la lista, sin escribir", async () => {
-  const t = convexTest(schema, modules);
-  const studentId = await seedProfile(t, "ti141-env-6", "student");
-  const asStudent = t.withIdentity(identityOf("ti141-env-6"));
-  const { accessNeeds: _list, ...fullFields } = FULL_SUBMISSION;
-
-  // Un solo campo junto al texto basta para que no sea la forma anterior
-  for (const [field, value] of Object.entries(fullFields)) {
-    expect(
-      await publicErrorOf(
-        asStudent.action(api.presentation.requests.createRequest, {
-          accessNeeds: "Texto suelto",
-          [field]: value,
-        }),
-      ),
-    ).toEqual({
-      code: "request_fields_invalid",
-      message:
-        "Envía las necesidades de acceso como lista junto con los demás datos de la solicitud.",
-    });
-  }
-  expect(await requestsOf(t, studentId)).toHaveLength(0);
 });
 
 test("TI2-141: el envío no admite RUT, diagnóstico ni campos fuera del contrato, y solo lo hace un Estudiante vigente", async () => {
@@ -1978,22 +2014,6 @@ test("TI2-141: los rechazos de las operaciones nuevas llegan como error público
     expect(await publicErrorOf(promise)).toEqual(UNAUTHORIZED);
   }
 
-  // TI2-181: la forma anterior de `createRequest` deniega con `unauthorized`
-  // y rechaza el texto con los códigos `access_needs_*`, sin escribir
-  const legacy = (identity: Identity, accessNeeds: string) =>
-    publicErrorOf(
-      sessionOf(t, identity).action(api.presentation.requests.createRequest, { accessNeeds }),
-    );
-  expect(await legacy(professional, "Texto ficticio")).toEqual(UNAUTHORIZED);
-  expect(await legacy(null, " ")).toEqual(UNAUTHORIZED);
-  expect(await legacy(student, " ")).toEqual({
-    code: "access_needs_empty",
-    message: "Se requiere describir la necesidad de acceso",
-  });
-  expect(await legacy(student, "a".repeat(2001))).toEqual({
-    code: "access_needs_too_long",
-    message: "La necesidad de acceso supera el máximo permitido (2000 caracteres)",
-  });
   expect(await requestsOf(t, studentId)).toHaveLength(requestsBefore);
 });
 
@@ -2360,12 +2380,8 @@ test("TI2-143: el registro por canal oficial rechaza correo, fecha, unidad y con
   expect(await publicErrorOf(registerOfficialAs(t, pro, email, { needSummary: "   " }))).toEqual(
     INVALID("Describe la barrera o necesidad."),
   );
-  expect(
-    await publicErrorOf(registerOfficialAs(t, pro, email, { accessNeeds: "Texto suelto" })),
-  ).toEqual(
-    INVALID(
-      "Envía las necesidades de acceso como lista junto con los demás datos de la solicitud.",
-    ),
+  await expect(registerOfficialAs(t, pro, email, { accessNeeds: "Texto suelto" })).rejects.toThrow(
+    "Validator error",
   );
 
   // El validador rechaza campos fuera del contrato, como un identificador de estudiante

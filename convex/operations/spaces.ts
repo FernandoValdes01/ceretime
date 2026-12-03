@@ -18,7 +18,7 @@ import {
   spaceWriter,
 } from "../infrastructure/spaces/repository";
 import { spaceFieldsShape } from "../infrastructure/validators";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Operaciones internas de gestión del catálogo de espacios (TI2-148, TI2-176).

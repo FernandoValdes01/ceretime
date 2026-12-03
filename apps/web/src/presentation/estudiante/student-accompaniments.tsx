@@ -4,6 +4,7 @@ import { toCalendarCallbackStatus } from "../../application/calendar/calendar-li
 import { accompanimentStatusLabel } from "../routes/student-panel-labels.ts";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
+import { ReferenceCode } from "../shared/reference-code.tsx";
 import { DeniedState, LoadingState } from "../shared/view-states.tsx";
 import { StudentPanelErrorBoundary } from "../routes/student-portal.tsx";
 import { AccessNeedsEditor } from "./access-needs-editor.tsx";
@@ -115,6 +116,14 @@ function OwnAccompanimentDetailBody({
         </p>
       ) : null}
       <dl className="rounded-lg border border-border-low bg-surface-container-lowest p-8">
+        {"referenceCode" in accompaniment ? (
+          <div className="py-2">
+            <dt className="font-semibold text-on-surface">Código</dt>
+            <dd className="m-0">
+              <ReferenceCode code={accompaniment.referenceCode} />
+            </dd>
+          </div>
+        ) : null}
         <div className="py-2">
           <dt className="font-semibold text-on-surface">Estado</dt>
           <dd className="m-0 text-on-surface">{accompanimentStatusLabel(accompaniment.status)}</dd>

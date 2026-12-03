@@ -130,14 +130,13 @@ type PublicRequestPage = Infer<typeof requestPageValidator>;
 type PublicTriageRequestPage = Infer<typeof triageRequestPageValidator>;
 
 /**
- * Argumentos del envío (TI2-141). Convex exige un objeto, así que las dos
- * formas comparten campos opcionales y Aplicación decide cuál llegó por la
- * forma de `accessNeeds`: lista en la completa (`AccompanimentRequestContent`)
- * o texto en la anterior. Sin RUT, diagnóstico, certificados ni área interna:
- * el validador rechaza cualquier campo extra.
+ * Argumentos del envío completo (TI2-141, `AccompanimentRequestContent`). Los
+ * campos llegan opcionales para que Aplicación nombre en español el primero
+ * que falta. Sin RUT, diagnóstico, certificados ni área interna: el validador
+ * rechaza cualquier campo extra.
  */
 const createRequestArgs = {
-  accessNeeds: v.optional(v.union(v.string(), v.array(accessNeedSelectionValidator))),
+  accessNeeds: v.optional(v.array(accessNeedSelectionValidator)),
   needSummary: v.optional(v.string()),
   expectedOutcome: v.optional(v.string()),
   otherAccessNeed: v.optional(v.string()),

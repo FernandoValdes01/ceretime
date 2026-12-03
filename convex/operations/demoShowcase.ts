@@ -62,7 +62,8 @@ import {
   requestStore,
 } from "../infrastructure/requests/repository";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
+import { fictitiousRequestSubmission } from "./fictitiousSubmission";
 
 /**
  * Muestra de la demo: estados distintos en cada vista de los cuatro roles.
@@ -272,6 +273,49 @@ function showcaseDeps(ctx: MutationCtx) {
   };
 }
 
+/** Atención pasada con la forma de una reserva, a nombre de la Profesional de prueba. */
+async function insertPastAppointment(
+  ctx: MutationCtx,
+  place: { readonly professionalId: Id<"users">; readonly spaceId: Id<"spaces"> },
+  accompaniment: { readonly _id: Id<"accompaniments">; readonly studentId: Id<"users"> },
+  day: string,
+  minuteOfDay: number,
+): Promise<Id<"appointments">> {
+  const startsAt = agendaInstant(day, minuteOfDay);
+  const appointmentId = await ctx.db.insert("appointments", {
+    accompanimentId: accompaniment._id,
+    studentId: accompaniment.studentId,
+    professionalId: place.professionalId,
+    spaceId: place.spaceId,
+    modality: "inPerson",
+    status: "scheduled",
+    startsAt,
+    endsAt: startsAt + SLOT_MS,
+    createdAt: startsAt - 7 * DAY_MS,
+  });
+  await syncAppointmentProfessional(ctx, {
+    appointmentId,
+    professionalId: place.professionalId,
+  });
+  return appointmentId;
+}
+
+/** Acompañamiento de la carga base que tiene asignado el Practicante de prueba. */
+async function findSupportAccompaniment(ctx: MutationCtx, studentEmail: string) {
+  const student = await findUserByEmail(ctx, studentEmail);
+  const accompaniment =
+    student === null
+      ? null
+      : await ctx.db
+          .query("accompaniments")
+          .withIndex("by_student", (q) => q.eq("studentId", student._id))
+          .first();
+  if (accompaniment === null) {
+    throw new Error("Falta el acompañamiento de apoyo de la carga base");
+  }
+  return accompaniment;
+}
+
 /**
  * Carga la muestra una sola vez por deployment: si ya existe el estudiante de
  * apoyo de la solicitud en revisión, no escribe nada.
@@ -320,7 +364,10 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
 
   const register = async (tokenIdentifier: string, accessNeeds: string) => {
     const request = succeeded(
-      await registerRequest(deps.requests, { tokenIdentifier, submission: { accessNeeds } }),
+      await registerRequest(deps.requests, {
+        tokenIdentifier,
+        submission: fictitiousRequestSubmission(accessNeeds),
+      }),
     );
     await audited(tokenIdentifier, "request:created", "request", request._id);
     return request;
@@ -428,41 +475,13 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   // que la agenda también las evalúa con ella.
   const firstPast = businessDay(today, -10);
 
-  const acceptedSupport = await findUserByEmail(ctx, support.acceptedStudentEmail);
-  const supportAccompaniment =
-    acceptedSupport === null
-      ? null
-      : await ctx.db
-          .query("accompaniments")
-          .withIndex("by_student", (q) => q.eq("studentId", acceptedSupport._id))
-          .first();
-  if (acceptedSupport === null || supportAccompaniment === null) {
-    throw new Error("Falta el acompañamiento de apoyo de la carga base");
-  }
+  const supportAccompaniment = await findSupportAccompaniment(ctx, support.acceptedStudentEmail);
 
-  const insertPast = async (
+  const insertPast = (
     accompaniment: { _id: Id<"accompaniments">; studentId: Id<"users"> },
     day: string,
     minuteOfDay: number,
-  ) => {
-    const startsAt = agendaInstant(day, minuteOfDay);
-    const appointmentId = await ctx.db.insert("appointments", {
-      accompanimentId: accompaniment._id,
-      studentId: accompaniment.studentId,
-      professionalId: accounts.professionalId,
-      spaceId: accounts.spaceId,
-      modality: "inPerson",
-      status: "scheduled",
-      startsAt,
-      endsAt: startsAt + SLOT_MS,
-      createdAt: startsAt - 7 * DAY_MS,
-    });
-    await syncAppointmentProfessional(ctx, {
-      appointmentId,
-      professionalId: accounts.professionalId,
-    });
-    return appointmentId;
-  };
+  ) => insertPastAppointment(ctx, accounts, accompaniment, day, minuteOfDay);
   const recordAttendance = async (
     appointmentId: Id<"appointments">,
     outcome: "completed" | "no_show",
@@ -560,7 +579,8 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
   );
 
   // Acompañamiento de apoyo asignado al Practicante: una realizada sin
-  // seguimiento todavía y una agendada que coordinó la Profesional.
+  // seguimiento todavía y una agendada que coordinó la Profesional. Las
+  // realizadas con seguimiento las suma `seedInternFollowUpHistory`.
   const supportCompleted = await insertPast(supportAccompaniment, businessDay(today, -5), AT_16);
   await recordAttendance(supportCompleted, "completed");
   await book(tokens.professional, supportAccompaniment._id, 1, AT_16);
@@ -622,6 +642,118 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
       spaceId: supportSpaceId,
       today,
     });
+  }
+  return true;
+}
+
+/**
+ * Historial de seguimiento del acompañamiento asignado al Practicante: dos
+ * atenciones realizadas antes de la que la muestra deja sin seguimiento, cada
+ * una con su registro, para que el Practicante tenga qué leer en «Historial de
+ * seguimiento». Va aparte de `seedShowcase` para sumarse también en un
+ * deployment donde la muestra ya estaba cargada. Si el acompañamiento ya tiene
+ * algún seguimiento no escribe nada: así no se duplica al repetir la carga.
+ */
+export async function seedInternFollowUpHistory(
+  ctx: MutationCtx,
+  input: {
+    readonly professionalToken: string;
+    readonly professionalId: Id<"users">;
+    readonly spaceId: Id<"spaces">;
+    readonly supportStudentEmail: string;
+  },
+): Promise<boolean> {
+  const accompaniment = await findSupportAccompaniment(ctx, input.supportStudentEmail);
+  const appointments = await ctx.db
+    .query("appointments")
+    .withIndex("by_accompanimentId", (q) => q.eq("accompanimentId", accompaniment._id))
+    .take(50);
+  for (const appointment of appointments) {
+    const record = await ctx.db
+      .query("followUpRecords")
+      .withIndex("by_appointmentId", (q) => q.eq("appointmentId", appointment._id))
+      .first();
+    if (record !== null) return false;
+  }
+
+  const deps = showcaseDeps(ctx);
+  const today = civilDayOf(Date.now());
+  const tokenIdentifier = input.professionalToken;
+  const sessions = [
+    {
+      day: businessDay(today, -12),
+      agreements: [
+        "Las evaluaciones escritas tienen un 25 % de tiempo adicional.",
+        "El estudiante rinde las evaluaciones largas en la «Sala de Prueba».",
+      ],
+      tasks: [
+        {
+          description: "Enviar a CERETI el calendario de evaluaciones del semestre.",
+          responsible: "student",
+          status: "done",
+        },
+        {
+          description: "Informar el tiempo adicional a los docentes de las cuatro asignaturas.",
+          responsible: "professional",
+          status: "done",
+        },
+      ],
+      nextSteps:
+        "Revisar en la próxima atención cómo resultó la primera evaluación con tiempo adicional.",
+    },
+    {
+      day: businessDay(today, -8),
+      agreements: ["El tiempo adicional se mantiene también en los controles de laboratorio."],
+      tasks: [
+        {
+          description:
+            "Confirmar con Química que el control de laboratorio tiene tiempo adicional.",
+          responsible: "professional",
+          status: "in_progress",
+        },
+        {
+          description: "Reservar la sala para las evaluaciones de fin de semestre.",
+          responsible: "cereti",
+          status: "pending",
+        },
+      ],
+      nextSteps: "Acordar en la próxima atención el calendario de las evaluaciones finales.",
+    },
+  ] as const;
+  for (const session of sessions) {
+    const appointmentId = await insertPastAppointment(
+      ctx,
+      { professionalId: input.professionalId, spaceId: input.spaceId },
+      accompaniment,
+      session.day,
+      AT_16,
+    );
+    succeeded(
+      await recordAppointmentAttendance(deps.changes, {
+        tokenIdentifier,
+        appointmentId,
+        outcome: "completed",
+      }),
+    );
+    succeeded(
+      await saveFollowUpRecord(deps.followUp, {
+        tokenIdentifier,
+        appointmentId,
+        agreements: session.agreements.map((description) => ({ description })),
+        tasks: session.tasks.map((task) => ({ ...task })),
+        nextSteps: session.nextSteps,
+      }),
+    );
+    await recordOperationAudit(
+      { actors: auditActorReader(ctx), audit: auditEventRecorder(ctx), now: Date.now },
+      {
+        tokenIdentifier,
+        action: "follow_up:saved",
+        resourceType: "follow_up",
+        resourceId: appointmentId,
+        result: "succeeded",
+      },
+    );
   }
   return true;
 }

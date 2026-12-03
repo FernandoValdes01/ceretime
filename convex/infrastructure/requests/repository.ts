@@ -250,8 +250,6 @@ export function requestStore(ctx: MutationCtx) {
       }),
     setIncomingReferral: (requestId: Id<"requests">, referral: IncomingReferral<Id<"users">>) =>
       setIncomingReferral(ctx, requestId, referral),
-    registerLegacy: (studentId: Id<"users">, accessNeeds: string) =>
-      insertReceivedRequest(ctx, { studentId, accessNeeds }),
   };
 }
 
@@ -368,7 +366,7 @@ export async function listRecentRequestTransitions(
     .take(RECENT_TRANSITIONS_LIMIT);
 }
 
-/** Solicitudes propias del estudiante, paginadas. */
+/** Solicitudes propias del estudiante, paginadas de la más reciente a la más antigua. */
 export async function listOwnedRequests(
   ctx: DbReader,
   studentId: Id<"users">,
@@ -377,10 +375,11 @@ export async function listOwnedRequests(
   return await ctx.db
     .query("requests")
     .withIndex("by_student", (q) => q.eq("studentId", studentId))
+    .order("desc")
     .paginate(paginationOpts);
 }
 
-/** Solicitudes en un estado dado, paginadas. */
+/** Solicitudes en un estado dado, paginadas de la más reciente a la más antigua. */
 export async function listRequestsByStatus(
   ctx: DbReader,
   status: Doc<"requests">["status"],
@@ -389,15 +388,16 @@ export async function listRequestsByStatus(
   return await ctx.db
     .query("requests")
     .withIndex("by_status", (q) => q.eq("status", status))
+    .order("desc")
     .paginate(paginationOpts);
 }
 
 /**
- * Tomas activas y terminadas del usuario, paginadas por solicitud para
- * duplicadas adyacentes (TI4-84). Un solo índice no puede pedir dos estados,
- * así que las liberadas se descartan con `filter` después del índice, que ya
- * acota el barrido al usuario: una página puede traer menos filas que
- * `numItems` y el cursor sigue avanzando igual.
+ * Tomas activas y terminadas del usuario, de la tomada más recientemente a la
+ * más antigua (TI4-84). Un solo índice no puede pedir dos estados, así que
+ * las liberadas se descartan con `filter` después del índice, que ya acota el
+ * barrido al usuario: una página puede traer menos filas que `numItems` y el
+ * cursor sigue avanzando igual.
  */
 export async function listReviewTakes(
   ctx: DbReader,
@@ -406,9 +406,9 @@ export async function listReviewTakes(
 ) {
   return await ctx.db
     .query("requestAssignments")
-    .withIndex("by_user_and_request", (q) => q.eq("userId", userId))
+    .withIndex("by_user_and_grantedAt", (q) => q.eq("userId", userId))
     .filter((q) => q.neq(q.field("status"), "revoked"))
-    .order("asc")
+    .order("desc")
     .paginate(paginationOpts);
 }
 

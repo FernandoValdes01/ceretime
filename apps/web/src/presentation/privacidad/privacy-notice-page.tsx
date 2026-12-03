@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type Ref } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import {
   FOCUS_CLASS,
   HEADING_RESET_CLASS,
@@ -20,6 +20,11 @@ import { PRIVACY_NOTICE_BLOCKS } from "./privacy-notice.ts";
  * institucional como «Pendiente»; la Web no agrega ni quita contenido. Las
  * celdas «Pendiente» se destacan con texto y borde, no solo con color, para
  * que las decisiones sin tomar se identifiquen como tales.
+ *
+ * «Volver» regresa a la página de la Web desde la que se abrió el aviso (el
+ * portal o el acceso). Llevar siempre a `/` devolvía a quien tenía sesión a
+ * la elección de cuenta del índice en vez de a donde estaba. Si el aviso se
+ * abrió directo, sin página anterior en la Web, ofrece ir al inicio.
  */
 
 /** El título del documento es el de la página y recibe el foco al entrar. */
@@ -47,11 +52,30 @@ export function PrivacyNoticePage() {
         />
       ))}
       <p className="m-0">
-        <Link to="/" className={LINK_CLASS}>
-          Volver al inicio
-        </Link>
+        <BackLink />
       </p>
     </article>
+  );
+}
+
+function BackLink() {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  if (!canGoBack) {
+    return (
+      <Link to="/" className={LINK_CLASS}>
+        Ir al inicio
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => router.history.back()}
+      className={`${LINK_CLASS} cursor-pointer border-0 bg-transparent px-0`}
+    >
+      Volver
+    </button>
   );
 }
 

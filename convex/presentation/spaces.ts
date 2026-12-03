@@ -11,7 +11,7 @@ import { spaceCatalogReader, spaceReader } from "../infrastructure/spaces/reposi
 import { spaceFieldsShape } from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult as unwrap } from "./session";
-import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Borde de Presentación: catálogo de espacios con autorización en Backend (TI2-99).

@@ -46,9 +46,12 @@ import { CalendarFileSection } from "./professional-calendar-file.tsx";
 import { OnlineLinkSection } from "./professional-online-link.tsx";
 import { RescheduleSection } from "./professional-reschedule.tsx";
 import { useNow } from "../shared/use-now.ts";
+import { ReferenceCode } from "../shared/reference-code.tsx";
+import { orderAppointmentsByRelevance } from "../shared/upcoming-appointments.ts";
 import { isAppointmentUpcoming } from "../estudiante/student-appointment-changes.ts";
 import {
   APPOINTMENT_FIELDS_INVALID_ERROR_CODE,
+  deriveAppointmentReferenceCode,
   NO_SHOW_PENDING_STATE,
 } from "../../../../../convex/domain/index.ts";
 
@@ -170,7 +173,7 @@ function AgendaBody({ attempt, onRetry }: { attempt: number; onRetry: () => void
       {result.loadingMore === true ? <LoadingState label="Cargando más atenciones…" /> : null}
       <AgendaPendingSummary toCoordinate={toCoordinate} withoutLink={withoutLink} />
       <ul className="mt-4 grid list-none gap-3 p-0">
-        {result.appointments.map((appointment) => (
+        {orderAppointmentsByRelevance(result.appointments, now).map((appointment) => (
           <li key={appointment.id} className={AGENDA_ITEM}>
             <Link
               to="/profesional/agenda/$appointmentId"
@@ -269,6 +272,10 @@ function AppointmentRowContent({
         </span>
       </span>
       <span className="flex flex-col text-base text-on-surface-variant sm:flex-row sm:flex-wrap sm:gap-x-2">
+        <ReferenceCode code={deriveAppointmentReferenceCode(appointment.id)} />
+        <span aria-hidden="true" className="hidden sm:inline">
+          ·
+        </span>
         <span>{availabilityModalityLabel(appointment.modality)}</span>
         {spaceLabel === undefined ? null : (
           <>
@@ -376,6 +383,9 @@ function AppointmentDetailBody({
   return (
     <>
       <dl className="m-0 divide-y divide-(--ct-line)">
+        <DetailRow label="Código">
+          <ReferenceCode code={deriveAppointmentReferenceCode(shown.id)} />
+        </DetailRow>
         <DetailRow label="Estado">{appointmentStatusLabel(shown.status)}</DetailRow>
         <DetailRow label="Fecha vigente">
           <span className="block">{formatAppointmentDate(shown.startAt)}</span>

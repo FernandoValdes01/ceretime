@@ -90,14 +90,15 @@ async function requireAuthorizedProfile(
 }
 
 /**
- * Lee un acompañamiento con vista completa o minimizada según el rol.
- * El Administrador siempre recibe denegación, sin acceso general.
+ * Acompañamiento y vista que le corresponde a quien lee; deniega si no le
+ * corresponde ninguna. Lo comparten el detalle y la disponibilidad del
+ * Estudiante, para que ambas lecturas se autoricen igual.
  */
-export async function getAccompanimentDetail(
+async function readAuthorizedAccompaniment(
   store: AccompanimentReadStore,
   identity: UserIdentity | null,
   args: { readonly accompanimentId: string },
-): Promise<AccompanimentViewResult> {
+) {
   const profile = await requireAuthorizedProfile(store, identity);
 
   // Un id mal formado responde como uno inexistente: no revela cuál de los dos es.
@@ -115,8 +116,40 @@ export async function getAccompanimentDetail(
     assignments,
   });
   if (view === null) deny();
+  return { accompaniment, view };
+}
 
+/**
+ * Lee un acompañamiento con vista completa o minimizada según el rol.
+ * El Administrador siempre recibe denegación, sin acceso general.
+ */
+export async function getAccompanimentDetail(
+  store: AccompanimentReadStore,
+  identity: UserIdentity | null,
+  args: { readonly accompanimentId: string },
+): Promise<AccompanimentViewResult> {
+  const { accompaniment, view } = await readAuthorizedAccompaniment(store, identity, args);
   return projectView(accompaniment, view);
+}
+
+/**
+ * Disponibilidad general que el Estudiante indicó en la solicitud que abrió
+ * el acompañamiento, para que el Profesional coordine una atención en esos
+ * días y horas. Se autoriza como el detalle y solo con la vista completa: el
+ * Practicante, con la vista minimizada, recibe denegación. No entrega el
+ * resto de la solicitud, así no reemplaza su detalle ni su registro de acceso
+ * sensible. Responde `null` si el acompañamiento no nació de una solicitud o
+ * ella no tiene ese dato (anterior a TI2-141).
+ */
+export async function getAccompanimentStudentAvailability(
+  store: AccompanimentReadStore,
+  identity: UserIdentity | null,
+  args: { readonly accompanimentId: string },
+): Promise<Doc<"requests">["generalAvailability"] | null> {
+  const { accompaniment, view } = await readAuthorizedAccompaniment(store, identity, args);
+  if (view !== "full") deny();
+  if (accompaniment.requestId === undefined) return null;
+  return await store.findRequestGeneralAvailability(accompaniment.requestId);
 }
 
 /**

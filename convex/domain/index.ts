@@ -159,7 +159,12 @@ export {
   AVAILABILITY_EXCEPTION_KIND_VALUES,
 } from "./availability/availability";
 // Fecha civil de un instante en una zona horaria, para comparar con lo que escribe la persona.
-export { addCivilDays, civilDateOfInstant, midnightToEpochMs } from "./calendar/civil_days";
+export {
+  addCivilDays,
+  civilDateOfInstant,
+  civilWeekday,
+  midnightToEpochMs,
+} from "./calendar/civil_days";
 export type {
   AvailabilityBlock,
   AvailabilityContractVersion,
@@ -188,6 +193,13 @@ export type {
   OfficialChannelCoordination,
   PhoneOfficialChannel,
 } from "./availability/official_channel";
+
+// Códigos visibles para distinguir solicitudes, acompañamientos y atenciones.
+export { deriveCoordinationReferenceCode } from "./availability/official_channel";
+export {
+  deriveAppointmentReferenceCode,
+  deriveRequestReferenceCode,
+} from "./reference_codes/reference_code";
 
 // Espacios de atención: catálogo con acceso e instrucciones (TI2-87).
 export { SPACE_CATALOG_CONTRACT_VERSION, toSpaceFields, toSpaceLabel } from "./spaces/space";

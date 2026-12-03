@@ -6,7 +6,7 @@
  * Los canales son un catálogo fijo con datos ficticios: la especificación deja los canales reales como pendiente de validación con CERETI. Se reemplazan aquí, en un solo lugar, cuando CERETI los confirme.
  */
 
-import { fnv1a64 } from "../hashing/fnv1a";
+import { deriveReferenceCode } from "../reference_codes/reference_code";
 import type { SpaceFields } from "../spaces/space";
 
 /**
@@ -120,30 +120,16 @@ export const OFFICIAL_CHANNELS: readonly OfficialChannel[] = [
   },
 ];
 
-/** Prefijo visible del código de referencia. */
-const COORDINATION_REFERENCE_PREFIX = "CER";
-
-/** Base32 de Crockford: sin I, L, O ni U, para dictarlo o copiarlo sin confundir letras. */
-// cspell:ignore ABCDEFGHJKMNPQRSTVWXYZ
-const CROCKFORD_BASE32_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-const REFERENCE_CODE_LENGTH = 8;
-
 /**
  * Código de referencia del acompañamiento, como `CER-7KQ2-M9XD`.
  *
- * Se deriva con FNV-1a del identificador opaco del acompañamiento: no contiene nombre, correo, RUT, necesidades ni fechas, y no se puede revertir al identificador. Es determinista, así el mismo acompañamiento entrega siempre el mismo código, aunque busque otra semana u otro profesional, y el personal puede reconocer un acompañamiento que llega varias veces. Son 40 bits: no es un secreto ni prueba identidad, solo orienta la coordinación.
+ * Es el código visible del acompañamiento en todos los clientes. Es determinista, así el mismo acompañamiento entrega siempre el mismo código, aunque busque otra semana u otro profesional, y el personal puede reconocer un acompañamiento que llega varias veces por un canal oficial. Su derivación y sus límites están en `reference_codes/reference_code.ts`.
  */
 export function deriveCoordinationReferenceCode(accompanimentId: string): string {
-  const id = accompanimentId.trim();
-  if (id === "") throw new Error("El código de referencia requiere un acompañamiento.");
-  let remaining = fnv1a64(`ceretime:coordination:${id}`);
-  let encoded = "";
-  for (let index = 0; index < REFERENCE_CODE_LENGTH; index += 1) {
-    encoded = CROCKFORD_BASE32_ALPHABET[Number(remaining & 31n)] + encoded;
-    remaining >>= 5n;
+  if (accompanimentId.trim() === "") {
+    throw new Error("El código de referencia requiere un acompañamiento.");
   }
-  return `${COORDINATION_REFERENCE_PREFIX}-${encoded.slice(0, 4)}-${encoded.slice(4)}`;
+  return deriveReferenceCode("CER", "coordination", accompanimentId);
 }
 
 /** Resultado que acompaña la ausencia de horario compatible. */

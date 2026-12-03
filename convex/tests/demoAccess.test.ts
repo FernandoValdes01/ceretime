@@ -25,7 +25,7 @@ const ACCOUNTS = DEMO_ACCOUNTS.map(({ role }) => ({
   tokenIdentifier: identityOf(role).tokenIdentifier,
 }));
 
-const NOTHING_NEW = { datasetLoaded: false, showcaseLoaded: false };
+const NOTHING_NEW = { datasetLoaded: false, showcaseLoaded: false, internHistoryLoaded: false };
 
 const OPERATOR_EMAIL = "operadora.demo@alu.uct.cl";
 const OPERATOR_IDENTITY = {
@@ -86,6 +86,7 @@ test("cada cuenta de prueba entra con su propio rol", async () => {
   expect(await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS })).toEqual({
     datasetLoaded: true,
     showcaseLoaded: true,
+    internHistoryLoaded: true,
   });
 
   for (const { role, email } of DEMO_ACCOUNTS) {
@@ -109,6 +110,56 @@ test("el Practicante ve sus acompañamientos asignados y la Profesional tiene ag
   const blocks = await t.run(async (ctx) => await ctx.db.query("availabilityBlocks").collect());
   expect(blocks).toHaveLength(10);
   expect(new Set(blocks.map((block) => block.weekday))).toEqual(new Set([1, 2, 3, 4, 5]));
+});
+
+test("el Practicante lee en su acompañamiento activo dos seguimientos, del más reciente al más antiguo", async () => {
+  enableDemo();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const asIntern = t.withIdentity(identityOf("intern"));
+  const assigned = await asIntern.query(
+    api.presentation.accompaniments.listAssignedAccompaniments,
+    { limit: 10 },
+  );
+  const active = assigned.items.find((item) => item.status === "active");
+  if (active === undefined) throw new Error("Falta el acompañamiento activo del Practicante");
+
+  const history = await asIntern.query(
+    api.presentation.follow_up.listAccompanimentFollowUpRecords,
+    { accompanimentId: active._id, limit: 20, version: "v1" },
+  );
+  expect(history.items).toHaveLength(2);
+  expect(history.items.every((item) => item.view === "minimized")).toBe(true);
+  const [latest, earlier] = history.items;
+  expect(latest?.appointmentStartsAt).toBeGreaterThan(earlier?.appointmentStartsAt ?? Infinity);
+  expect(latest?.nextSteps).toContain("evaluaciones finales");
+
+  // La atención realizada más reciente sigue sin seguimiento, para registrarlo en vivo.
+  const pending = await t.run(async (ctx) => {
+    const appointments = await ctx.db
+      .query("appointments")
+      .withIndex("by_accompanimentId", (q) => q.eq("accompanimentId", active._id))
+      .collect();
+    const completed = appointments
+      .filter((appointment) => appointment.status === "completed")
+      .sort((a, b) => b.startsAt - a.startsAt);
+    const latestCompleted = completed[0];
+    if (latestCompleted === undefined) return null;
+    return await ctx.db
+      .query("followUpRecords")
+      .withIndex("by_appointmentId", (q) => q.eq("appointmentId", latestCompleted._id))
+      .first();
+  });
+  expect(pending).toBeNull();
+
+  // Repetir la carga no duplica el historial.
+  await t.mutation(internal.operations.demoAccess.seed, { accounts: ACCOUNTS });
+  const again = await asIntern.query(api.presentation.follow_up.listAccompanimentFollowUpRecords, {
+    accompanimentId: active._id,
+    limit: 20,
+    version: "v1",
+  });
+  expect(again.items).toHaveLength(2);
 });
 
 /** Cupos de la próxima semana para el acompañamiento sembrado, vistos por la Profesional. */
@@ -385,6 +436,8 @@ test("la muestra deja estados distintos en las vistas de la Profesional", async 
     "cancelled_by_cereti",
     "completed",
     "completed",
+    "completed",
+    "completed",
     "no_show",
     "scheduled",
     "scheduled",
@@ -487,7 +540,7 @@ test("la historia de los reportes no entra en la agenda ni las bandejas de la Pr
     limit: 50,
     version: "v1",
   });
-  expect(agenda.items).toHaveLength(6);
+  expect(agenda.items).toHaveLength(8);
   const requests = await professional.query(api.presentation.requests.listAuthorizedRequests, {
     paginationOpts: PAGE,
   });
@@ -579,7 +632,8 @@ test("cada cambio de la muestra queda en la bitácora con su actor", async () =>
     "assignment:granted": 1,
     // La pausa y el cierre.
     "accompaniment:status_changed": 2,
-    "follow_up:saved": 1,
+    // El del Estudiante y los dos del historial del Practicante.
+    "follow_up:saved": 3,
     "appointment:justification_submitted": 1,
     "privacy_request:submitted": 3,
     "privacy_request:review_started": 2,

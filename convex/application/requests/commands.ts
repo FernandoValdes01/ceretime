@@ -6,7 +6,6 @@ import {
 import {
   invalidRequestFields,
   toCompleteSubmission,
-  toLegacyAccessNeeds,
   toRequestSubmission,
   type RequestSubmissionDraft,
 } from "../../domain/requests/request";
@@ -52,26 +51,6 @@ import { toStatusChange } from "./status_change";
  * respuesta ni las necesidades. Opera con datos ficticios.
  */
 
-/** Campos que solo existen en la forma completa. */
-const FULL_FORM_FIELDS = [
-  "needSummary",
-  "expectedOutcome",
-  "otherAccessNeed",
-  "modalityPreference",
-  "generalAvailability",
-  "preferredAccessibleInformationChannel",
-] as const;
-
-/** Forma anterior: `accessNeeds` como texto y ningún campo de la forma completa. */
-function isLegacySubmission(
-  input: RequestSubmissionDraft,
-): input is RequestSubmissionDraft & { readonly accessNeeds: string } {
-  return (
-    typeof input.accessNeeds === "string" &&
-    FULL_FORM_FIELDS.every((field) => input[field] === undefined)
-  );
-}
-
 /** Capacidades que necesita el registro; la composición entrega los adaptadores. */
 export interface RegisterRequestDeps<RequestId extends string, UserId extends string> {
   readonly students: ActiveStudentReader<UserId>;
@@ -87,11 +66,9 @@ export interface RegisterRequestDeps<RequestId extends string, UserId extends st
  * `unauthorized`, sin motivo ni existencia del recurso, aunque los campos
  * también fallen.
  *
- * La forma anterior (solo `accessNeeds` como texto) valida el texto con
- * `toLegacyAccessNeeds` de Dominio, con los códigos `access_needs_*`
- * (TI2-181). Cualquier otra entrada sigue la forma completa de TI2-141: exige
- * sus campos con `toCompleteSubmission` y los valida con `toRequestSubmission`.
- * Ninguna de las dos es idempotente: cada envío válido crea una solicitud.
+ * Solo existe la forma completa de TI2-141: exige sus campos con
+ * `toCompleteSubmission` y los valida con `toRequestSubmission`. No es
+ * idempotente: cada envío válido crea una solicitud.
  */
 export async function registerRequest<RequestId extends string, UserId extends string>(
   deps: RegisterRequestDeps<RequestId, UserId>,
@@ -99,14 +76,7 @@ export async function registerRequest<RequestId extends string, UserId extends s
 ): Promise<ApiResult<RequestEntity<RequestId, UserId>>> {
   const student = await deps.students.findActiveStudent(input.tokenIdentifier);
   if (student === null) return denied();
-  const draft = input.submission;
-  if (isLegacySubmission(draft)) {
-    const accessNeeds = toLegacyAccessNeeds(draft.accessNeeds);
-    if (accessNeeds.status === "error") return accessNeeds;
-    const requestId = await deps.requests.registerLegacy(student._id, accessNeeds.data);
-    return okResult(await readRegistered(deps, requestId));
-  }
-  const complete = toCompleteSubmission(draft);
+  const complete = toCompleteSubmission(input.submission);
   if (complete.status === "error") return complete;
   const submission = toRequestSubmission(complete.data);
   if (submission.status === "error") return submission;

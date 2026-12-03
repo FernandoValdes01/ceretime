@@ -51,7 +51,7 @@ import {
   pushSubscriptionStore,
   recordDeliveryAttempt,
 } from "../infrastructure/notifications/repository";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 import {
   webPushConfigFromEnv,
   webPushSender,

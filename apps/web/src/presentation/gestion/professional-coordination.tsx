@@ -14,9 +14,15 @@ import { formatAppointmentDate, formatAppointmentTimeRange } from "./gestion-lab
 import { getAgendaPort, useProfessionalSlots } from "./professional-agenda-data.ts";
 import {
   useAccompanimentProfessionals,
+  useAccompanimentStudentAvailability,
   type AccompanimentProfessionals,
 } from "./professional-accompaniments-data.ts";
 import { SlotSelectField } from "./professional-slot-select.tsx";
+import {
+  generalAvailabilityLabel,
+  type RequestGeneralAvailability,
+} from "./request-context-labels.ts";
+import { isWithinStudentAvailability } from "./student-availability-match.ts";
 import { selectedSlotOf, slotCommandFailureMessage } from "./professional-slots.ts";
 
 /**
@@ -89,6 +95,26 @@ function CoordinationBody({ accompanimentId }: { accompanimentId: Id<"accompanim
   );
 }
 
+/**
+ * Disponibilidad general que el Estudiante indicó en la solicitud de origen,
+ * o `null` si no la hay o aún carga. Solo ordena la lista: sin ella se
+ * coordina igual con todos los horarios, así que un error al leerla no
+ * bloquea la coordinación.
+ */
+function useStudentAvailability(
+  accompanimentId: Id<"accompaniments">,
+): RequestGeneralAvailability | null {
+  let availability: RequestGeneralAvailability | null | undefined;
+  try {
+    // Hook primero y en todos los renders: el try solo descarta el error.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    availability = useAccompanimentStudentAvailability(accompanimentId);
+  } catch {
+    return null;
+  }
+  return availability ?? null;
+}
+
 type Confirmed = {
   readonly appointmentId: string;
   readonly startAt: number;
@@ -100,10 +126,11 @@ function CoordinationForm({
   callerId,
   others,
 }: {
-  accompanimentId: string;
+  accompanimentId: Id<"accompaniments">;
   callerId: string;
   others: AccompanimentProfessionals["assigned"];
 }) {
+  const studentAvailability = useStudentAvailability(accompanimentId);
   const [attempt, setAttempt] = useState(0);
   const [slotId, setSlotId] = useState("");
   const [additional, setAdditional] = useState<ReadonlySet<string>>(() => new Set());
@@ -196,6 +223,13 @@ function CoordinationForm({
         Agenda la atención en uno de tus horarios publicados. Si sumas profesionales, todos deben
         tener disponibilidad en ese horario; el estudiante y cada profesional reciben el aviso.
       </p>
+      {studentAvailability === null ? null : (
+        <p className="m-0">
+          El estudiante indicó que puede asistir:{" "}
+          <strong>{generalAvailabilityLabel(studentAvailability)}</strong>. Los horarios que
+          coinciden aparecen primero en la lista.
+        </p>
+      )}
       {confirmed === null ? null : (
         <p ref={confirmationRef} tabIndex={-1} role="status">
           Atención coordinada para el {formatAppointmentDate(confirmed.startAt)},{" "}
@@ -224,6 +258,11 @@ function CoordinationForm({
           onRetry={() => setAttempt((value) => value + 1)}
           disabled={pending}
           error={slotError}
+          isPreferred={
+            studentAvailability === null
+              ? undefined
+              : (slot) => isWithinStudentAvailability(slot, studentAvailability)
+          }
         />
         {others.length === 0 ? (
           <p className="m-0">

@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 /**
  * Vínculo entre la solicitud aceptada y el acompañamiento que abrió (TI2-183),
@@ -66,9 +67,10 @@ async function acceptOwnRequest(t: TestConvex) {
   const professionalId = await seedUser(t, "ti183-pro", "professional");
   const asStudent = t.withIdentity(identityFor("ti183-est"));
   const asProfessional = t.withIdentity(identityFor("ti183-pro"));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Necesidad de acceso ficticia",
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+  );
   const requestId = created._id as Id<"requests">;
   await asProfessional.action(api.presentation.requests.takeRequest, { requestId });
   const opened = await asProfessional.action(api.presentation.requests.acceptRequest, {
@@ -110,9 +112,10 @@ test("TI2-183: una solicitud sin aceptar no entrega accompanimentId", async () =
   const t = convexTest(schema, modules);
   await seedUser(t, "ti183-est-pending", "student");
   const asStudent = t.withIdentity(identityFor("ti183-est-pending"));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Necesidad de acceso ficticia",
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+  );
 
   const detail = await asStudent.query(api.presentation.requests.getRequest, {
     requestId: created._id as Id<"requests">,

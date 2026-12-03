@@ -14,7 +14,7 @@ import {
 import { calendarLinkReader } from "../infrastructure/calendar/repository";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { throwPublicApiError, unwrapApiResult } from "./session";
-import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Borde de Presentación: vínculo propio con Google Calendar (TI2-161).

@@ -45,6 +45,16 @@ export function useAccompanimentProfessionals(accompanimentId: Id<"accompaniment
   });
 }
 
+/**
+ * Disponibilidad general que el Estudiante indicó en la solicitud que abrió
+ * el acompañamiento, o `null` si no la hay. Responde `undefined` mientras carga.
+ */
+export function useAccompanimentStudentAvailability(accompanimentId: Id<"accompaniments">) {
+  return useQuery(api.presentation.accompaniments.getAccompanimentStudentAvailability, {
+    accompanimentId,
+  });
+}
+
 /** Asignar y retirar profesionales usan las operaciones de TI2-140. */
 export function useAssignAccompanimentAccess() {
   return useAction(api.presentation.accompaniments.assignAccompanimentAccess);

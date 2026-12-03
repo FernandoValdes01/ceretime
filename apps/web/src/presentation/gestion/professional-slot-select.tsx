@@ -19,7 +19,9 @@ import {
  * disponibilidad) y, con cupos, una lista desplegable con fecha, horario,
  * modalidad y sala, más «Ver más horarios» mientras queden páginas (TI4-70).
  * No decide compatibilidad: los cupos ya vienen filtrados por el Backend, que
- * vuelve a revalidarlos al confirmar.
+ * vuelve a revalidarlos al confirmar. Con `isPreferred`, separa en dos grupos
+ * los cupos que coinciden con la disponibilidad del estudiante y los demás,
+ * sin ocultar ninguno.
  */
 export function SlotSelectField({
   id,
@@ -31,6 +33,7 @@ export function SlotSelectField({
   onRetry,
   disabled,
   error,
+  isPreferred,
 }: {
   id: string;
   label: string;
@@ -43,6 +46,8 @@ export function SlotSelectField({
   disabled: boolean;
   /** Mensaje si se intentó confirmar sin elegir un cupo. */
   error: string | null;
+  /** Si el cupo coincide con la disponibilidad del estudiante: los que coinciden van primero. */
+  isPreferred?: (slot: AgendaSlot) => boolean;
 }) {
   if (search === undefined) {
     return <LoadingState label="Cargando los horarios disponibles…" />;
@@ -84,11 +89,11 @@ export function SlotSelectField({
         disabled={disabled}
       >
         <option value="">Elige un horario</option>
-        {search.slots.map((slot) => (
-          <option key={slot.id} value={slot.id}>
-            {slotOptionLabel(slot)}
-          </option>
-        ))}
+        {isPreferred === undefined ? (
+          <SlotOptions slots={search.slots} />
+        ) : (
+          <PreferredSlotGroups slots={search.slots} isPreferred={isPreferred} />
+        )}
       </select>
       {error === null ? null : (
         <p id={errorId} role="alert" className="student-portal__error">
@@ -101,6 +106,40 @@ export function SlotSelectField({
         errorClassName="student-portal__error"
       />
     </div>
+  );
+}
+
+function SlotOptions({ slots }: { slots: ReadonlyArray<AgendaSlot> }) {
+  return slots.map((slot) => (
+    <option key={slot.id} value={slot.id}>
+      {slotOptionLabel(slot)}
+    </option>
+  ));
+}
+
+/** Grupos con los cupos que coinciden con el estudiante primero; un grupo vacío no se muestra. */
+function PreferredSlotGroups({
+  slots,
+  isPreferred,
+}: {
+  slots: ReadonlyArray<AgendaSlot>;
+  isPreferred: (slot: AgendaSlot) => boolean;
+}) {
+  const preferred = slots.filter(isPreferred);
+  const others = slots.filter((slot) => !isPreferred(slot));
+  return (
+    <>
+      {preferred.length === 0 ? null : (
+        <optgroup label="Coinciden con la disponibilidad del estudiante">
+          <SlotOptions slots={preferred} />
+        </optgroup>
+      )}
+      {others.length === 0 ? null : (
+        <optgroup label="Fuera de la disponibilidad del estudiante">
+          <SlotOptions slots={others} />
+        </optgroup>
+      )}
+    </>
   );
 }
 

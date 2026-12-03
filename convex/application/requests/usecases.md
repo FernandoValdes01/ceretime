@@ -15,7 +15,7 @@ Evidencia de cierre de TI2-9: endpoints públicos de solicitudes para Estudiante
 | `presentation/requests.requestAdditionalInformation` | Profesional vigente | Mueve `under_review` a `awaiting_information_or_acceptance` con motivo obligatorio, aplicando la política de TI2-21       |
 | `presentation/requests.acceptRequest`                | Profesional vigente | Acepta (`under_review` o espera hacia `accepted`) y abre exactamente un acompañamiento con su asignación inicial (TI2-24) |
 
-Toda denegación responde `{ code: "unauthorized", message: "No autorizado" }`, sin motivo ni existencia del recurso, también en estas operaciones de Sprint 1 y en la forma anterior de `createRequest` desde TI2-181. Tomar una solicitud que ya no está recibida, o que ya tomaste, responde `conflict`. El `studentId` siempre sale del perfil del servidor, nunca del cliente.
+Toda denegación responde `{ code: "unauthorized", message: "No autorizado" }`, sin motivo ni existencia del recurso, también en estas operaciones de Sprint 1 desde TI2-181. Tomar una solicitud que ya no está recibida, o que ya tomaste, responde `conflict`. El `studentId` siempre sale del perfil del servidor, nunca del cliente.
 
 ## Cierres sin acompañamiento (TI2-85, TI2-141)
 
@@ -40,7 +40,7 @@ Ninguno abre acompañamiento. Persisten el estado y el registro del cambio en la
 
 ## Envío completo (TI2-141)
 
-`presentation/requests.createRequest` acepta la forma completa (necesidad, resultado esperado, necesidades de acceso como lista y texto libre, modalidad, disponibilidad general y medio accesible) o la forma anterior, solo con `accessNeeds`. La forma completa autoriza antes de validar, exige sus campos con `toCompleteSubmission`, los valida en Dominio con `toRequestSubmission` y cada envío válido crea una solicitud: desde TI2-165 no hay clave de idempotencia, porque SOLICITUDES del MER no la tiene. Sus rechazos usan `request_fields_invalid` (y `access_needs_*` para las necesidades de acceso) y su denegación `unauthorized`. Desde TI2-181 la forma anterior deniega con `unauthorized` y rechaza con `access_needs_empty` o `access_needs_too_long`. Topes, reglas y ejemplos en [`docs/contratos-sprint-3/solicitudes.md`](../../../docs/contratos-sprint-3/solicitudes.md).
+`presentation/requests.createRequest` acepta la forma completa (necesidad, resultado esperado, necesidades de acceso como lista y texto libre, modalidad, disponibilidad general y medio accesible); la forma anterior, solo con `accessNeeds` como texto, se retiró porque ningún cliente la usaba. Autoriza antes de validar, exige sus campos con `toCompleteSubmission`, los valida en Dominio con `toRequestSubmission` y cada envío válido crea una solicitud: desde TI2-165 no hay clave de idempotencia, porque SOLICITUDES del MER no la tiene. Sus rechazos usan `request_fields_invalid` (y `access_needs_*` para las necesidades de acceso) y su denegación `unauthorized`. Topes, reglas y ejemplos en [`docs/contratos-sprint-3/solicitudes.md`](../../../docs/contratos-sprint-3/solicitudes.md).
 
 ## Canal oficial y derivaciones (TI2-143)
 

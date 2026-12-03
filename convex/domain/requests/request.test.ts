@@ -13,7 +13,7 @@ import {
   requestProvenanceChannelOf,
   toAccessNeedsText,
   toAccompanimentRequest,
-  toLegacyAccessNeeds,
+  toBoundedAccessNeedsText,
   toCompleteSubmission,
   toInformationResponse,
   toRequestExchange,
@@ -136,27 +136,27 @@ describe("toAccessNeedsText (TI2-26)", () => {
   });
 });
 
-describe("toLegacyAccessNeeds (TI2-181)", () => {
+describe("toBoundedAccessNeedsText (TI2-181)", () => {
   test("recorta el texto y acepta justo el tope", () => {
-    expect(toLegacyAccessNeeds("  Necesidad ficticia  ")).toEqual({
+    expect(toBoundedAccessNeedsText("  Necesidad ficticia  ")).toEqual({
       status: "ok",
       data: "Necesidad ficticia",
     });
-    expect(toLegacyAccessNeeds(` ${"a".repeat(ACCESS_NEEDS_MAX_LENGTH)} `)).toEqual({
+    expect(toBoundedAccessNeedsText(` ${"a".repeat(ACCESS_NEEDS_MAX_LENGTH)} `)).toEqual({
       status: "ok",
       data: "a".repeat(ACCESS_NEEDS_MAX_LENGTH),
     });
   });
 
   test("rechaza el vacío y el exceso con los códigos de Sprint 1", () => {
-    expect(toLegacyAccessNeeds("   ")).toEqual({
+    expect(toBoundedAccessNeedsText("   ")).toEqual({
       status: "error",
       error: {
         code: "access_needs_empty",
         message: "Se requiere describir la necesidad de acceso",
       },
     });
-    expect(toLegacyAccessNeeds("a".repeat(ACCESS_NEEDS_MAX_LENGTH + 1))).toEqual({
+    expect(toBoundedAccessNeedsText("a".repeat(ACCESS_NEEDS_MAX_LENGTH + 1))).toEqual({
       status: "error",
       error: {
         code: "access_needs_too_long",
@@ -458,25 +458,6 @@ describe("toCompleteSubmission (TI2-141)", () => {
     expect(toCompleteSubmission(draft)).toEqual({
       status: "error",
       error: { code: "request_fields_invalid", message },
-    });
-  });
-
-  // Con el texto llega al menos un campo de la forma completa: la forma
-  // anterior pura la atiende Aplicación antes de llegar aquí
-  const { needSummary: _needSummary, ...withoutNeedSummary } = complete;
-  test.each([
-    ["con todos los demás campos", complete],
-    ["con todos menos la necesidad", withoutNeedSummary],
-    ["solo con la necesidad", { needSummary: "Necesidad ficticia" }],
-    ["solo con el texto adicional", { otherAccessNeed: "Apoyo" }],
-  ] as const)("las necesidades como texto %s piden la lista", (_label, fields) => {
-    expect(toCompleteSubmission({ ...fields, accessNeeds: "Texto suelto" })).toEqual({
-      status: "error",
-      error: {
-        code: "request_fields_invalid",
-        message:
-          "Envía las necesidades de acceso como lista junto con los demás datos de la solicitud.",
-      },
     });
   });
 
