@@ -5,30 +5,18 @@ import { defineConfig } from "vite";
 
 // https://vite.dev/config/
 
-type VercelHeader = { key: string; value: string };
-type VercelHeaderRule = { source: string; headers: VercelHeader[] };
-type VercelConfig = { headers?: VercelHeaderRule[] };
-
-const SECURITY_HEADER_SOURCE = "/(.*)";
-
 /**
- * Lee las cabeceras de `vercel.json`, única fuente para la Web publicada.
+ * Lee las cabeceras de `security-headers.json`, única fuente para la Web
+ * publicada: la imagen Docker las genera para nginx desde el mismo archivo.
  *
  * `dev` y `preview` las reutilizan para comprobarlas en localhost antes de
  * integrar (TI2-184). No agregar aquí una segunda lista.
  */
 function readSecurityHeaders(): Record<string, string> {
-  const path = new URL("./vercel.json", import.meta.url);
-  const config = JSON.parse(readFileSync(path, "utf8")) as VercelConfig;
-  const headers = Object.fromEntries(
-    (config.headers ?? [])
-      .filter((rule) => rule.source === SECURITY_HEADER_SOURCE)
-      .flatMap((rule) => rule.headers.map(({ key, value }) => [key, value])),
-  );
+  const path = new URL("./security-headers.json", import.meta.url);
+  const headers = JSON.parse(readFileSync(path, "utf8")) as Record<string, string>;
   if (headers["Content-Security-Policy"] === undefined) {
-    throw new Error(
-      `vercel.json no declara Content-Security-Policy para ${SECURITY_HEADER_SOURCE}`,
-    );
+    throw new Error("security-headers.json no declara Content-Security-Policy");
   }
   return headers;
 }
