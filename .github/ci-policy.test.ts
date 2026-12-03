@@ -58,62 +58,18 @@ test("stacks and base edits receive integrated CI with compatible names", () => 
     expect(ci.jobs[id].steps[0].with?.ref).toBeUndefined();
   }
 });
-test("Preview matches eligible PR events and Production only a main push", () => {
+test("Production runs only on a main push and metadata edits keep validation", () => {
   for (const action of ["opened", "synchronize", "reopened", "ready_for_review", "edited"]) {
-    expect(evaluate(ci.jobs["vercel-preview"].if, event(73, action, "feature-a"))).toBeTruthy();
-    expect(evaluate(ci.jobs["vercel-production"].if, event(73, action))).toBe(false);
+    expect(evaluate(ci.jobs.production.if, event(73, action))).toBe(false);
   }
+  expect(evaluate(ci.jobs.production.if, event(0, "push", "main", 1, "push"))).toBe(true);
   const metadata = event(73, "edited");
   metadata.event.changes = {} as any;
   expect(cancels(event(), metadata)).toBe(false);
-  expect(evaluate(ci.jobs["vercel-preview"].if, metadata)).toBeFalsy();
-  const fork = event();
-  fork.event.pull_request!.head.repo.full_name = "fork/repo";
-  expect(evaluate(ci.jobs["vercel-preview"].if, fork)).toBe(false);
-  expect(evaluate(ci.jobs["vercel-preview"].if, event(0, "push", "main", 1, "push"))).toBe(false);
-  expect(evaluate(ci.jobs["vercel-production"].if, event(0, "push", "main", 1, "push"))).toBe(true);
 });
-for (const stale of ["head", "base", "closed"])
-  test(`stale Preview ${stale} preserves the current comment`, async () => {
-    const step = ci.jobs["vercel-preview"].steps.find(
-      (s: any) => s.name === "Publicar URL de Preview en la PR",
-    );
-    const writes: any[] = [];
-    const pr = {
-      state: stale === "closed" ? "closed" : "open",
-      head: { sha: stale === "head" ? "new" : "head" },
-      base: { sha: stale === "base" ? "new" : "base", ref: "main" },
-    };
-    const github = {
-      rest: {
-        pulls: { get: async () => ({ data: pr }) },
-        issues: {
-          listComments: () => {},
-          createComment: async (x: any) => writes.push(x),
-          updateComment: async (x: any) => writes.push(x),
-        },
-      },
-      paginate: async () => [],
-    };
-    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    await new AsyncFunction("github", "context", "process", "core", step.with.script)(
-      github,
-      { repo: { owner: "owner", repo: "repo" }, issue: { number: 73 } },
-      {
-        env: {
-          PR_HEAD_SHA: "head",
-          PR_BASE_SHA: "base",
-          PR_BASE_REF: "main",
-          PREVIEW_BUILD_SHA: "merge",
-          PREVIEW_URL: "https://preview.example.invalid",
-        },
-      },
-      { info: () => {} },
-    );
-    expect(writes).toHaveLength(0);
-  });
 test("an old main rerun cannot promote Production over the current commit", async () => {
-  const step = ci.jobs["vercel-production"].steps.find((s: any) => s.id === "production-target");
+  const steps = ci.jobs.production.steps;
+  const step = steps.find((s: any) => s.id === "production-target");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const messages: string[] = [];
   const core = {
@@ -142,50 +98,8 @@ test("an old main rerun cannot promote Production over the current commit", asyn
       core,
     ),
   ).toBe(true);
-  const deploy = ci.jobs["vercel-production"].steps.find(
-    (s: any) => s.name === "Desplegar Web Production",
-  );
-  expect(deploy.if).toBe("steps.production-target.outputs.result == 'true'");
-  expect(ci.jobs["vercel-production"].concurrency["cancel-in-progress"]).toBe(false);
-});
-test("Preview checks again if the PR changes while comments are being read", async () => {
-  const step = ci.jobs["vercel-preview"].steps.find(
-    (s: any) => s.name === "Publicar URL de Preview en la PR",
-  );
-  let head = "head";
-  const writes: any[] = [];
-  const github = {
-    rest: {
-      pulls: {
-        get: async () => ({
-          data: { state: "open", head: { sha: head }, base: { sha: "base", ref: "main" } },
-        }),
-      },
-      issues: {
-        listComments: () => {},
-        createComment: async (x: any) => writes.push(x),
-        updateComment: async (x: any) => writes.push(x),
-      },
-    },
-    paginate: async () => {
-      head = "new";
-      return [];
-    },
-  };
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  await new AsyncFunction("github", "context", "process", "core", step.with.script)(
-    github,
-    { repo: { owner: "owner", repo: "repo" }, issue: { number: 73 } },
-    {
-      env: {
-        PR_HEAD_SHA: "head",
-        PR_BASE_SHA: "base",
-        PR_BASE_REF: "main",
-        PREVIEW_BUILD_SHA: "merge",
-        PREVIEW_URL: "https://preview.example.invalid",
-      },
-    },
-    { info: () => {} },
-  );
-  expect(writes).toEqual([]);
+  for (const deploy of steps.slice(steps.indexOf(step) + 1)) {
+    expect(deploy.if).toBe("steps.production-target.outputs.result == 'true'");
+  }
+  expect(ci.jobs.production.concurrency["cancel-in-progress"]).toBe(false);
 });
