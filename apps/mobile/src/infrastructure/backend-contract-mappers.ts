@@ -3,11 +3,13 @@ import type {
   StudentRequest,
   StudentRequestSubmissionReceipt,
 } from "../domain/student-area-models";
-import type { Accompaniment, RequestContent, RequestState } from "../domain/request-models";
-import type {
-  ProfessionalRequest,
-  ProfessionalRequestAction,
-  ProfessionalActionDetails,
+import type { Accompaniment, RequestContent } from "../domain/request-models";
+import {
+  professionalRequestActionsFor,
+  type ProfessionalRequest,
+  type ProfessionalRequestAction,
+  type ProfessionalActionDetails,
+  type ProfessionalRequestScope,
 } from "../domain/professional-review-models";
 import type {
   AcceptRequestArgs,
@@ -104,9 +106,9 @@ export function mapBackendProfessionalRequest(
     | BackendAuthorizedRequest
     | BackendTakenRequest
     | BackendRequestDetail,
-  scope: "open" | "authorized" = "authorized",
+  scope: ProfessionalRequestScope = "authorized",
 ): ProfessionalRequest {
-  const availableActions = getAvailableActions(scope, request.status);
+  const availableActions = professionalRequestActionsFor(scope, request.status);
   return {
     ...requestContentOf(request),
     id: request._id,
@@ -115,21 +117,6 @@ export function mapBackendProfessionalRequest(
     createdAt: toIsoDateTime(request.createdAt),
     availableActions,
   };
-}
-
-function getAvailableActions(
-  scope: "open" | "authorized",
-  status: RequestState,
-): readonly ProfessionalRequestAction[] {
-  if (scope === "open") return status === "received" ? ["startReview"] : [];
-  switch (status) {
-    case "under_review":
-      return ["requestInformation", "accept"];
-    case "awaiting_information_or_acceptance":
-      return ["accept"];
-    default:
-      return [];
-  }
 }
 
 export function mapBackendProfessionalRequests(

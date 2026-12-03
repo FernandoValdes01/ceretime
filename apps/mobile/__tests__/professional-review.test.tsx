@@ -6,7 +6,10 @@ import path from "node:path";
 import { AccessibilityInfo } from "react-native";
 
 import { mobileDependencies } from "../src/composition/mobile-dependencies";
-import type { ProfessionalRequest } from "../src/domain/professional-review-models";
+import {
+  professionalRequestActionsFor,
+  type ProfessionalRequest,
+} from "../src/domain/professional-review-models";
 import type { ProfessionalReviewPort } from "../src/application/professional-review-port";
 import { useProfessionalReview } from "../src/presentation/hooks/use-professional-review";
 import { formatAvailability } from "../src/presentation/profesional/professional-request-detail-screen";
@@ -34,6 +37,19 @@ describe("revisión profesional", () => {
         preferredTimeRange: { from: "10:00", to: "13:00" },
       }),
     ).toBe("Martes, Jueves · 10:00 a 13:00");
+  });
+
+  test.each([
+    ["received", ["startReview"], []],
+    ["under_review", [], ["requestInformation", "accept"]],
+    ["awaiting_information_or_acceptance", [], ["accept"]],
+    ["accepted", [], []],
+    ["referred", [], []],
+    ["closed_without_accompaniment", [], []],
+    ["cancelled", [], []],
+  ] as const)("en %s ofrece las acciones que el dominio permite", (status, open, authorized) => {
+    expect(professionalRequestActionsFor("open", status)).toEqual(open);
+    expect(professionalRequestActionsFor("authorized", status)).toEqual(authorized);
   });
 
   test("expone carga, vacío y feedback de acción", async () => {
