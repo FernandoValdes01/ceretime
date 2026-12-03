@@ -1,9 +1,6 @@
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-// Deuda: el diagrama de Componentes solo conecta Mobile con la API pública de Convex, no con su
-// Dominio. Falta que TI2 publique los códigos y mensajes de error en la API o en un módulo de
-// contrato; otros módulos de Mobile importan igual desde `convex/domain`.
-import { API_ERROR_MESSAGES, isApiErrorCode } from "../../../../convex/domain/errors/api_error";
+import { API_ERROR_MESSAGES, isApiErrorCode } from "../../../../convex/domain/index";
 import {
   StudentRequestActionError,
   type StudentRequestActionCommand,
@@ -65,7 +62,6 @@ export function createConvexStudentRequestSubmitter({
   readonly client: WriteClient;
 }): ConvexStudentRequestSubmitter {
   const requestActions: StudentRequestActions = {
-    persistsToServer: true,
     async execute(command: StudentRequestActionCommand) {
       // La app no construye IDs de Convex: reenvía el recibido y el servidor valida que sea suyo.
       const requestId = command.requestId as Id<"requests">;
@@ -92,7 +88,6 @@ export function createConvexStudentRequestSubmitter({
   };
 
   return {
-    persistsToServer: true,
     requestActions,
     async submitStudentRequest(command) {
       const { accessNeeds, generalAvailability, ...rest } = command;

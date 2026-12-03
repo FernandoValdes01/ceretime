@@ -1,6 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
-import { AGENDA_TIME_ZONE } from "../../../../convex/domain/availability/availability";
-import { addCivilDays } from "../../../../convex/domain/calendar/civil_days";
+import { addCivilDays, AGENDA_TIME_ZONE } from "../../../../convex/domain/index";
 import type { ProfessionalAccompanimentReader } from "../application/professional-accompaniment-port";
 import type { ProfessionalAgendaReader } from "../application/professional-agenda-port";
 import type { MobileConvexClient } from "./convex-client";

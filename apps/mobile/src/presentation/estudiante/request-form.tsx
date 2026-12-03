@@ -75,21 +75,12 @@ function toSubmissionCommand(values: RequestFormValues): SubmitStudentRequestCom
   };
 }
 
-function submissionAnnouncement(
-  status: StudentRequestSubmissionStatus,
-  simulated: boolean,
-): string | null {
+function submissionAnnouncement(status: StudentRequestSubmissionStatus): string | null {
   if (status === "idle") return null;
-  return studentRequestSubmissionMessages(simulated)[status];
+  return studentRequestSubmissionMessages[status];
 }
 
-function RequestConfirmation({
-  receipt,
-  simulated,
-}: {
-  readonly receipt: StudentRequestSubmissionReceipt;
-  readonly simulated: boolean;
-}) {
+function RequestConfirmation({ receipt }: { readonly receipt: StudentRequestSubmissionReceipt }) {
   return (
     <Animated.View
       testID="request-confirmation"
@@ -111,14 +102,12 @@ function RequestConfirmation({
           Solicitud enviada
         </Text>
         <Text className="text-student-text text-lg leading-[29px]">
-          {simulated
-            ? "Recibimos tu solicitud ficticia. Este envío solo existe en el simulador de la aplicación."
-            : "Recibimos tu solicitud. Un profesional la revisará y verás su estado en Mis solicitudes."}
+          Recibimos tu solicitud. Un profesional la revisará y verás su estado en Mis solicitudes.
         </Text>
       </View>
       <View className="gap-2 p-4 rounded-xl bg-student-muted" style={{ borderCurve: "continuous" }}>
         <Text weight="semibold" className="text-student-primary text-lg leading-[26px]">
-          {simulated ? "Comprobante de prueba" : "Comprobante de envío"}
+          Comprobante de envío
         </Text>
         <Text selectable className="text-student-text text-base leading-[26px]">
           Referencia: {receipt.requestId}
@@ -147,7 +136,6 @@ export function RequestForm({
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [validatedSteps, setValidatedSteps] = useState<RequestFormStepId[]>([]);
   const submission = useSubmitStudentRequest(submitter);
-  const simulated = submitter.persistsToServer !== true;
   useEffect(() => {
     if (submission.status === "success") onSubmitted?.();
   }, [submission.status, onSubmitted]);
@@ -267,19 +255,17 @@ export function RequestForm({
   const accessDenied = submission.status === "error" && isMobileAccessDenied(submission.error);
   const failureMessage = accessDenied
     ? "No tienes permiso para enviar esta solicitud."
-    : simulated
-      ? "No pudimos enviar la solicitud ficticia."
-      : "No pudimos enviar la solicitud.";
+    : "No pudimos enviar la solicitud.";
   const failureHelp = accessDenied
     ? "Tus datos siguen en el formulario. Vuelve al inicio para comprobar tu cuenta."
     : "Tus datos siguen en el formulario. Puedes intentar nuevamente.";
-  const announcement = submissionAnnouncement(submission.status, simulated);
+  const announcement = submissionAnnouncement(submission.status);
 
   if (submission.status === "success") {
     return (
       <View className="gap-6">
         <OperationAnnouncement message={announcement} />
-        <RequestConfirmation receipt={submission.receipt} simulated={simulated} />
+        <RequestConfirmation receipt={submission.receipt} />
       </View>
     );
   }
@@ -326,20 +312,6 @@ export function RequestForm({
             : undefined
         }
       />
-      {simulated ? (
-        <View
-          className="p-4 gap-2 bg-student-muted rounded-xl"
-          style={{ borderCurve: "continuous" }}
-        >
-          <Text weight="semibold" className="text-student-primary text-lg leading-[26px]">
-            Formulario de prueba
-          </Text>
-          <Text className="text-student-secondary text-base leading-[26px]">
-            Usa datos ficticios. El envío se realizará solamente contra un simulador local y los
-            cambios se perderán al salir.
-          </Text>
-        </View>
-      ) : null}
       <View className="gap-2">
         <View
           ref={stepHeading}
@@ -386,7 +358,7 @@ export function RequestForm({
         />
       )}
       {currentStep.id === "information" && <InformationStep bindField={bindField} />}
-      {currentStep.id === "review" && <ReviewStep values={values} simulated={simulated} />}
+      {currentStep.id === "review" && <ReviewStep values={values} />}
 
       {Object.keys(errors).length > 0 && (
         <Text

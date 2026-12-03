@@ -403,13 +403,7 @@ function SummaryItem({ label, value }: { readonly label: string; readonly value:
 }
 
 // Paso 5: resumen de lo ingresado antes de enviar.
-export function ReviewStep({
-  values,
-  simulated,
-}: {
-  readonly values: RequestFormValues;
-  readonly simulated: boolean;
-}) {
+export function ReviewStep({ values }: { readonly values: RequestFormValues }) {
   const preferredWeekdays = values.preferredWeekdays
     .flatMap((day) => {
       const label = weekdayLabelByValue.get(day);
@@ -446,9 +440,7 @@ export function ReviewStep({
         />
       </View>
       <Text className="text-student-secondary text-base leading-[26px]">
-        {simulated
-          ? "El nombre y correo se obtendrán de la cuenta institucional cuando esté disponible el inicio de sesión."
-          : "El nombre y correo se obtienen de tu cuenta institucional."}
+        El nombre y correo se obtienen de tu cuenta institucional.
       </Text>
     </>
   );

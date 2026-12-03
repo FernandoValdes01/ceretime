@@ -1,10 +1,10 @@
-export type { AccompanimentStatus } from "../../../../convex/domain/accompaniments/accompaniment";
-import type { AccompanimentStatus } from "../../../../convex/domain/accompaniments/accompaniment";
+import type { AccompanimentStatus } from "../../../../convex/domain/index";
 export type {
   AccessNeed,
+  AccompanimentStatus,
   GeneralAvailability,
   ModalityPreference,
-} from "../../../../convex/domain/requests/request";
+} from "../../../../convex/domain/index";
 
 // Tipos que comparten el Estudiante y el Profesional; cada rol define sus propias proyecciones encima.
 

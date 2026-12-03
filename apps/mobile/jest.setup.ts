@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native-css-interop";
 import { cssToReactNativeRuntime } from "react-native-css-interop/css-to-rn";
 import { setUpTests } from "react-native-reanimated";
 import "react-native-css-interop/dist/runtime/components";
+import { resetRouterDependencies } from "./__tests__/fixtures/router-dependencies";
 
 setUpTests();
 
@@ -15,6 +16,13 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 jest.mock("./src/infrastructure/institutional-auth-client", () => ({
   createInstitutionalAuthClient: jest.fn(),
 }));
+
+// Las pruebas de rutas inyectan sesiones y respuestas controladas.
+jest.mock("./src/composition/mobile-dependencies", () =>
+  require("./__tests__/fixtures/router-dependencies"),
+);
+
+beforeEach(resetRouterDependencies);
 
 // El transporte de desarrollo de Expo intenta abrir un WebSocket hacia Metro.
 // Las pruebas del router no necesitan un servidor de desarrollo.

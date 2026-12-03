@@ -270,7 +270,7 @@ describe("SpeechControls", () => {
     fireEvent.press(view.getByRole("button"));
     expect(speechPort.speak).toHaveBeenCalledTimes(1);
 
-    view.rerender(<SpeechControls speechPort={speechPort} text="Solicitud ficticia enviada." />);
+    view.rerender(<SpeechControls speechPort={speechPort} text="Solicitud enviada." />);
     expect(speechPort.stop).toHaveBeenCalled();
     expect(view.queryByText(testText)).toBeNull();
     expect(speechPort.speak).toHaveBeenCalledTimes(1);
@@ -331,21 +331,19 @@ describe("SpeechControls", () => {
       expect(view.getByRole("button", { name: "Leer en voz alta" })).toBeDisabled(),
     );
     fireEvent.press(view.getByText("Enviar ejemplo"));
-    expect(view.getByText("Enviando solicitud ficticia.")).toBeTruthy();
+    expect(view.getByText("Enviando solicitud.")).toBeTruthy();
     expect(speechPort.speak).not.toHaveBeenCalled();
     fireEvent.press(view.getByRole("button", { name: "Leer en voz alta" }));
-    await waitFor(() =>
-      expect(speechPort.speak).toHaveBeenCalledWith("Enviando solicitud ficticia."),
-    );
+    await waitFor(() => expect(speechPort.speak).toHaveBeenCalledWith("Enviando solicitud."));
     await act(async () =>
       completeSubmission?.({ requestId: "SOL-DEMO-60", receivedAt: "2026-10-25T12:00:00Z" }),
     );
-    expect(view.getByText("Solicitud ficticia enviada. Referencia: SOL-DEMO-60.")).toBeTruthy();
+    expect(view.getByText("Solicitud enviada. Referencia: SOL-DEMO-60.")).toBeTruthy();
     expect(speechPort.speak).toHaveBeenCalledTimes(1);
     fireEvent.press(view.getByRole("button", { name: "Leer en voz alta" }));
     await waitFor(() =>
       expect(speechPort.speak).toHaveBeenLastCalledWith(
-        "Solicitud ficticia enviada. Referencia: SOL-DEMO-60.",
+        "Solicitud enviada. Referencia: SOL-DEMO-60.",
       ),
     );
 
@@ -354,7 +352,7 @@ describe("SpeechControls", () => {
       .mockRejectedValueOnce(new Error("detalle sensible"));
     fireEvent.press(view.getByText("Enviar ejemplo"));
     expect(
-      await view.findByText("No pudimos enviar la solicitud ficticia. Puedes reintentar."),
+      await view.findByText("No pudimos enviar la solicitud. Puedes reintentar."),
     ).toBeTruthy();
     expect(view.queryByText(/detalle sensible/)).toBeNull();
     expect(view.queryByText(/SOL-DEMO-60/)).toBeNull();

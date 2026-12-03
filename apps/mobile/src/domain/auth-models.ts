@@ -1,7 +1,7 @@
 import {
   HOSTED_DOMAIN_BY_POPULATION,
   type InstitutionalPopulation,
-} from "../../../../convex/domain/auth/institutional_domain";
+} from "../../../../convex/domain/index";
 
 export type { InstitutionalPopulation };
 
@@ -19,11 +19,6 @@ export type AuthRole = (typeof authRoleIds)[number];
 export interface DemoAccessAccount {
   readonly role: AuthRole;
   readonly email: string;
-}
-
-export interface AuthCredentials {
-  readonly email: string;
-  readonly password: string;
 }
 
 export interface AssignedAccompanimentSummary {

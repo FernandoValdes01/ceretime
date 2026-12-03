@@ -1,17 +1,12 @@
+import type { Id } from "../../../convex/_generated/dataModel";
 import { ConvexError } from "convex/values";
 import { BaseConvexClient } from "convex/browser";
 import {
-  STUDENT_REQUEST_ACTION_OPERATIONS,
   StudentOperationError,
   type StudentPublicOperation,
-  type StudentQueries,
 } from "../src/application/student-area-port";
-import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/requests/request";
+import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/index";
 import type { SubmitStudentRequestCommand } from "../src/domain/student-area-models";
-import {
-  demoStudentAreaResponses,
-  demoStudentContractExamples,
-} from "../src/infrastructure/demo-student-area-data";
 import {
   mapCreatedRequestToReceipt,
   mapStudentSubmissionToCreateRequest,
@@ -43,6 +38,26 @@ const operations: readonly StudentPublicOperation[] = [
   "getAccompaniment",
 ];
 
+const requestDetail: StudentContractResponse<"getRequest"> = {
+  _id: "request-1" as Id<"requests">,
+  studentId: "student-1" as Id<"users">,
+  status: "accepted",
+  accessNeeds: "Material digital accesible",
+  createdAt: Date.UTC(2026, 7, 10),
+};
+
+const accompaniment: Extract<StudentContractResponse<"getAccompaniment">, { view: "full" }> = {
+  _id: "accompaniment-1" as Id<"accompaniments">,
+  studentId: "student-1" as Id<"users">,
+  status: "active",
+  view: "full",
+  objective: "Acordar apoyos",
+  accessNeeds: "Material digital accesible",
+  referenceCode: "CER-7KQ2-M9XD",
+};
+
+const firstPage = { isDone: true, continueCursor: "" };
+
 describe("contratos locales del módulo estudiantil TI4-76", () => {
   it("convierte los estados públicos y no atribuye campos locales al servidor", () => {
     const states = {
@@ -54,7 +69,14 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
       closed_without_accompaniment: "closedWithoutAccompaniment",
       cancelled: "cancelled",
     } as const;
-    const response = structuredClone(demoStudentContractExamples.listOwnRequests.response);
+    const response = {
+      ...firstPage,
+      page: Object.keys(states).map((status, index) => ({
+        ...requestDetail,
+        _id: `request-${index + 1}` as Id<"requests">,
+        status: status as keyof typeof states,
+      })),
+    };
     const original = structuredClone(response);
     const result = mapStudentRequestsPage(response);
 
@@ -67,10 +89,6 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
         createdAt: new Date(item.createdAt).toISOString(),
       });
     });
-    // Los ejemplos locales cubren los cuatro estados abiertos o aceptados.
-    expect(new Set(result.page.map((item) => item.status))).toEqual(
-      new Set(["received", "underReview", "awaitingInformationOrAcceptance", "accepted"]),
-    );
     expect(response).toEqual(original);
   });
 
@@ -99,15 +117,15 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
   });
 
   it("usa la misma proyección para el detalle y el listado de solicitudes", () => {
-    const detail = demoStudentContractExamples.getRequest.response;
+    const detail = requestDetail;
     expect(mapStudentRequestDetail(detail)).toEqual(
-      mapStudentRequestsPage(demoStudentContractExamples.listOwnRequests.response).page[0],
+      mapStudentRequestsPage({ ...firstPage, page: [requestDetail] }).page[0],
     );
     expect(mapStudentRequestDetail(detail)).not.toHaveProperty("studentId");
   });
 
   it("conserva los estados y solo los campos públicos de los acompañamientos", () => {
-    const response = demoStudentContractExamples.getAccompaniment.response;
+    const response = accompaniment;
     if (response.view !== "full") throw new Error("El ejemplo debe ser completo");
 
     for (const status of ["active", "paused", "closed"] as const) {
@@ -119,14 +137,13 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
         view: "full",
       });
     }
-    expect(
-      mapStudentAccompanimentsPage(demoStudentContractExamples.listOwnedAccompaniments.response)
-        .page[0],
-    ).toEqual(mapStudentAccompanimentDetail(response));
+    expect(mapStudentAccompanimentsPage({ ...firstPage, page: [accompaniment] }).page[0]).toEqual(
+      mapStudentAccompanimentDetail(response),
+    );
   });
 
   it("rechaza vistas minimizadas sin entregar una página de éxito parcial", () => {
-    const full = demoStudentAreaResponses.accompaniments[0];
+    const full = accompaniment;
     const minimized: StudentContractResponse<"getAccompaniment"> = {
       _id: full._id,
       status: full.status,
@@ -161,7 +178,7 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
       ],
     });
     expect(command).toEqual(original);
-    const created = demoStudentContractExamples.createRequest.response;
+    const created = { ...requestDetail, status: "received" as const };
     expect(mapCreatedRequestToReceipt(created)).toEqual({
       requestId: created._id,
       receivedAt: new Date(created.createdAt).toISOString(),
@@ -278,33 +295,5 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
       expect(error).not.toHaveProperty("data");
       expect(error).not.toHaveProperty("cause");
     }
-  });
-
-  it("entrega un puerto implementable con ejemplos locales sin cliente Convex", async () => {
-    const queries: StudentQueries = {
-      listOwnRequests: async () =>
-        mapStudentRequestsPage(demoStudentContractExamples.listOwnRequests.response),
-      getRequest: async () =>
-        mapStudentRequestDetail(demoStudentContractExamples.getRequest.response),
-      listOwnedAccompaniments: async () =>
-        mapStudentAccompanimentsPage(demoStudentContractExamples.listOwnedAccompaniments.response),
-      getAccompaniment: async () =>
-        mapStudentAccompanimentDetail(demoStudentContractExamples.getAccompaniment.response),
-    };
-    const page = await queries.listOwnRequests({ numItems: 5, cursor: null });
-    expect(await queries.getRequest(page.page[0].id)).toEqual(page.page[0]);
-    const accompaniments = await queries.listOwnedAccompaniments({ numItems: 5, cursor: null });
-    expect(await queries.getAccompaniment(accompaniments.page[0].id)).toEqual(
-      accompaniments.page[0],
-    );
-    expect(STUDENT_REQUEST_ACTION_OPERATIONS.cancelRequest.status).toBe("published");
-    expect(STUDENT_REQUEST_ACTION_OPERATIONS.cancelRequest.reference).toContain(
-      "commands.ts#cancelRequest",
-    );
-    expect(STUDENT_REQUEST_ACTION_OPERATIONS.respondToInformationRequest.reference).toContain(
-      "TI2-141",
-    );
-    expect(queries).not.toHaveProperty("cancelRequest");
-    expect(queries).not.toHaveProperty("respondToInformationRequest");
   });
 });

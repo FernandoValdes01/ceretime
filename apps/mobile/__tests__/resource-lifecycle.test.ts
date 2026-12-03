@@ -1,3 +1,8 @@
+import {
+  agenda,
+  assignedAccompaniment,
+  professionalAccompaniment,
+} from "./fixtures/router-dependencies";
 import { StrictMode } from "react";
 import { ConvexError } from "convex/values";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
@@ -7,9 +12,6 @@ import type { ProfessionalAccompanimentReader } from "@/application/professional
 import type { InternAccompaniment } from "@/domain/intern-accompaniment-models";
 import type { InternAccompanimentReader } from "@/application/intern-accompaniment-port";
 import { AccompanimentAccessDeniedError } from "@/domain/accompaniment-access-denied-error";
-import { createDemoProfessionalAccompanimentReader } from "@/infrastructure/demo-professional-accompaniment-reader";
-import { createDemoInternAccompanimentReader } from "@/infrastructure/demo-intern-accompaniment-reader";
-import { demoProfessionalAgenda } from "@/infrastructure/demo-professional-agenda-data";
 import { useProfessionalAgenda } from "@/presentation/hooks/use-professional-agenda";
 import { useProfessionalAccompaniments } from "@/presentation/hooks/use-professional-accompaniments";
 import { useProfessionalAccompaniment } from "@/presentation/hooks/use-professional-accompaniment";
@@ -29,10 +31,10 @@ function deferred<T>() {
 test("una recarga descarta la respuesta anterior y un reemplazo oculta los datos profesionales", async () => {
   const first = deferred<readonly ProfessionalAccompaniment[]>();
   const retry = deferred<readonly ProfessionalAccompaniment[]>();
-  const adapter = createDemoProfessionalAccompanimentReader();
-  const rows = await adapter.readAccompaniments();
+  const rows = [professionalAccompaniment];
+  const readAccompaniment = jest.fn();
   const reader: ProfessionalAccompanimentReader = {
-    ...adapter,
+    readAccompaniment,
     readAccompaniments: jest.fn().mockReturnValueOnce(first.promise).mockReturnValue(retry.promise),
   };
   const { result, rerender } = renderHook(
@@ -52,7 +54,7 @@ test("una recarga descarta la respuesta anterior y un reemplazo oculta los datos
   });
   expect(result.current.data).toEqual(rows);
   const replacement = deferred<readonly ProfessionalAccompaniment[]>();
-  rerender({ source: { ...adapter, readAccompaniments: () => replacement.promise } });
+  rerender({ source: { readAccompaniment, readAccompaniments: () => replacement.promise } });
   expect(result.current.status).toBe("loading");
   expect(result.current.data).toEqual([]);
   await act(async () => {
@@ -113,22 +115,21 @@ test("dos avances de agenda en el mismo evento acumulan días y descartan la lec
   });
   expect(reader.readProfessionalAgenda).toHaveBeenLastCalledWith(2);
   await act(async () => {
-    second.resolve({ ...demoProfessionalAgenda, id: "current" });
+    second.resolve({ ...agenda, id: "current" });
     await second.promise;
   });
   await act(async () => {
-    first.resolve({ ...demoProfessionalAgenda, id: "obsolete" });
+    first.resolve({ ...agenda, id: "obsolete" });
     await first.promise;
   });
   expect(result.current.data?.id).toBe("current");
 });
 
 test("el detalle profesional oculta el recurso anterior y tolera un fallo síncrono con reintento", async () => {
-  const adapter = createDemoProfessionalAccompanimentReader();
-  const [row] = await adapter.readAccompaniments();
+  const row = professionalAccompaniment;
   const old = deferred<ProfessionalAccompaniment>();
   const reader: ProfessionalAccompanimentReader = {
-    ...adapter,
+    readAccompaniments: jest.fn(),
     readAccompaniment: jest
       .fn()
       .mockReturnValueOnce(old.promise)
@@ -158,13 +159,16 @@ test("el detalle profesional oculta el recurso anterior y tolera un fallo síncr
 });
 
 test("el detalle asignado conserva la denegación y completa sin publicar después del desmontaje", async () => {
-  const adapter = createDemoInternAccompanimentReader();
-  const [row] = await adapter.readAssignedAccompaniments("demo-intern-assigned-1");
+  const row = assignedAccompaniment;
   const pending = deferred<InternAccompaniment>();
   const readAssignedAccompaniment = jest
     .fn()
     .mockRejectedValue(new AccompanimentAccessDeniedError());
-  const reader: InternAccompanimentReader = { ...adapter, readAssignedAccompaniment };
+  const reader: InternAccompanimentReader = {
+    checksRemoteAccess: true,
+    readAssignedAccompaniments: jest.fn(),
+    readAssignedAccompaniment,
+  };
   const { result, unmount } = renderHook(
     () => useInternAccompaniment(reader, "demo-intern-assigned-1", row.id),
     { wrapper: StrictMode },

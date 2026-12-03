@@ -1,3 +1,4 @@
+import { loginAs, receivedRequest, reviewStarted } from "./fixtures/router-dependencies";
 import { act, renderHook } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
@@ -5,7 +6,6 @@ import path from "node:path";
 import { AccessibilityInfo } from "react-native";
 
 import { mobileDependencies } from "../src/composition/mobile-dependencies";
-import { createDemoProfessionalReviewAdapter } from "../src/infrastructure/demo-professional-review-adapter";
 import type { ProfessionalRequest } from "../src/domain/professional-review-models";
 import type { ProfessionalReviewPort } from "../src/application/professional-review-port";
 import { useProfessionalReview } from "../src/presentation/hooks/use-professional-review";
@@ -26,84 +26,7 @@ async function settle(): Promise<void> {
   });
 }
 
-describe("adaptador de revisión profesional", () => {
-  it("expone respuestas reducidas del contrato y permite tomar una solicitud recibida", async () => {
-    const adapter = createDemoProfessionalReviewAdapter();
-
-    const requests = await adapter.readProfessionalRequests();
-    expect(requests).toHaveLength(7);
-    expect(requests.map(({ status }) => status)).toEqual([
-      "received",
-      "received",
-      "underReview",
-      "awaitingInformationOrAcceptance",
-      "underReview",
-      "accepted",
-      "awaitingInformationOrAcceptance",
-    ]);
-    expect(requests[0]?.availableActions).toEqual(["startReview"]);
-    expect(requests[1]?.availableActions).toEqual(["startReview"]);
-    expect(requests[2]?.availableActions).toEqual(["requestInformation", "accept"]);
-    expect(requests[3]?.availableActions).toEqual(["accept"]);
-    expect(requests[0]?.studentName).toBeUndefined();
-    expect(requests[0]?.needSummary).toBeUndefined();
-
-    const reviewReceipt = await adapter.performProfessionalRequestAction(
-      "SOL-PRO-001",
-      "startReview",
-    );
-    expect(reviewReceipt.request.status).toBe("underReview");
-    expect(reviewReceipt.request.availableActions).toEqual(["requestInformation", "accept"]);
-    expect(reviewReceipt.message).toBe("La solicitud quedó en revisión.");
-
-    await expect(
-      adapter.performProfessionalRequestAction("SOL-PRO-002", "requestInformation"),
-    ).rejects.toThrow("Indica el motivo para pedir información");
-    const informationReceipt = await adapter.performProfessionalRequestAction(
-      "SOL-PRO-002",
-      "requestInformation",
-      { reason: "Falta un dato de acceso" },
-    );
-    expect(informationReceipt.request.status).toBe("awaitingInformationOrAcceptance");
-    const acceptanceReceipt = await adapter.performProfessionalRequestAction(
-      "SOL-PRO-003",
-      "accept",
-      { objective: "Acordar apoyos accesibles" },
-    );
-    expect(acceptanceReceipt.request.status).toBe("accepted");
-    expect(acceptanceReceipt.request.accompaniment).toMatchObject({
-      id: "ACO-SOL-PRO-003",
-      objective: "Acordar apoyos accesibles",
-      status: "active",
-    });
-  });
-
-  it("rechaza una acción que no corresponde al estado actual", async () => {
-    const adapter = createDemoProfessionalReviewAdapter();
-
-    await expect(
-      adapter.performProfessionalRequestAction("SOL-PRO-003", "startReview"),
-    ).rejects.toThrow("Esta acción todavía no está disponible en el contrato Mobile");
-  });
-
-  it("permite simular errores de carga y de acción", async () => {
-    const readErrorAdapter = createDemoProfessionalReviewAdapter({
-      readMode: "error",
-    });
-    const actionErrorAdapter = createDemoProfessionalReviewAdapter({
-      actionMode: "error",
-    });
-
-    await expect(readErrorAdapter.readProfessionalRequests()).rejects.toThrow(
-      "No pudimos cargar las solicitudes",
-    );
-    await expect(
-      actionErrorAdapter.performProfessionalRequestAction("SOL-PRO-001", "startReview"),
-    ).rejects.toThrow("No pudimos actualizar la solicitud");
-  });
-});
-
-describe("hook y vista de revisión profesional", () => {
+describe("revisión profesional", () => {
   test("presenta los días y el rango horario de disponibilidad", () => {
     expect(
       formatAvailability({
@@ -118,16 +41,15 @@ describe("hook y vista de revisión profesional", () => {
     const pendingRead = new Promise<readonly ProfessionalRequest[]>((resolve) => {
       resolveRead = resolve;
     });
-    const adapter = createDemoProfessionalReviewAdapter();
     const port: ProfessionalReviewPort = {
       readProfessionalRequests: () => pendingRead,
-      performProfessionalRequestAction: adapter.performProfessionalRequestAction,
+      performProfessionalRequestAction: jest.fn().mockResolvedValue(reviewStarted),
     };
     const mounted = mountReview(port);
 
     expect(mounted.getState().status).toBe("loading");
     await act(async () => {
-      resolveRead(await adapter.readProfessionalRequests());
+      resolveRead([receivedRequest]);
       await pendingRead;
     });
     expect(mounted.getState().status).toBe("success");
@@ -140,7 +62,7 @@ describe("hook y vista de revisión profesional", () => {
 
     const emptyPort: ProfessionalReviewPort = {
       readProfessionalRequests: async () => [],
-      performProfessionalRequestAction: adapter.performProfessionalRequestAction,
+      performProfessionalRequestAction: jest.fn().mockResolvedValue(reviewStarted),
     };
     const emptyMounted = mountReview(emptyPort);
     await settle();
@@ -183,13 +105,12 @@ describe("hook y vista de revisión profesional", () => {
   test("muestra error de lectura y permite reintentar", async () => {
     let attempts = 0;
     const failure = new Error("Falla de lectura");
-    const adapter = createDemoProfessionalReviewAdapter();
     const port: ProfessionalReviewPort = {
       readProfessionalRequests: () => {
         attempts += 1;
-        return attempts === 1 ? Promise.reject(failure) : adapter.readProfessionalRequests();
+        return attempts === 1 ? Promise.reject(failure) : Promise.resolve([receivedRequest]);
       },
-      performProfessionalRequestAction: adapter.performProfessionalRequestAction,
+      performProfessionalRequestAction: jest.fn().mockResolvedValue(reviewStarted),
     };
     const mounted = mountReview(port);
 
@@ -211,18 +132,37 @@ describe("hook y vista de revisión profesional", () => {
   test("abre el detalle de una solicitud recibida y registra que comienza la revisión", async () => {
     const focusEvent = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
     const port = mobileDependencies.professionalReviewPort;
-    const originalAction = port.performProfessionalRequestAction.bind(port);
     const performAction = jest.spyOn(port, "performProfessionalRequestAction");
     let finishAction!: () => void;
     const pendingAction = new Promise<void>((resolve) => {
       finishAction = resolve;
     });
-    performAction.mockImplementation(async (...args) => {
-      await pendingAction;
-      return originalAction(...args);
-    });
+    performAction
+      .mockImplementationOnce(async () => {
+        await pendingAction;
+        return reviewStarted;
+      })
+      .mockResolvedValueOnce({
+        action: "requestInformation",
+        message: "Se solicitó información.",
+        request: {
+          ...receivedRequest,
+          status: "awaitingInformationOrAcceptance",
+          availableActions: ["accept"],
+        },
+      })
+      .mockResolvedValueOnce({
+        action: "accept",
+        message: "La solicitud fue aceptada.",
+        request: {
+          ...receivedRequest,
+          status: "accepted",
+          availableActions: [],
+          accompaniment: { id: "ACO-SOL-PRO-001", requestId: receivedRequest.id, status: "active" },
+        },
+      });
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Profesional" }));
+    await loginAs("Profesional");
     await waitFor(() => expect(screen.getByText("Jueves, 5 de noviembre")).toBeOnTheScreen());
     await act(async () => {
       router.push("/profesional/estudiantes");

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import * as Speech from "expo-speech";
 import { AccessibilityInfo, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { SpeechPort } from "@/application/speech-port";
 import { mobileDependencies } from "@/composition/mobile-dependencies";
-import { createDemoStudentRequestSubmitter } from "@/infrastructure/demo-student-request-submitter";
+import type { StudentRequestSubmitter } from "@/application/student-area-port";
 import { StudentRequestSpeechControls } from "@/presentation/accessibility/speech-controls";
 import { useAccessibilityPreferences } from "@/presentation/accessibility/accessibility-preferences-provider";
 import { getAccessibilityColorPalette } from "@/presentation/accessibility/accessibility-color-palette";
@@ -19,8 +19,18 @@ export default function TI460Probe() {
   const [visible, setVisible] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [readerEnabled, setReaderEnabled] = useState<boolean | null>(null);
-  const submitter = useMemo(
-    () => createDemoStudentRequestSubmitter({ delayMs: 9000, failureMode: "once" }),
+  const firstAttempt = useRef(true);
+  const submitter = useMemo<StudentRequestSubmitter>(
+    () => ({
+      async submitStudentRequest() {
+        await new Promise<void>((resolve) => setTimeout(resolve, 9000));
+        if (firstAttempt.current) {
+          firstAttempt.current = false;
+          throw new Error("Fallo de envío para la prueba de voz.");
+        }
+        return { requestId: "TI4-60", receivedAt: new Date().toISOString() };
+      },
+    }),
     [],
   );
   const submission = useSubmitStudentRequest(submitter);

@@ -2,11 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 import StudentHome from "../app/(protected)/estudiante";
 import { LoginScreen } from "@/presentation/auth/login-screen";
-import {
-  createDemoAuthAdapter,
-  demoAuthCredentials,
-  unassignedInternCredentials,
-} from "@/infrastructure/demo-auth-adapter";
+import { createAuthStub } from "./fixtures/auth";
 import { NavigationSessionProvider, useNavigationSession } from "@/presentation/navigation/session";
 
 import {
@@ -36,12 +32,9 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() 
 jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
 
 function StudentSession() {
-  const { session } = useNavigationSession();
-  return session ? (
-    <StudentHome />
-  ) : (
-    <LoginScreen unassignedInternCredentials={unassignedInternCredentials} />
-  );
+  const { session, isRestoring } = useNavigationSession();
+  if (isRestoring) return null;
+  return session ? <StudentHome /> : <LoginScreen />;
 }
 
 test("el inicio impide navegar durante el cierre de sesión y recupera las acciones tras un fallo", async () => {
@@ -49,15 +42,16 @@ test("el inicio impide navegar durante el cierre de sesión y recupera las accio
   const logoutResult = new Promise<void>((_resolve, reject) => {
     rejectLogout = reject;
   });
-  const authPort = { ...createDemoAuthAdapter(), logout: () => logoutResult };
+  const authPort = { ...createAuthStub(), logout: () => logoutResult };
   render(
-    <NavigationSessionProvider authPort={authPort} demoCredentials={demoAuthCredentials}>
+    <NavigationSessionProvider authPort={authPort}>
       <StudentSession />
     </NavigationSessionProvider>,
   );
-  await act(async () => {
-    fireEvent.press(screen.getByRole("button", { name: "Entrar como Estudiante" }));
+  const loginButton = await screen.findByRole("button", {
+    name: "Continuar con cuenta @alu.uct.cl",
   });
+  await act(async () => fireEvent.press(loginButton));
   for (const [label, destination] of [
     ["Nueva solicitud", "/estudiante/nueva-solicitud"],
     ["Mis solicitudes", "/estudiante/solicitudes"],

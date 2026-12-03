@@ -1,6 +1,6 @@
 import type { AuthRole } from "../../domain/auth-models";
 
-// Identificadores locales de la navegación simulada, no contratos del backend.
+// Roles de la navegación móvil.
 export const roles = [
   { id: "estudiante", label: "Estudiante", href: "/estudiante" },
   { id: "profesional", label: "Profesional", href: "/profesional" },

@@ -12,10 +12,7 @@ LogBox.ignoreLogs(["[Reanimated] Reduced motion setting is enabled on this devic
 export default function RootLayout() {
   return (
     <AccessibilityPreferencesProvider port={mobileDependencies.accessibilityPreferencesPort}>
-      <NavigationSessionProvider
-        authPort={mobileDependencies.authPort}
-        demoCredentials={mobileDependencies.demoCredentials}
-      >
+      <NavigationSessionProvider authPort={mobileDependencies.authPort}>
         <StatusBar style="dark" />
         <RootNavigator />
       </NavigationSessionProvider>

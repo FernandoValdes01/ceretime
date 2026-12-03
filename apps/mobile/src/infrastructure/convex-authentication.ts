@@ -1,6 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
-import { GOOGLE_PROVIDER_ID_BY_POPULATION } from "../../../../convex/domain/auth/institutional_domain";
-import type { Role } from "../../../../convex/domain/identity/roles";
+import { GOOGLE_PROVIDER_ID_BY_POPULATION, type Role } from "../../../../convex/domain/index";
 import { isMobileAccessDenied } from "../application/access-denied";
 import type { InstitutionalAuthPort } from "../application/auth-port";
 import { UserFacingError } from "../application/user-facing-error";

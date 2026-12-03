@@ -1,7 +1,10 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { api } from "../../../../convex/_generated/api";
-import { ACCESS_NEEDS_MAX_LENGTH } from "../../../../convex/domain/requests/request";
-import { API_ERROR_MESSAGES, unauthorizedError } from "../../../../convex/domain/errors/api_error";
+import {
+  ACCESS_NEEDS_MAX_LENGTH,
+  API_ERROR_MESSAGES,
+  unauthorizedError,
+} from "../../../../convex/domain/index";
 import {
   StudentOperationError,
   type StudentPage,

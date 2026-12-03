@@ -5,7 +5,6 @@ import { act, renderHook } from "@testing-library/react-native";
 import type { StudentAreaSnapshot, StudentRequest } from "../../domain/student-area-models";
 import type { Accompaniment } from "../../domain/request-models";
 import type { StudentAreaReader } from "../../application/student-area-port";
-import { createDemoStudentAreaReader } from "../../infrastructure/demo-student-area-reader";
 import { StudentOperationError } from "../../application/student-area-port";
 import { useStudentArea } from "./use-student-area";
 
@@ -49,8 +48,6 @@ function accompaniment(id: string): Accompaniment {
   };
 }
 
-const fixtureReader = createDemoStudentAreaReader();
-
 async function snapshot({
   requests = [],
   accompaniments = [],
@@ -58,9 +55,12 @@ async function snapshot({
   readonly requests?: readonly StudentRequest[];
   readonly accompaniments?: readonly Accompaniment[];
 } = {}): Promise<StudentAreaSnapshot> {
-  const base = await fixtureReader.readStudentArea();
   return {
-    ...base,
+    student: {
+      id: "student-1",
+      displayName: "Estudiante de prueba",
+      email: "estudiante@alu.uct.cl",
+    },
     requests,
     accompaniments,
   };
@@ -105,7 +105,7 @@ test("mounted hook transitions from loading to success and tracks empty collecti
   const state = mounted.getState();
   expect(state.status).toBe("success");
   expect(state.identity.status).toBe("success");
-  expect(state.identity.data?.id).toBe("example-student-1");
+  expect(state.identity.data?.id).toBe("student-1");
   expect(state.requests.status).toBe("empty");
   expect(state.accompaniments.status).toBe("success");
   act(() => mounted.unmount());
@@ -125,19 +125,6 @@ test("a populated request collection and an empty accompaniment collection are d
   expect(mounted.getState().requests.data).toHaveLength(1);
   expect(mounted.getState().accompaniments.status).toBe("empty");
   expect(mounted.getState().accompaniments.data).toEqual([]);
-  act(() => mounted.unmount());
-});
-
-test("consumes the demo reader from infrastructure when mounted", async () => {
-  const mounted = mount(createDemoStudentAreaReader());
-
-  await settle();
-
-  const state = mounted.getState();
-  expect(state.status).toBe("success");
-  expect(state.identity.data?.id).toBe("example-student-1");
-  expect(state.requests.data[0]?.id).toBe("SOL-DEMO-001");
-  expect(state.accompaniments.data[0]?.id).toBe("accompaniments:accompaniment-demo-1");
   act(() => mounted.unmount());
 });
 

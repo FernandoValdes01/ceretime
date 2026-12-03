@@ -1,3 +1,4 @@
+import { loginAs } from "./fixtures/router-dependencies";
 import path from "node:path";
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
@@ -13,7 +14,7 @@ const roleCases = [
 describe("Navegación principal", () => {
   test("el arranque sin sesión muestra el selector de roles", async () => {
     const navigation = renderRouter(appDirectory);
-    expect(await screen.findByText("Explora la aplicación")).toBeOnTheScreen();
+    expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
     expect(navigation.getPathname()).toBe("/login");
   });
 
@@ -21,11 +22,7 @@ describe("Navegación principal", () => {
     "%s puede entrar y salir sin conservar historial protegido",
     async (label, href, title) => {
       const navigation = renderRouter(appDirectory);
-      const loginButton = await screen.findByRole("button", { name: `Entrar como ${label}` });
-      await act(async () => {
-        fireEvent.press(loginButton);
-        await Promise.resolve();
-      });
+      await loginAs(`${label}`);
       await waitFor(() => expect(screen.getByText(title)).toBeOnTheScreen());
       expect(navigation.getPathname()).toBe(href);
 
@@ -33,7 +30,7 @@ describe("Navegación principal", () => {
         fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
         await Promise.resolve();
       });
-      await waitFor(() => expect(screen.getByText("Explora la aplicación")).toBeOnTheScreen());
+      await waitFor(() => expect(screen.getByText("Ingresa a CERETI")).toBeOnTheScreen());
       expect(navigation.getPathname()).toBe("/login");
       expect(router.canGoBack()).toBe(false);
     },
@@ -41,7 +38,7 @@ describe("Navegación principal", () => {
 
   test.each(roleCases)("%s abre el centro común desde el header", async (label) => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: `Entrar como ${label}` }));
+    await loginAs(`${label}`);
     const preferencesButton = await screen.findByRole("button", {
       name: "Preferencias de accesibilidad",
     });
@@ -61,7 +58,7 @@ describe("Navegación principal", () => {
 
   test("una ruta directa al centro de preferencias sin sesión vuelve al acceso", async () => {
     const navigation = renderRouter(appDirectory, { initialUrl: "/preferencias" });
-    expect(await screen.findByText("Explora la aplicación")).toBeOnTheScreen();
+    expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
     expect(navigation.getPathname()).toBe("/login");
   });
 
@@ -69,7 +66,7 @@ describe("Navegación principal", () => {
     "un enlace directo a %s sin sesión vuelve al acceso",
     async (_label, href) => {
       const navigation = renderRouter(appDirectory, { initialUrl: href });
-      expect(await screen.findByText("Explora la aplicación")).toBeOnTheScreen();
+      expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
       expect(navigation.getPathname()).toBe("/login");
     },
   );
@@ -78,11 +75,7 @@ describe("Navegación principal", () => {
     "%s no puede navegar a las entradas de los otros roles",
     async (label, href, title) => {
       const navigation = renderRouter(appDirectory);
-      const loginButton = await screen.findByRole("button", { name: `Entrar como ${label}` });
-      await act(async () => {
-        fireEvent.press(loginButton);
-        await Promise.resolve();
-      });
+      await loginAs(`${label}`);
       await waitFor(() => expect(screen.getByText(title)).toBeOnTheScreen());
 
       for (const [, otherHref, otherTitle] of roleCases) {
@@ -105,7 +98,7 @@ describe("Navegación principal", () => {
     ["Administrador", ["Inicio", "Usuarios", "Perfil"]],
   ] as const)("%s anuncia nombre, pestaña y posición en iOS", async (role, labels) => {
     renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: `Entrar como ${role}` }));
+    await loginAs(`${role}`);
     for (const [index, label] of labels.entries()) {
       expect(
         await screen.findByLabelText(`${label}, pestaña, ${index + 1} de ${labels.length}`),
@@ -115,7 +108,7 @@ describe("Navegación principal", () => {
 
   test("las pestañas conservan nombres completos y permiten abrir los acompañamientos", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Profesional" }));
+    await loginAs("Profesional");
     expect(await screen.findByText("Solicitudes")).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText("Acompañamientos, pestaña, 3 de 4"));
     expect(await screen.findByText("Camila Muñoz")).toBeOnTheScreen();
@@ -124,7 +117,7 @@ describe("Navegación principal", () => {
 
   test("el Profesional abre el detalle de una atención desde la agenda", async () => {
     const navigation = renderRouter(appDirectory);
-    fireEvent.press(await screen.findByRole("button", { name: "Entrar como Profesional" }));
+    await loginAs("Profesional");
     fireEvent.press(
       await screen.findByRole("button", { name: "Martín Gómez, Seguimiento, 09:00" }),
     );
@@ -140,7 +133,7 @@ describe("Navegación principal", () => {
     const navigation = renderRouter(appDirectory, { initialUrl: "/no-existe" });
     expect(await screen.findByRole("header", { name: "Página no encontrada" })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Volver al inicio" }));
-    expect(await screen.findByText("Explora la aplicación")).toBeOnTheScreen();
+    expect(await screen.findByText("Ingresa a CERETI")).toBeOnTheScreen();
     expect(navigation.getPathname()).toBe("/login");
   });
 });

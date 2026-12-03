@@ -3,8 +3,8 @@
 import type {
   NoCompatibleSlotReason,
   OfficialChannel,
-} from "../../../../convex/domain/availability/official_channel";
-import type { SpaceFields } from "../../../../convex/domain/spaces/space";
+  SpaceFields,
+} from "../../../../convex/domain/index";
 import type { ModalityPreference } from "../domain/request-models";
 import type { SharedFollowUp } from "../domain/intern-accompaniment-models";
 

@@ -1,4 +1,4 @@
-import { AGENDA_TIME_ZONE } from "../../../../../convex/domain/availability/availability";
+import { AGENDA_TIME_ZONE } from "../../../../../convex/domain/index";
 
 export function formatRequestDate(value: string): string {
   // Las fechas civiles no son instantes. Los instantes se muestran en la zona de CERETI.
