@@ -3,7 +3,7 @@ import { GOOGLE_PROVIDER_ID_BY_POPULATION, type Role } from "../../../../convex/
 import { isMobileAccessDenied } from "../application/access-denied";
 import type { InstitutionalAuthPort } from "../application/auth-port";
 import { UserFacingError } from "../application/user-facing-error";
-import type { AuthRole, AuthSession } from "../domain/auth-models";
+import type { AuthSession } from "../domain/auth-models";
 import {
   MobileNetworkError,
   REQUEST_TIMEOUT_MS,
@@ -13,20 +13,6 @@ import {
 
 // El token de Convex dura 15 minutos; se reutiliza solo una parte para no pedir uno nuevo en cada llamada.
 const TOKEN_REUSE_MS = 5 * 60_000;
-
-const backendRoleByRole = {
-  estudiante: "student",
-  profesional: "professional",
-  practicante: "intern",
-  administrador: "admin",
-} as const satisfies Record<AuthRole, Role>;
-
-const roleByBackendRole = {
-  student: "estudiante",
-  professional: "profesional",
-  intern: "practicante",
-  admin: "administrador",
-} as const satisfies Record<Role, AuthRole>;
 
 export const institutionalSignInFailedMessage =
   "No pudimos iniciar sesión con tu cuenta institucional. Inténtalo de nuevo.";
@@ -157,7 +143,7 @@ export function createConvexAuthAdapter({
           id: role.email,
           displayName: session.name,
           email: role.email,
-          role: roleByBackendRole[role.role],
+          role: role.role,
           // Las asignaciones de practicantes llegan con la conexión de su área; hasta entonces no hay ninguna.
           assignedAccompaniments: [],
         },
@@ -204,7 +190,7 @@ export function createConvexAuthAdapter({
       try {
         const access = await backend.query(api.presentation.session.getDemoAccess, {});
         if (!access.enabled) return [];
-        return access.accounts.map(({ role, email }) => ({ role: roleByBackendRole[role], email }));
+        return access.accounts.map(({ role, email }) => ({ role, email }));
       } catch {
         return [];
       }
@@ -215,7 +201,7 @@ export function createConvexAuthAdapter({
       try {
         result = await authClient.$fetch("/sign-in/demo", {
           method: "POST",
-          body: { role: backendRoleByRole[role] },
+          body: { role },
         });
       } catch {
         throw new UserFacingError(demoSignInFailedMessage);

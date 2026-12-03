@@ -140,7 +140,7 @@ function AccountActions({
         label={
           busy
             ? "Habilitando…"
-            : account.status === "revoked"
+            : account.status === "disabled"
               ? "Habilitar de nuevo"
               : "Habilitar cuenta"
         }

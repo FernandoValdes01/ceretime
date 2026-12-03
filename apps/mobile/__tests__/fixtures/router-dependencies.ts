@@ -35,7 +35,7 @@ export async function loginAs(label: string) {
   const session = sessions[label];
   if (!session) throw new Error(`No hay una sesión de prueba para el rol ${label}.`);
   nextSession = session;
-  const account = session.user.role === "estudiante" ? "@alu.uct.cl" : "@uct.cl";
+  const account = session.user.role === "student" ? "@alu.uct.cl" : "@uct.cl";
   const button = await screen.findByRole("button", { name: `Continuar con cuenta ${account}` });
   await act(async () => fireEvent.press(button));
 }

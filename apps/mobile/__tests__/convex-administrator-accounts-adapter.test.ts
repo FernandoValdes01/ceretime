@@ -43,7 +43,7 @@ describe("cuentas de personal sobre Convex", () => {
 
     expect(accounts.map(({ id, status }) => [id, status])).toEqual([
       ["users:1", "enabled"],
-      ["users:2", "revoked"],
+      ["users:2", "disabled"],
     ]);
     expect(query.mock.calls[0]?.[1]).toMatchObject({ role: "professional" });
   });

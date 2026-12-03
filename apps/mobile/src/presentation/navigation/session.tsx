@@ -10,7 +10,7 @@ import {
 
 import {
   institutionalLogins,
-  type AuthRole,
+  type Role,
   type AuthSession,
   type DemoAccessAccount,
   type InstitutionalPopulation,
@@ -27,22 +27,22 @@ const institutionalSignInIncompleteMessage = `No se completó el ingreso. Puedes
 
 type NavigationSession = {
   readonly session: AuthSession | null;
-  readonly role: AuthRole | null;
+  readonly role: Role | null;
   readonly status: SessionStatus;
   readonly error: string | null;
-  readonly accessDeniedRole: AuthRole | null;
+  readonly accessDeniedRole: Role | null;
   /** Verdadero mientras la app consulta al servidor si la sesión guardada sigue vigente. */
   readonly isRestoring: boolean;
   /** Cuentas de prueba que el servidor ofrece tras el ingreso institucional; vacío cuando no hay elección pendiente. */
   readonly demoAccounts: readonly DemoAccessAccount[];
   /** Reemplaza la sesión institucional por la cuenta de prueba de ese rol. */
-  readonly signInDemo: (role: AuthRole) => Promise<boolean>;
+  readonly signInDemo: (role: Role) => Promise<boolean>;
   /** Descarta el acceso de prueba y sigue con la cuenta propia. */
   readonly continueWithOwnAccount: () => void;
   readonly signInInstitutional: (population: InstitutionalPopulation) => Promise<boolean>;
   readonly signOut: () => Promise<boolean>;
   readonly clearError: () => void;
-  readonly recordAccessDenied: (role: AuthRole) => void;
+  readonly recordAccessDenied: (role: Role) => void;
   readonly dismissAccessDenied: () => void;
 };
 
@@ -167,7 +167,7 @@ export function NavigationSessionProvider({
 
   // Un rechazo conserva la sesión propia y la elección, para reintentar o seguir con la cuenta propia.
   const signInDemo = useCallback(
-    async (demoRole: AuthRole) => {
+    async (demoRole: Role) => {
       if (activePort.current !== authPort || pendingOperation.current) return false;
       const operationId = ++operation.current;
       pendingOperation.current = "login";
@@ -231,7 +231,7 @@ export function NavigationSessionProvider({
   }, [authPort, current.session]);
 
   const clearError = useCallback(() => setState((previous) => ({ ...previous, error: null })), []);
-  const recordAccessDenied = useCallback((deniedRole: AuthRole) => {
+  const recordAccessDenied = useCallback((deniedRole: Role) => {
     setState((previous) => ({ ...previous, accessDeniedRole: deniedRole }));
   }, []);
   const dismissAccessDenied = useCallback(

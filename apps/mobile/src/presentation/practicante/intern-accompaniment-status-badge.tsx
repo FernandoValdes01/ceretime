@@ -1,19 +1,16 @@
 import { StyleSheet, View } from "react-native";
 
-import type { InternAccompanimentStatus } from "../../domain/intern-accompaniment-models";
+import { ACCOMPANIMENT_STATUS_LABELS, type AccompanimentStatus } from "../../domain/request-models";
 import { useAccessibilityColors } from "../accessibility/accessibility-preferences-provider";
 import { AppIcon } from "../components/app-icon";
-import {
-  internAccompanimentStatusLabels,
-  internAccompanimentStatusMeta,
-} from "./intern-accompaniment-formatters";
+import { internAccompanimentStatusMeta } from "./intern-accompaniment-formatters";
 import { StudentText } from "../estudiante/student-text";
 
 export function InternAccompanimentStatusBadge({
   status,
   accessible = true,
 }: {
-  readonly status: InternAccompanimentStatus;
+  readonly status: AccompanimentStatus;
   readonly accessible?: boolean;
 }) {
   const meta = internAccompanimentStatusMeta[status];
@@ -27,9 +24,7 @@ export function InternAccompanimentStatusBadge({
   return (
     <View
       accessible={accessible}
-      accessibilityLabel={
-        accessible ? `Estado: ${internAccompanimentStatusLabels[status]}` : undefined
-      }
+      accessibilityLabel={accessible ? `Estado: ${ACCOMPANIMENT_STATUS_LABELS[status]}` : undefined}
       style={[styles.badge, { backgroundColor: statusColors.background }]}
     >
       <AppIcon
@@ -40,7 +35,7 @@ export function InternAccompanimentStatusBadge({
         strokeWidth={2.2}
       />
       <StudentText accessible={false} style={[styles.text, { color: statusColors.foreground }]}>
-        {internAccompanimentStatusLabels[status]}
+        {ACCOMPANIMENT_STATUS_LABELS[status]}
       </StudentText>
     </View>
   );

@@ -11,7 +11,7 @@ import { useInternAccompaniments } from "../hooks/use-intern-accompaniments";
 import { useNavigationSession } from "../navigation/session";
 import { InternAccessDeniedNotice } from "./intern-access-denied-notice";
 import { InternAccompanimentStatusBadge } from "./intern-accompaniment-status-badge";
-import { internAccompanimentStatusLabels } from "./intern-accompaniment-formatters";
+import { ACCOMPANIMENT_STATUS_LABELS } from "../../domain/request-models";
 
 function StateMessage({
   title,
@@ -44,7 +44,7 @@ function AccompanimentCard({ accompaniment }: { readonly accompaniment: InternAc
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Acompañamiento: ${objective}. Estado: ${internAccompanimentStatusLabels[accompaniment.status]}.`}
+      accessibilityLabel={`Acompañamiento: ${objective}. Estado: ${ACCOMPANIMENT_STATUS_LABELS[accompaniment.status]}.`}
       accessibilityHint="Abre el detalle del acompañamiento"
       onPress={() =>
         router.push({

@@ -1,14 +1,8 @@
-import type { InternAccompanimentStatus } from "../../domain/intern-accompaniment-models";
+import type { AccompanimentStatus } from "../../domain/request-models";
 import type { AppIconName } from "../components/app-icon";
 
-export const internAccompanimentStatusLabels: Record<InternAccompanimentStatus, string> = {
-  active: "Activo",
-  paused: "En pausa",
-  closed: "Cerrado",
-};
-
 export const internAccompanimentStatusMeta: Record<
-  InternAccompanimentStatus,
+  AccompanimentStatus,
   {
     readonly icon: Extract<AppIconName, "circleCheck" | "clock" | "circleX">;
     readonly tone: "success" | "warning" | "muted";

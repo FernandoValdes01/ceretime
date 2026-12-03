@@ -16,7 +16,7 @@ jest.mock("../src/composition/mobile-dependencies", () => ({
 }));
 jest.mock("../src/presentation/navigation/session", () => ({
   useNavigationSession: () => ({
-    session: { user: { role: "practicante", assignedAccompaniments: mockAssignments } },
+    session: { user: { role: "intern", assignedAccompaniments: mockAssignments } },
   }),
 }));
 jest.mock("expo-router", () => {

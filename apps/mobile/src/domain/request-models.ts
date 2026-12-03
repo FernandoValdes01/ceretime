@@ -2,7 +2,7 @@ import type {
   Accompaniment as SharedAccompaniment,
   AccompanimentRequestContent,
 } from "../../../../convex/domain/index";
-export { REQUEST_STATE_LABELS } from "../../../../convex/domain/index";
+export { ACCOMPANIMENT_STATUS_LABELS, REQUEST_STATE_LABELS } from "../../../../convex/domain/index";
 export type {
   AccessNeed,
   AccompanimentStatus,
