@@ -90,14 +90,15 @@ async function requireAuthorizedProfile(
 }
 
 /**
- * Lee un acompañamiento con vista completa o minimizada según el rol.
- * El Administrador siempre recibe denegación, sin acceso general.
+ * Acompañamiento y vista que le corresponde a quien lee; deniega si no le
+ * corresponde ninguna. Lo comparten el detalle y la disponibilidad del
+ * Estudiante, para que ambas lecturas se autoricen igual.
  */
-export async function getAccompanimentDetail(
+async function readAuthorizedAccompaniment(
   store: AccompanimentReadStore,
   identity: UserIdentity | null,
   args: { readonly accompanimentId: string },
-): Promise<AccompanimentViewResult> {
+) {
   const profile = await requireAuthorizedProfile(store, identity);
 
   // Un id mal formado responde como uno inexistente: no revela cuál de los dos es.
@@ -115,7 +116,19 @@ export async function getAccompanimentDetail(
     assignments,
   });
   if (view === null) deny();
+  return { accompaniment, view };
+}
 
+/**
+ * Lee un acompañamiento con vista completa o minimizada según el rol.
+ * El Administrador siempre recibe denegación, sin acceso general.
+ */
+export async function getAccompanimentDetail(
+  store: AccompanimentReadStore,
+  identity: UserIdentity | null,
+  args: { readonly accompanimentId: string },
+): Promise<AccompanimentViewResult> {
+  const { accompaniment, view } = await readAuthorizedAccompaniment(store, identity, args);
   return projectView(accompaniment, view);
 }
 
@@ -133,18 +146,7 @@ export async function getAccompanimentStudentAvailability(
   identity: UserIdentity | null,
   args: { readonly accompanimentId: string },
 ): Promise<Doc<"requests">["generalAvailability"] | null> {
-  const profile = await requireAuthorizedProfile(store, identity);
-  const accompanimentId = store.normalizeAccompanimentId(args.accompanimentId);
-  if (accompanimentId === null) deny();
-  const accompaniment = await store.getAccompanimentById(accompanimentId);
-  if (accompaniment === null) deny();
-  const view = authorizeAccompanimentRead({
-    profile: toAuthorizableProfile(profile),
-    accompaniment: { _id: accompaniment._id, studentId: accompaniment.studentId },
-    assignments: toAuthorizableAssignments(
-      await store.findActiveAssignmentsForUser(accompanimentId, profile._id),
-    ),
-  });
+  const { accompaniment, view } = await readAuthorizedAccompaniment(store, identity, args);
   if (view !== "full") deny();
   if (accompaniment.requestId === undefined) return null;
   return await store.findRequestGeneralAvailability(accompaniment.requestId);

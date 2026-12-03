@@ -136,12 +136,20 @@ function getAvailableActions(
   }
 }
 
+// «Mis tomadas» llega de la toma más reciente a la más antigua: una solicitud con dos tomas legibles
+// (filas legacy) puede repetirse en páginas distintas, así que se conserva solo su primera aparición.
 export function mapBackendProfessionalRequests(
   responses: BackendProfessionalRequestResponses,
 ): readonly ProfessionalRequest[] {
+  const seen = new Set<string>();
+  const authorized = responses.authorized.filter((request) => {
+    if (seen.has(request._id)) return false;
+    seen.add(request._id);
+    return true;
+  });
   return [
     ...responses.open.map((request) => mapBackendProfessionalRequest(request, "open")),
-    ...responses.authorized.map((request) => mapBackendProfessionalRequest(request)),
+    ...authorized.map((request) => mapBackendProfessionalRequest(request)),
   ];
 }
 

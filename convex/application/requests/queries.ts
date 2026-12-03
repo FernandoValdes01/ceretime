@@ -107,8 +107,8 @@ export interface ListAuthorizedRequestsDeps<RequestId extends string, UserId ext
  * la más reciente a la más antigua, para que lo último que tomó quede arriba.
  * Una solicitud con dos tomas legibles (filas legacy) se emite una vez por
  * página; el cursor guarda la posición y la última solicitud emitida u
- * omitida (O(1)), sin historial lineal, y la Web omite la que ya mostró en
- * una página anterior. Cualquier otro rol recibe `unauthorized`; un tamaño de
+ * omitida (O(1)), sin historial lineal; si sus tomas caen en páginas
+ * distintas reaparece, y la Web y Mobile omiten la que ya mostraron. Cualquier otro rol recibe `unauthorized`; un tamaño de
  * página no finito es un argumento inválido y recibe `request_fields_invalid`
  * (TI2-181).
  *
