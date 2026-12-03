@@ -20,10 +20,10 @@ export function AppHeader({
 }) {
   const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const navigationSession = useOptionalNavigationSession();
-  const session = navigationSession?.session ?? null;
+  const role = navigationSession?.role;
+  const showNotices = role && role !== "administrador";
   const status = navigationSession?.status ?? "unauthenticated";
   const sessionError = navigationSession?.error;
-  const initial = session?.user.displayName.slice(0, 1).toUpperCase() ?? "C";
   const isSigningOut = status === "loading";
   const accessibilityPreferences = useOptionalAccessibilityPreferences();
   const { width, fontScale } = useWindowDimensions();
@@ -65,26 +65,6 @@ export function AppHeader({
             </Pressable>
           ) : null}
           <View style={styles.identity}>
-            <View
-              accessible
-              accessibilityLabel={`Perfil de ${session?.user.displayName ?? "usuario"}`}
-              style={[
-                styles.avatar,
-                isHighContrast && { backgroundColor: colors.muted, borderColor: colors.text },
-                {
-                  width: 34 * iconScale,
-                  height: 34 * iconScale,
-                  borderRadius: 17 * iconScale,
-                },
-              ]}
-            >
-              <StudentText
-                weight="semibold"
-                style={[styles.avatarText, isHighContrast && { color: colors.text }]}
-              >
-                {initial}
-              </StudentText>
-            </View>
             <StudentText
               numberOfLines={1}
               weight="bold"
@@ -95,22 +75,29 @@ export function AppHeader({
           </View>
         </View>
         <View style={[styles.actions, expanded && styles.expandedActions]}>
-          <Pressable
-            accessibilityHint="Las notificaciones estarán disponibles próximamente"
-            accessibilityLabel="Notificaciones"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: true }}
-            disabled
-            style={styles.logoutButton}
-          >
-            <AppIcon
-              accessible={false}
-              color={colors.primary}
-              name="bell"
-              size={22 * iconScale}
-              strokeWidth={2.1}
-            />
-          </Pressable>
+          {showNotices ? (
+            <Pressable
+              onFocus={() => setFocusedControl("notices")}
+              onBlur={() => setFocusedControl(null)}
+              accessibilityLabel="Avisos"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isSigningOut }}
+              disabled={isSigningOut}
+              onPress={() => router.navigate("/avisos")}
+              style={[
+                styles.logoutButton,
+                focusedControl === "notices" && [styles.focused, { outlineColor: colors.focus }],
+              ]}
+            >
+              <AppIcon
+                accessible={false}
+                color={colors.primary}
+                name="bell"
+                size={22 * iconScale}
+                strokeWidth={2.1}
+              />
+            </Pressable>
+          ) : null}
           {showPreferencesAction ? (
             <Pressable
               onFocus={() => setFocusedControl("preferences")}
@@ -209,18 +196,6 @@ const styles = StyleSheet.create({
   expandedIdentity: { flex: 0, width: "100%" },
   expandedActions: { width: "100%", justifyContent: "flex-end" },
   identity: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9 },
-  avatar: {
-    width: 34,
-    height: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 17,
-    backgroundColor: "#E9BFA8",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-    boxShadow: "0 1px 3px rgba(24, 44, 49, 0.2)",
-  },
-  avatarText: { color: "#704336", fontSize: 15, lineHeight: 19 },
   brand: { color: "#087D70", flexShrink: 1, fontSize: 19, letterSpacing: 1.4 },
   backButton: {
     width: 48,

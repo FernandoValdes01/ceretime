@@ -61,10 +61,12 @@ export function Action({
   label,
   onPress,
   disabled = false,
+  selected,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  selected?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const colors = useAccessibilityColors();
@@ -74,7 +76,7 @@ export function Action({
       // Este botón conserva el callback de StyleSheet, sin conversión de clases.
       cssInterop={false}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
@@ -84,10 +86,16 @@ export function Action({
         focused && [styles.focused, { outlineColor: colors.focus }],
         pressed && styles.pressed,
         disabled && styles.disabled,
-        { backgroundColor: pressed ? colors.actionPressed : colors.action },
+        selected === false
+          ? { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.action }
+          : { backgroundColor: pressed ? colors.actionPressed : colors.action },
       ]}
     >
-      <StudentText style={[styles.buttonLabel, { color: colors.surface }]}>{label}</StudentText>
+      <StudentText
+        style={[styles.buttonLabel, { color: selected === false ? colors.action : colors.surface }]}
+      >
+        {label}
+      </StudentText>
     </Pressable>
   );
 }
@@ -112,6 +120,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 52,
     minWidth: 44,
+    maxWidth: "100%",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 20,

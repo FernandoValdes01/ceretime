@@ -233,7 +233,7 @@ describe("pestaña Horarios", () => {
     renderRouter(appDirectory);
 
     await loginAs("Estudiante");
-    fireEvent.press(await routerScreen.findByLabelText("Horarios, pestaña, 3 de 4"));
+    fireEvent.press(await routerScreen.findByLabelText("Horarios, pestaña, 3 de 3"));
 
     expect((await routerScreen.findAllByRole("radio")).length).toBeGreaterThan(0);
     expect(routerScreen.getByText(/Elige el horario de tu atención/)).toBeOnTheScreen();

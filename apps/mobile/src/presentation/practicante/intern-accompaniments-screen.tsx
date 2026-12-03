@@ -89,12 +89,7 @@ export function InternAccompanimentsContent({
   }
 
   if (status === "access-denied") {
-    return (
-      <InternAccessDeniedNotice
-        backLabel="Ir a mi perfil"
-        onBack={() => router.replace("/practicante/perfil")}
-      />
-    );
+    return <InternAccessDeniedNotice />;
   }
 
   if (status === "error") {

@@ -182,6 +182,11 @@ function createRouterDependencies() {
         nextCursor: null,
       }),
     },
+    notificationsPort: {
+      list: async () => ({ page: [], continueCursor: "", isDone: true }),
+      open: jest.fn(),
+      markRead: jest.fn(),
+    },
     administratorAccountsPort: accountsPort(),
     internAccompanimentReader: {
       checksRemoteAccess: true,

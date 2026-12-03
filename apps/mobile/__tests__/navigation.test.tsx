@@ -92,13 +92,13 @@ describe("Navegación principal", () => {
   );
 
   test.each([
-    ["Estudiante", ["Inicio", "Solicitudes", "Horarios", "Perfil"]],
-    ["Profesional", ["Agenda", "Solicitudes", "Acompañamientos", "Perfil"]],
-    ["Practicante", ["Inicio", "Perfil"]],
-    ["Administrador", ["Inicio", "Usuarios", "Perfil"]],
+    ["Estudiante", ["Inicio", "Solicitudes", "Horarios"]],
+    ["Profesional", ["Agenda", "Solicitudes", "Acompañamientos"]],
+    ["Administrador", ["Inicio", "Usuarios"]],
   ] as const)("%s anuncia nombre, pestaña y posición en iOS", async (role, labels) => {
     renderRouter(appDirectory);
     await loginAs(`${role}`);
+    expect(screen.queryByRole("tab", { name: /Perfil/ })).not.toBeOnTheScreen();
     for (const [index, label] of labels.entries()) {
       expect(
         await screen.findByLabelText(`${label}, pestaña, ${index + 1} de ${labels.length}`),
@@ -106,11 +106,21 @@ describe("Navegación principal", () => {
     }
   });
 
+  test("la campana abre la bandeja de avisos", async () => {
+    const navigation = renderRouter(appDirectory);
+    await loginAs("Estudiante");
+
+    fireEvent.press(await screen.findByRole("button", { name: "Avisos" }));
+
+    expect(await screen.findByText("Todavía no tienes avisos.")).toBeOnTheScreen();
+    expect(navigation.getPathname()).toBe("/avisos");
+  });
+
   test("las pestañas conservan nombres completos y permiten abrir los acompañamientos", async () => {
     const navigation = renderRouter(appDirectory);
     await loginAs("Profesional");
     expect(await screen.findByText("Solicitudes")).toBeOnTheScreen();
-    fireEvent.press(screen.getByLabelText("Acompañamientos, pestaña, 3 de 4"));
+    fireEvent.press(screen.getByLabelText("Acompañamientos, pestaña, 3 de 3"));
     expect(await screen.findByText("Camila Muñoz")).toBeOnTheScreen();
     expect(navigation.getPathname()).toBe("/profesional/acompanamientos");
   });

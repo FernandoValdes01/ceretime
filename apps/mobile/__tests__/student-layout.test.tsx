@@ -28,7 +28,9 @@ test("habilita el retorno nativo en nueva solicitud sin título duplicado", () =
   });
 });
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock("expo-router", () => ({
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn() },
+}));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
 
 function StudentSession() {
@@ -59,6 +61,8 @@ test("el inicio impide navegar durante el cierre de sesión y recupera las accio
     fireEvent.press(screen.getByRole("button", { name: label }));
     expect(router.push).toHaveBeenLastCalledWith(destination);
   }
+  fireEvent.press(screen.getByRole("button", { name: "Avisos" }));
+  expect(router.navigate).toHaveBeenCalledWith("/avisos");
   jest.mocked(router.push).mockClear();
   fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
   expect(screen.getByRole("progressbar", { name: "Cerrando sesión" })).toBeOnTheScreen();

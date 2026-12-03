@@ -1,3 +1,4 @@
+import { createConvexNotificationsAdapter } from "../infrastructure/convex-notifications-adapter";
 import { createConvexStudentAvailabilityAdapter } from "../infrastructure/convex-student-availability-adapter";
 import { createConvexProfessionalAgendaReader } from "../infrastructure/convex-professional-agenda-reader";
 import type { StudentIdentity } from "../domain/student-area-models";
@@ -49,6 +50,7 @@ function createDataDependencies() {
   const client = lazyConvexClient();
   const professionalAccompanimentReader = createConvexProfessionalAccompanimentReader(client);
   return {
+    notificationsPort: createConvexNotificationsAdapter(client),
     studentAvailabilityPort: createConvexStudentAvailabilityAdapter(client),
     studentAreaReader: createSessionStudentAreaReader(client),
     createStudentAreaReader: ({ id, displayName, email }: StudentIdentity) =>

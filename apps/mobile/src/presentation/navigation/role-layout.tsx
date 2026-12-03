@@ -6,7 +6,7 @@ import {
   useRoleTabScreenOptions,
 } from "./role-tabs";
 
-// Pestañas del Administrador: inicio, usuarios y perfil.
+// Pestañas del Administrador: inicio y usuarios.
 export default function RoleLayout() {
   const screenOptions = useRoleTabScreenOptions();
 
@@ -16,7 +16,7 @@ export default function RoleLayout() {
         name="index"
         options={{
           title: "Inicio",
-          tabBarAccessibilityLabel: roleTabAccessibilityLabel("Inicio", 1, 3),
+          tabBarAccessibilityLabel: roleTabAccessibilityLabel("Inicio", 1, 2),
           tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="house" />,
         }}
       />
@@ -24,16 +24,8 @@ export default function RoleLayout() {
         name="usuarios"
         options={{
           title: "Usuarios",
-          tabBarAccessibilityLabel: roleTabAccessibilityLabel("Usuarios", 2, 3),
+          tabBarAccessibilityLabel: roleTabAccessibilityLabel("Usuarios", 2, 2),
           tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="users" />,
-        }}
-      />
-      <Tabs.Screen
-        name="perfil"
-        options={{
-          title: "Perfil",
-          tabBarAccessibilityLabel: roleTabAccessibilityLabel("Perfil", 3, 3),
-          tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="user" />,
         }}
       />
     </Tabs>

@@ -27,7 +27,7 @@ export default function ProfessionalLayout() {
               name="(agenda)"
               options={{
                 title: "Agenda",
-                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Agenda", 1, 4),
+                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Agenda", 1, 3),
                 tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="calendar" />,
               }}
             />
@@ -35,7 +35,7 @@ export default function ProfessionalLayout() {
               name="estudiantes"
               options={{
                 title: "Solicitudes",
-                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Solicitudes", 2, 4),
+                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Solicitudes", 2, 3),
                 tabBarIcon: ({ color }) => (
                   <RoleTabIcon color={String(color)} name="clipboardList" />
                 ),
@@ -46,16 +46,8 @@ export default function ProfessionalLayout() {
               name="acompanamientos"
               options={{
                 title: "Acompañamientos",
-                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Acompañamientos", 3, 4),
+                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Acompañamientos", 3, 3),
                 tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="users" />,
-              }}
-            />
-            <Tabs.Screen
-              name="perfil"
-              options={{
-                title: "Perfil",
-                tabBarAccessibilityLabel: roleTabAccessibilityLabel("Perfil", 4, 4),
-                tabBarIcon: ({ color }) => <RoleTabIcon color={String(color)} name="user" />,
               }}
             />
           </Tabs>
