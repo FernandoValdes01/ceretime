@@ -29,7 +29,7 @@ import {
   requestStore,
 } from "../infrastructure/requests/repository";
 import { roleUnion } from "../infrastructure/validators";
-import { seedShowcase } from "./demoShowcase";
+import { seedInternFollowUpHistory, seedShowcase } from "./demoShowcase";
 import { fictitiousRequestSubmission } from "./fictitiousSubmission";
 
 /**
@@ -73,10 +73,16 @@ export const load = internalAction({
     accounts: v.number(),
     datasetLoaded: v.boolean(),
     showcaseLoaded: v.boolean(),
+    internHistoryLoaded: v.boolean(),
   }),
   handler: async (
     ctx,
-  ): Promise<{ accounts: number; datasetLoaded: boolean; showcaseLoaded: boolean }> => {
+  ): Promise<{
+    accounts: number;
+    datasetLoaded: boolean;
+    showcaseLoaded: boolean;
+    internHistoryLoaded: boolean;
+  }> => {
     enabledOrThrow();
     const adapter = (await createAuth(ctx).$context).internalAdapter;
 
@@ -110,10 +116,11 @@ export const load = internalAction({
       accounts.push({ role: account.role, tokenIdentifier: `${env.CONVEX_SITE_URL}|${userId}` });
     }
 
-    const loaded: { datasetLoaded: boolean; showcaseLoaded: boolean } = await ctx.runMutation(
-      internal.operations.demoAccess.seed,
-      { accounts },
-    );
+    const loaded: {
+      datasetLoaded: boolean;
+      showcaseLoaded: boolean;
+      internHistoryLoaded: boolean;
+    } = await ctx.runMutation(internal.operations.demoAccess.seed, { accounts });
     return { accounts: accounts.length, ...loaded };
   },
 });
@@ -369,6 +376,7 @@ async function seedDataset(
 const seedResultValidator = v.object({
   datasetLoaded: v.boolean(),
   showcaseLoaded: v.boolean(),
+  internHistoryLoaded: v.boolean(),
 });
 
 export const seed = internalMutation({
@@ -418,7 +426,13 @@ export const seed = internalMutation({
       },
       reportHistory: env.TEST_SEEDS_ENABLED === "true",
     });
-    return { datasetLoaded, showcaseLoaded };
+    const internHistoryLoaded = await seedInternFollowUpHistory(ctx, {
+      professionalToken,
+      professionalId,
+      spaceId: space._id,
+      supportStudentEmail: SUPPORT_STUDENTS.accepted.email,
+    });
+    return { datasetLoaded, showcaseLoaded, internHistoryLoaded };
   },
 });
 
