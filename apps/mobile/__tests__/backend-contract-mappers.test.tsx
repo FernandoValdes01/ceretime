@@ -10,10 +10,8 @@ import {
   mapBackendStudentRequest,
   mapCreatedRequestToReceipt,
   mapProfessionalActionToContract,
-  mapStudentSubmissionToCreateRequest,
 } from "../src/infrastructure/backend-contract-mappers";
 import { toMobileOperationError } from "../src/presentation/to-mobile-operation-error";
-import type { SubmitStudentRequestCommand } from "../src/domain/student-area-models";
 
 const requestId = "SOL-DEMO-001" as Id<"requests">;
 const studentId = "users:student-demo-1" as Id<"users">;
@@ -27,16 +25,16 @@ const backendRequest: BackendStudentRequest = {
 };
 
 describe("adaptadores de contratos TI2 para Mobile", () => {
-  it("mapea nombres, estados y fechas del contrato a la vista de Mobile", () => {
+  it("mapea identificadores y fechas del contrato a la vista de Mobile", () => {
     expect(mapBackendStudentRequest(backendRequest)).toEqual({
       id: "SOL-DEMO-001",
-      status: "awaitingInformationOrAcceptance",
+      status: "awaiting_information_or_acceptance",
       createdAt: "2026-09-15T15:30:00.000Z",
       accessNeeds: "Comunicación escrita",
     });
   });
 
-  it("conserva únicamente los campos que TI2 expone en el acompañamiento", () => {
+  it("conserva los campos del acompañamiento y su solicitud de origen", () => {
     const accompaniment: BackendStudentAccompaniment = {
       _id: "accompaniments:demo-1" as Id<"accompaniments">,
       studentId,
@@ -44,56 +42,17 @@ describe("adaptadores de contratos TI2 para Mobile", () => {
       objective: "Participar en actividades académicas",
       accessNeeds: "Comunicación escrita",
       referenceCode: "CER-7KQ2-M9XD",
+      requestId,
       view: "full",
     };
 
-    expect(mapBackendStudentAccompaniment(accompaniment)).toEqual({
+    expect(mapBackendStudentAccompaniment(accompaniment)).toStrictEqual({
       id: "accompaniments:demo-1",
       status: "active",
       objective: "Participar en actividades académicas",
       accessNeeds: "Comunicación escrita",
-      view: "full",
+      requestId: "SOL-DEMO-001",
     });
-  });
-
-  it("mapea el formulario al único dato aceptado por createRequest y enumera lo omitido", () => {
-    const command: SubmitStudentRequestCommand = {
-      needSummary: "Participar en las evaluaciones",
-      expectedOutcome: "Planificar apoyos accesibles",
-      accessNeeds: [{ id: "written", label: "Comunicación escrita" }],
-      otherAccessNeed: "Material digital",
-      generalAvailability: { preferredWeekdays: [2] },
-      modalityPreference: "online",
-      preferredAccessibleInformationChannel: "Correo accesible",
-    };
-
-    expect(mapStudentSubmissionToCreateRequest(command)).toEqual({
-      args: { accessNeeds: "Comunicación escrita\nMaterial digital" },
-      omittedFields: [
-        "needSummary",
-        "expectedOutcome",
-        "generalAvailability",
-        "modalityPreference",
-        "preferredAccessibleInformationChannel",
-      ],
-    });
-  });
-
-  it("rechaza necesidades vacías o sobre el máximo del contrato antes del envío", () => {
-    const command: SubmitStudentRequestCommand = {
-      needSummary: "Participar en clases",
-      expectedOutcome: "Acordar apoyos",
-      accessNeeds: [],
-      generalAvailability: { preferredWeekdays: [1] },
-      modalityPreference: "online",
-      preferredAccessibleInformationChannel: "Correo accesible",
-    };
-    expect(() => mapStudentSubmissionToCreateRequest(command)).toThrow(
-      "Se requiere describir la necesidad de acceso",
-    );
-    expect(() =>
-      mapStudentSubmissionToCreateRequest({ ...command, otherAccessNeed: "a".repeat(2001) }),
-    ).toThrow("La necesidad de acceso supera el máximo permitido (2000 caracteres)");
   });
 
   it("convierte la respuesta pública de creación al recibo que espera el formulario", () => {

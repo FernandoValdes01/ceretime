@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 
-import type { RequestStatus } from "@/domain/request-models";
+import type { RequestState } from "@/domain/request-models";
 import {
   getStudentRequestStatusPresentation,
   StudentRequestStatusIndicator,
@@ -21,13 +21,13 @@ jest.mock("lucide-react-native", () => {
 
 const statusCases = [
   ["received", "Recibida", "arrowDown"],
-  ["underReview", "En revisión", "clock"],
-  ["awaitingInformationOrAcceptance", "Esperando información o aceptación", "alert"],
+  ["under_review", "En revisión", "clock"],
+  ["awaiting_information_or_acceptance", "Esperando información o aceptación", "alert"],
   ["accepted", "Aceptada", "circleCheck"],
   ["referred", "Derivada", "arrowRight"],
-  ["closedWithoutAccompaniment", "Cerrada sin acompañamiento", "circleX"],
+  ["closed_without_accompaniment", "Cerrada sin acompañamiento", "circleX"],
   ["cancelled", "Cancelada", "minus"],
-] as const satisfies readonly (readonly [RequestStatus, string, string])[];
+] as const satisfies readonly (readonly [RequestState, string, string])[];
 
 describe("Estado accesible de la solicitud", () => {
   test.each(statusCases)("presenta %s como texto y señal gráfica", (status, label, icon) => {

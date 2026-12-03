@@ -131,12 +131,6 @@ export default function StudentRequestDetailScreen() {
           <DetailField label="Referencia" value={request.id} />
           <StudentRequestStatusIndicator status={request.status} />
           <DetailField label="Fecha de envío" value={formatRequestDate(request.createdAt)} />
-          {request.updatedAt ? (
-            <DetailField
-              label="Última actualización"
-              value={formatRequestDate(request.updatedAt)}
-            />
-          ) : null}
           {request.needSummary ? (
             <DetailField label="Necesidad" value={request.needSummary} />
           ) : null}

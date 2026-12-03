@@ -1,5 +1,1 @@
-import { AdministratorUsersScreen } from "../../../../src/presentation/administrador/administrator-users-screen";
-
-export default function AdministratorUsers() {
-  return <AdministratorUsersScreen />;
-}
+export { AdministratorUsersScreen as default } from "../../../../src/presentation/administrador/administrator-users-screen";

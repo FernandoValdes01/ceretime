@@ -68,7 +68,7 @@ export function createConvexStudentAreaReader({
       const listed = await readAllPages((paginationOpts) =>
         client.query(api.presentation.requests.listOwnRequests, { paginationOpts }),
       );
-      // El listado no trae el intercambio con el profesional ni la razón de cierre: solo el detalle.
+      // El listado no trae el contenido ni el intercambio con el profesional: solo el detalle.
       return await mapInBatches(
         listed,
         MAX_CONCURRENT_DETAIL_READS,
@@ -76,16 +76,7 @@ export function createConvexStudentAreaReader({
           const detail = await client.query(api.presentation.requests.getRequest, {
             requestId: row._id,
           });
-          return {
-            ...mapStudentRequestDetail(detail),
-            ...(detail.informationRequest === undefined
-              ? {}
-              : { informationRequest: detail.informationRequest }),
-            ...(detail.informationResponse === undefined
-              ? {}
-              : { informationResponse: detail.informationResponse }),
-            ...(detail.closureReason === undefined ? {} : { closureReason: detail.closureReason }),
-          };
+          return mapStudentRequestDetail(detail);
         },
       );
     } catch (error) {

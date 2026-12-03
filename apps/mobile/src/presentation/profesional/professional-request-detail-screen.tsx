@@ -155,8 +155,8 @@ function RequestDetail({
   // Al pasar a revisión, el foco va al mensaje de éxito para que el lector de pantalla lo anuncie.
   useEffect(() => {
     if (
-      previousStatus.current !== "underReview" &&
-      request.status === "underReview" &&
+      previousStatus.current !== "under_review" &&
+      request.status === "under_review" &&
       requestFeedback.status === "success" &&
       successFeedbackRef.current
     ) {
@@ -197,12 +197,12 @@ function RequestDetail({
         <View style={styles.identityRow}>
           <View style={styles.studentAvatar}>
             <StudentText weight="semibold" style={styles.studentAvatarText}>
-              {(request.studentName ?? "E").slice(0, 1)}
+              E
             </StudentText>
           </View>
           <View style={styles.identityCopy}>
             <StudentText weight="bold" style={styles.studentName}>
-              {request.studentName ?? "Estudiante"}
+              Estudiante
             </StudentText>
             <StudentText style={styles.dateText}>
               Recibida el {formatRequestDate(request.createdAt)}
@@ -313,7 +313,7 @@ function RequestDetail({
         </View>
       ) : null}
 
-      {request.status === "underReview" &&
+      {request.status === "under_review" &&
       requestFeedback.status === "success" &&
       requestFeedback.message ? (
         <View
@@ -378,9 +378,6 @@ function AccompanimentCard({ request }: { readonly request: ProfessionalRequest 
           })
         }
       />
-      {accompaniment.createdAt ? (
-        <DetailRow label="Creado el" value={formatRequestDate(accompaniment.createdAt)} />
-      ) : null}
     </View>
   );
 }

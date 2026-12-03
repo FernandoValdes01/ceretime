@@ -29,7 +29,6 @@ function request(id: string): StudentRequest {
     id,
     status: "received",
     createdAt: "2026-08-10T15:00:00.000Z",
-    updatedAt: "2026-08-10T15:00:00.000Z",
     needSummary: "Necesidad ficticia",
     expectedOutcome: "Resultado ficticio",
     accessNeeds: "",
@@ -44,7 +43,8 @@ function accompaniment(id: string): Accompaniment {
     id,
     requestId: "request-1",
     status: "active",
-    createdAt: "2026-08-12T15:00:00.000Z",
+    objective: "Objetivo ficticio",
+    accessNeeds: "Necesidad ficticia",
   };
 }
 

@@ -8,7 +8,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { ProfessionalAccompaniment } from "@/domain/professional-accompaniment-models";
 import { mobileDependencies } from "@/composition/mobile-dependencies";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { useProfessionalAccompaniment } from "@/presentation/hooks/use-professional-accompaniment";
 import { ProfessionalAccompanimentStatusBadge } from "./professional-accompaniment-status-badge";
 import { AppHeader } from "@/presentation/components/app-header";
@@ -165,11 +164,7 @@ function ProfessionalAccompanimentDetailRouteContent() {
 }
 
 export function ProfessionalAccompanimentDetailScreen() {
-  return (
-    <RoleGuard requiredRole="profesional">
-      <ProfessionalAccompanimentDetailRouteContent />
-    </RoleGuard>
-  );
+  return <ProfessionalAccompanimentDetailRouteContent />;
 }
 
 const styles = StyleSheet.create({
