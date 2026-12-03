@@ -25,6 +25,22 @@
       "rules": {
         "jsx-a11y/alt-text": "error"
       }
+    },
+    {
+      "files": ["apps/mobile/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/convex/domain/*/**"],
+                "message": "Mobile importa el dominio solo desde convex/domain/index, el contrato que TI2 publica para los clientes."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "env": {

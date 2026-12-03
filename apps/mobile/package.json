@@ -67,6 +67,9 @@
       "^lucide-react-native/icons/.*$": "<rootDir>/__mocks__/lucide-react-native.tsx",
       "^expo($|/.*)": "<rootDir>/node_modules/expo$1"
     },
+    "modulePaths": [
+      "<rootDir>/node_modules"
+    ],
     "preset": "jest-expo",
     "resolver": "react-native-worklets/jest/resolver",
     "setupFilesAfterEnv": [

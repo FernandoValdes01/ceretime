@@ -1,4 +1,4 @@
-import { API_ERROR_MESSAGES, isApiErrorCode } from "../../../../convex/domain/errors/api_error";
+import { API_ERROR_MESSAGES, isApiErrorCode } from "../../../../convex/domain/index";
 import { UserFacingError } from "../application/user-facing-error";
 
 function isRecord(value: unknown): value is Record<string, unknown> {

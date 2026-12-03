@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, TextInput, View } from "react-native";
-import { REQUEST_RESPONSE_MAX_LENGTH } from "../../../../../convex/domain/requests/request";
+import { REQUEST_RESPONSE_MAX_LENGTH } from "../../../../../convex/domain/index";
 import type { StudentRequest } from "@/domain/student-area-models";
 import {
   StudentRequestActionError,

@@ -1,6 +1,8 @@
-import { addCivilDays } from "../../../../../convex/domain/calendar/civil_days";
-import { AGENDA_TIME_ZONE } from "../../../../../convex/domain/availability/availability";
-import type { SpaceFields } from "../../../../../convex/domain/spaces/space";
+import {
+  addCivilDays,
+  AGENDA_TIME_ZONE,
+  type SpaceFields,
+} from "../../../../../convex/domain/index";
 import type { AvailableSlot } from "../../application/student-availability-port";
 
 const dayFormat = new Intl.DateTimeFormat("es-CL", {

@@ -5,7 +5,7 @@ import {
   INFORMATION_CHANNEL_MAX_LENGTH,
   REQUEST_TEXT_MAX_LENGTH,
   toStoredAccessNeeds,
-} from "../../../../../convex/domain/requests/request";
+} from "../../../../../convex/domain/index";
 import type { AccessNeed } from "@/domain/request-models";
 
 export interface RequestFormValues {

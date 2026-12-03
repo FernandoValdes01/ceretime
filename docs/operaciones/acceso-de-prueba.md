@@ -66,7 +66,7 @@ Con el código de esta función ya desplegado, crea las cuentas y los datos. El 
 bunx convex run operations/demoAccess:load --env-file $HOME\ceretime-prod.env
 ```
 
-Por último, en GitHub → Settings → Secrets and variables → Actions → Variables, crea `VITE_DEMO_LOGIN` con el valor `true` y vuelve a ejecutar el workflow de la imagen Web en `main`, para que cada pestaña tenga su propia sesión. Sin ese paso, el acceso de prueba funciona, pero las pestañas comparten una sola sesión.
+Por último, en GitHub → Settings → Secrets and variables → Actions → Variables, crea `VITE_DEMO_LOGIN` con el valor `true` y vuelve a ejecutar el job `Desplegar Production en Kubero` del último run de `CI` en `main`, para que cada pestaña tenga su propia sesión. Sin ese paso, el acceso de prueba funciona, pero las pestañas comparten una sola sesión.
 
 Si el deployment tiene configurado el remitente de correo, define `EMAIL_ALLOWED_RECIPIENTS` con una dirección del equipo mientras dure la demostración: así ningún aviso sale a los correos ficticios `demo.*`.
 

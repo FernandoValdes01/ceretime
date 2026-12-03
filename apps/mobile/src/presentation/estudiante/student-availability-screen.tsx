@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { MAX_APPOINTMENT_PROFESSIONALS } from "../../../../../convex/domain/appointments/participants";
+import { MAX_APPOINTMENT_PROFESSIONALS } from "../../../../../convex/domain/index";
 import type { ProfessionalAccompaniment } from "@/domain/professional-accompaniment-models";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";

@@ -116,100 +116,8 @@ jobs:
       - name: Ejecutar pruebas del backend
         run: bun run test:convex
 
-  vercel-preview:
-    name: Desplegar Web Preview
-    if: >-
-      github.event_name == 'pull_request' &&
-      (github.event.action == 'opened' || github.event.action == 'synchronize' ||
-       github.event.action == 'reopened' || github.event.action == 'ready_for_review' ||
-       (github.event.action == 'edited' && github.event.changes.base)) &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    needs:
-      - lint-and-format
-      - mobile
-      - web
-      - backend
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    concurrency:
-      group: vercel-preview-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-    steps:
-      - name: Descargar el repositorio
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Registrar el commit construido
-        id: checkout-sha
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Instalar Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
-
-      - name: Instalar Vercel CLI
-        run: npm install --global vercel@latest
-
-      - name: Obtener configuración Preview de Vercel
-        run: vercel pull --yes --environment=preview --git-branch="$GITHUB_HEAD_REF" --token="$VERCEL_TOKEN"
-
-      - name: Construir Web Preview
-        run: vercel build --token="$VERCEL_TOKEN"
-
-      - name: Desplegar Web Preview
-        id: deploy
-        run: |
-          url="$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Publicar URL de Preview en la PR
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
-        env:
-          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PREVIEW_BUILD_SHA: ${{ steps.checkout-sha.outputs.sha }}
-        with:
-          script: |
-            const marker = '<!-- ceretime-vercel-preview -->';
-            const body = `${marker}\nPreview Web: ${process.env.PREVIEW_URL}\n\nCommit de la PR: ${process.env.PR_HEAD_SHA}\nCommit construido: ${process.env.PREVIEW_BUILD_SHA}`;
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
-            if (pr.state !== 'open' || pr.head.sha !== process.env.PR_HEAD_SHA ||
-                pr.base.sha !== process.env.PR_BASE_SHA || pr.base.ref !== process.env.PR_BASE_REF) {
-              core.info('Preview obsoleto: se conserva el comentario vigente.');
-              return;
-            }
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner, repo, issue_number, per_page: 100,
-            });
-            const { data: latest } = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
-            if (latest.state !== 'open' || latest.head.sha !== process.env.PR_HEAD_SHA ||
-                latest.base.sha !== process.env.PR_BASE_SHA || latest.base.ref !== process.env.PR_BASE_REF) {
-              core.info('La PR cambió durante la publicación de Preview.');
-              return;
-            }
-            const previous = comments.find((comment) =>
-              comment.user?.type === 'Bot' && comment.body?.includes(marker),
-            );
-            if (previous) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body });
-            } else {
-              await github.rest.issues.createComment({ owner, repo, issue_number, body });
-            }
-
-  vercel-production:
-    name: Desplegar Web Production
+  production:
+    name: Desplegar Production en Kubero
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
       - lint-and-format
@@ -219,33 +127,18 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: write
+    # Un despliegue a la vez y sin cancelar: cortar uno a medias podría dejar
+    # Convex actualizado sin la imagen Web que lo acompaña.
     concurrency:
-      group: vercel-production
+      group: production
       cancel-in-progress: false
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Instalar Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
-
-      - name: Instalar Vercel CLI
-        run: npm install --global vercel@latest
-
-      - name: Obtener configuración Production de Vercel
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-
-      - name: Construir Web Production
-        run: vercel build --prod --token="$VERCEL_TOKEN"
-
       - name: Comprobar que Production corresponde al main vigente
-        id: production-target
+        id: current-main
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
@@ -254,8 +147,71 @@ jobs:
             if (!current) core.summary.addRaw('Production omitida: este run valida un commit anterior de main.').write();
             return current;
 
-      - name: Desplegar Web Production
-        if: steps.production-target.outputs.result == 'true'
+      - name: Instalar Bun
+        if: steps.current-main.outputs.result == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Instalar dependencias
+        if: steps.current-main.outputs.result == 'true'
+        run: bun install --frozen-lockfile
+
+      # Producción usa la instancia propia de Convex en Kubero. El destino sale
+      # de `VITE_CONVEX_URL`, así las funciones llegan al mismo backend que usa
+      # la imagen Web construida a continuación.
+      - name: Desplegar funciones de Convex
+        if: steps.current-main.outputs.result == 'true'
+        env:
+          CONVEX_SELF_HOSTED_URL: ${{ vars.VITE_CONVEX_URL }}
+          CONVEX_SELF_HOSTED_ADMIN_KEY: ${{ secrets.CONVEX_SELF_HOSTED_ADMIN_KEY }}
         run: |
-          url="$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
-          echo "Production: $url" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$CONVEX_SELF_HOSTED_URL" ] || [ -z "$CONVEX_SELF_HOSTED_ADMIN_KEY" ]; then
+            echo "::error::Faltan la variable VITE_CONVEX_URL o el secret CONVEX_SELF_HOSTED_ADMIN_KEY."
+            exit 1
+          fi
+          bunx convex deploy
+
+      - name: Iniciar sesión en GitHub Container Registry
+        if: steps.current-main.outputs.result == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Owner del registro en minúsculas
+        if: steps.current-main.outputs.result == 'true'
+        id: owner
+        run: echo "lc=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Construir y publicar imagen Web
+        if: steps.current-main.outputs.result == 'true'
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          build-args: |
+            VITE_CONVEX_URL=${{ vars.VITE_CONVEX_URL }}
+            VITE_CONVEX_SITE_URL=${{ vars.VITE_CONVEX_SITE_URL }}
+            VITE_SITE_URL=${{ vars.VITE_SITE_URL }}
+            VITE_DEMO_LOGIN=${{ vars.VITE_DEMO_LOGIN }}
+          tags: ghcr.io/${{ steps.owner.outputs.lc }}/ceretime:latest
+
+      # 401: token inválido o vencido; 403: sin permisos en el pipeline;
+      # 404: el pipeline o la app no coinciden. Cualquiera deja la Web sin la
+      # imagen nueva, así que el job falla.
+      - name: Reiniciar la Web en Kubero
+        if: steps.current-main.outputs.result == 'true'
+        env:
+          KUBERO_TOKEN: ${{ secrets.KUBERO_TOKEN }}
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" -X GET \
+            "https://kubero.inf.uct.cl/api/apps/ceretime/production/ceretime/restart" \
+            -H "Authorization: Bearer $KUBERO_TOKEN")
+          echo "Kubero respondió $code."
+          if [ "$code" != "200" ]; then
+            echo "::error::Kubero no aceptó el reinicio (HTTP $code)."
+            exit 1
+          fi

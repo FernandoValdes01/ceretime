@@ -1,4 +1,4 @@
-import type { AccompanimentStatus } from "../../../../convex/domain/accompaniments/accompaniment";
+import type { AccompanimentStatus } from "../../../../convex/domain/index";
 
 export type InternAccompanimentStatus = AccompanimentStatus;
 

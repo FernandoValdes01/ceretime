@@ -51,7 +51,7 @@ export const POPULATION_LOGINS: readonly PopulationLogin[] = [
  * del deployment, así que el login siempre vuelve a ese origen. Con
  * `siteUrl` (el `VITE_SITE_URL` del entorno) el retorno es absoluto y vuelve
  * a la SPA de ese entorno, por ejemplo localhost, aunque `SITE_URL` apunte a
- * Vercel; Better Auth solo lo acepta si es un origen de confianza del
+ * producción; Better Auth solo lo acepta si es un origen de confianza del
  * deployment. Sin `siteUrl` o con un valor inválido se conserva la ruta
  * relativa.
  */
