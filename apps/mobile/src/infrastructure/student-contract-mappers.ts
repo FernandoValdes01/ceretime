@@ -18,10 +18,7 @@ import {
 } from "./backend-contract-mappers";
 
 // Se reutilizan las conversiones compartidas sin modificar el módulo que mantiene Fernando.
-export {
-  mapCreatedRequestToReceipt,
-  mapStudentSubmissionToCreateRequest,
-} from "./backend-contract-mappers";
+export { mapCreatedRequestToReceipt } from "./backend-contract-mappers";
 
 /** Tipos derivados de las cinco operaciones públicas, sin crear un cliente Convex. */
 export type StudentContractOperations = {

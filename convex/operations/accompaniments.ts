@@ -41,7 +41,7 @@ import { notificationEventRecorder } from "../infrastructure/notifications/repos
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import { accompanimentStatusUnion, assignmentRoleUnion } from "../infrastructure/validators";
 import { identityFromTokenIdentifier } from "../application/audit/identity";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Operaciones internas de lectura auditada de notas internas (TI2-176).

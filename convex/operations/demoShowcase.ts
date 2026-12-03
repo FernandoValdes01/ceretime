@@ -62,7 +62,8 @@ import {
   requestStore,
 } from "../infrastructure/requests/repository";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
+import { fictitiousRequestSubmission } from "./fictitiousSubmission";
 
 /**
  * Muestra de la demo: estados distintos en cada vista de los cuatro roles.
@@ -320,7 +321,10 @@ export async function seedShowcase(ctx: MutationCtx, accounts: ShowcaseAccounts)
 
   const register = async (tokenIdentifier: string, accessNeeds: string) => {
     const request = succeeded(
-      await registerRequest(deps.requests, { tokenIdentifier, submission: { accessNeeds } }),
+      await registerRequest(deps.requests, {
+        tokenIdentifier,
+        submission: fictitiousRequestSubmission(accessNeeds),
+      }),
     );
     await audited(tokenIdentifier, "request:created", "request", request._id);
     return request;

@@ -5,6 +5,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { ACCESS_NEEDS_MAX_LENGTH } from "../domain/requests/request";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -274,12 +275,13 @@ test("registro valida la necesidad de acceso sin crear nada inválido", async ()
   const asStudent = t.withIdentity(identityFor("ti10-est-8", "ti10-est-8@alu.uct.cl"));
 
   await expect(
-    asStudent.action(api.presentation.requests.createRequest, { accessNeeds: "   " }),
+    asStudent.action(api.presentation.requests.createRequest, fictitiousRequestSubmission("   ")),
   ).rejects.toThrow("necesidad");
 
   await expect(
-    asStudent.action(api.presentation.requests.createRequest, {
-      accessNeeds: "x".repeat(ACCESS_NEEDS_MAX_LENGTH + 1),
-    }),
+    asStudent.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("x".repeat(ACCESS_NEEDS_MAX_LENGTH + 1)),
+    ),
   ).rejects.toThrow("máximo");
 });

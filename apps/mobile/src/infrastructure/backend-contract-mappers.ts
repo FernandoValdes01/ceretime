@@ -3,7 +3,6 @@ import type {
   StudentAreaSnapshot,
   StudentRequest,
   StudentRequestSubmissionReceipt,
-  SubmitStudentRequestCommand,
 } from "../domain/student-area-models";
 import type { Accompaniment } from "../domain/request-models";
 import type {
@@ -11,7 +10,6 @@ import type {
   ProfessionalRequestAction,
   ProfessionalActionDetails,
 } from "../domain/professional-review-models";
-import { ACCESS_NEEDS_MAX_LENGTH } from "./backend-contracts";
 import type {
   AcceptRequestArgs,
   BackendAuthorizedRequest,
@@ -20,7 +18,6 @@ import type {
   BackendStudentAccompaniment,
   BackendStudentRequest,
   BackendTakenRequest,
-  CreateRequestArgs,
   RequestAdditionalInformationArgs,
   TakeRequestArgs,
 } from "./backend-contracts";
@@ -146,40 +143,6 @@ export function mapBackendProfessionalRequests(
     ...responses.open.map((request) => mapBackendProfessionalRequest(request, "open")),
     ...responses.authorized.map((request) => mapBackendProfessionalRequest(request)),
   ];
-}
-
-// El backend de TI2 hoy solo recibe `accessNeeds`; `omittedFields` deja explícito lo que el formulario
-// captura pero aún no se envía, y las pruebas lo fijan para detectar cuando el contrato crezca.
-export function mapStudentSubmissionToCreateRequest(command: SubmitStudentRequestCommand): {
-  // Forma anterior de `createRequest`: solo el texto unido (TI2-141 la conserva).
-  readonly args: CreateRequestArgs & { readonly accessNeeds: string };
-  readonly omittedFields: readonly string[];
-} {
-  const accessNeeds = [
-    ...command.accessNeeds.map((need) => need.label.trim()),
-    command.otherAccessNeed?.trim(),
-  ].filter((need): need is string => Boolean(need));
-  const accessNeedsText = accessNeeds.join("\n");
-  if (!accessNeedsText.trim()) {
-    throw new Error("Se requiere describir la necesidad de acceso");
-  }
-  if (accessNeedsText.length > ACCESS_NEEDS_MAX_LENGTH) {
-    throw new Error(
-      `La necesidad de acceso supera el máximo permitido (${ACCESS_NEEDS_MAX_LENGTH} caracteres)`,
-    );
-  }
-
-  // TI2 solo recibe accessNeeds; el resto del formulario queda fuera del contrato actual.
-  return {
-    args: { accessNeeds: accessNeedsText },
-    omittedFields: [
-      "needSummary",
-      "expectedOutcome",
-      "generalAvailability",
-      "modalityPreference",
-      "preferredAccessibleInformationChannel",
-    ],
-  };
 }
 
 export function mapCreatedRequestToReceipt(

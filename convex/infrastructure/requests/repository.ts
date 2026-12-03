@@ -250,8 +250,6 @@ export function requestStore(ctx: MutationCtx) {
       }),
     setIncomingReferral: (requestId: Id<"requests">, referral: IncomingReferral<Id<"users">>) =>
       setIncomingReferral(ctx, requestId, referral),
-    registerLegacy: (studentId: Id<"users">, accessNeeds: string) =>
-      insertReceivedRequest(ctx, { studentId, accessNeeds }),
   };
 }
 

@@ -27,6 +27,7 @@ import {
   toSecureConvexError,
 } from "../presentation/session";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -96,9 +97,10 @@ test("Registro válido guarda la necesidad recortada en estado recibido", async 
   await seedUser(t, { subject: "ti26-est-1", email: "ti26-est-1@alu.uct.cl", role: "student" });
 
   const asStudent = t.withIdentity(identityFor("ti26-est-1", "ti26-est-1@alu.uct.cl"));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "  Necesidad de acceso ficticia  ",
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("  Necesidad de acceso ficticia  "),
+  );
   expect(created.status).toBe("received");
   expect(created.accessNeeds).toBe("Necesidad de acceso ficticia");
 });
@@ -109,7 +111,7 @@ test("Necesidad vacía se rechaza como error operativo sin persistir", async () 
 
   const asStudent = t.withIdentity(identityFor("ti26-est-2", "ti26-est-2@alu.uct.cl"));
   const message = await asStudent
-    .action(api.presentation.requests.createRequest, { accessNeeds: "   " })
+    .action(api.presentation.requests.createRequest, fictitiousRequestSubmission("   "))
     .then(
       () => {
         throw new Error("Se esperaba rechazo operativo");
@@ -127,17 +129,19 @@ test("Necesidad en el tope se acepta y sobre el tope se rechaza sin persistir", 
 
   // Justo en el límite del contrato: se registra íntegro.
   const asStudent = t.withIdentity(identityFor("ti26-est-3", "ti26-est-3@alu.uct.cl"));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "x".repeat(ACCESS_NEEDS_MAX_LENGTH),
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("x".repeat(ACCESS_NEEDS_MAX_LENGTH)),
+  );
   expect(created.status).toBe("received");
   expect(created.accessNeeds).toHaveLength(ACCESS_NEEDS_MAX_LENGTH);
 
   // Un carácter sobre el límite: se rechaza como error operativo.
   await expect(
-    asStudent.action(api.presentation.requests.createRequest, {
-      accessNeeds: "x".repeat(ACCESS_NEEDS_MAX_LENGTH + 1),
-    }),
+    asStudent.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("x".repeat(ACCESS_NEEDS_MAX_LENGTH + 1)),
+    ),
   ).rejects.toThrow("máximo");
 
   // El rechazo no persiste nada nuevo: sigue existiendo solo la aceptada,

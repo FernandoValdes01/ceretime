@@ -49,7 +49,7 @@ import {
   resolveBackgroundCalendarAccess,
 } from "../infrastructure/calendar/google_calendar";
 import { calendarLinkSyncScheduler } from "../infrastructure/calendar/sync_scheduler";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 import { AGENDA_TIME_ZONE } from "../domain/availability/availability";
 import { isCalendarActionableStatus } from "../domain/appointments/appointment";
 import { appointmentStatusUnion } from "../infrastructure/validators";

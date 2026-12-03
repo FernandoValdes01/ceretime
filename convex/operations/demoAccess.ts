@@ -30,6 +30,7 @@ import {
 } from "../infrastructure/requests/repository";
 import { roleUnion } from "../infrastructure/validators";
 import { seedShowcase } from "./demoShowcase";
+import { fictitiousRequestSubmission } from "./fictitiousSubmission";
 
 /**
  * Acceso de prueba para la evaluación.
@@ -315,7 +316,10 @@ async function seedDataset(
           notifications: internalNotificationEventRecorder(ctx),
           now: Date.now,
         },
-        { tokenIdentifier: supportTokenOf(key), submission: { accessNeeds: SUPPORT_NEEDS[key] } },
+        {
+          tokenIdentifier: supportTokenOf(key),
+          submission: fictitiousRequestSubmission(SUPPORT_NEEDS[key]),
+        },
       ),
     );
   const asProfessional = {

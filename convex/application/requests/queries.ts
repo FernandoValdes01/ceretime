@@ -38,28 +38,37 @@ type AuthorizedTakesCursor = {
   readonly last: string | null;
 };
 
-/** Lee el cursor con estado; un cursor ajeno o del formato anterior reinicia desde el inicio. */
+/**
+ * Versión del cursor. Cambia cuando cambia el índice que recorre `pos`: hoy
+ * `requestAssignments.by_user_and_grantedAt`, de la toma más reciente a la más
+ * antigua. Un cursor de otra versión se emitió sobre otro índice y Convex lo
+ * rechazaría, así que se descarta y el listado vuelve a la primera página.
+ */
+const TAKES_CURSOR_VERSION = 2;
+
+const FIRST_TAKES_PAGE: AuthorizedTakesCursor = { pos: null, last: null };
+
+/** Lee el cursor con estado; uno ajeno, mal formado o de otra versión reinicia desde el inicio. */
 function decodeTakesCursor(cursor: string | null): AuthorizedTakesCursor {
-  if (cursor === null) return { pos: null, last: null };
+  if (cursor === null) return FIRST_TAKES_PAGE;
   try {
     const parsed: unknown = JSON.parse(cursor);
-    if (typeof parsed !== "object" || parsed === null) return { pos: null, last: null };
+    if (typeof parsed !== "object" || parsed === null) return FIRST_TAKES_PAGE;
     const record = parsed as Record<string, unknown>;
-    if (typeof record.last !== "string" && record.last !== null) {
-      return { pos: null, last: null };
-    }
+    if (record.v !== TAKES_CURSOR_VERSION) return FIRST_TAKES_PAGE;
+    if (typeof record.last !== "string" && record.last !== null) return FIRST_TAKES_PAGE;
     return {
       pos: typeof record.pos === "string" ? record.pos : null,
       last: typeof record.last === "string" ? record.last : null,
     };
   } catch {
-    return { pos: null, last: null };
+    return FIRST_TAKES_PAGE;
   }
 }
 
-/** Guarda la posición y lo emitido para la página siguiente. */
+/** Guarda la versión, la posición y lo emitido para la página siguiente. */
 function encodeTakesCursor(cursor: AuthorizedTakesCursor): string {
-  return JSON.stringify(cursor);
+  return JSON.stringify({ v: TAKES_CURSOR_VERSION, ...cursor });
 }
 
 /** Capacidades del listado propio del Estudiante. */

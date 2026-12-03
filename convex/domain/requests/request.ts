@@ -113,7 +113,7 @@ export function requestProvenanceChannelOf(row: {
 /**
  * Texto de necesidades de acceso para registrar una solicitud (TI2-26).
  *
- * Dominio puro: recorta el texto del estudiante y rechaza el vacío, sin persistir nada. Devuelve el texto recortado o `null` cuando no hay contenido válido; el tope de longitud lo aplica `toLegacyAccessNeeds`.
+ * Dominio puro: recorta el texto del estudiante y rechaza el vacío, sin persistir nada. Devuelve el texto recortado o `null` cuando no hay contenido válido; el tope de longitud lo aplica `toBoundedAccessNeedsText`.
  */
 export function toAccessNeedsText(raw: string): string | null {
   const accessNeeds = raw.trim();
@@ -121,12 +121,12 @@ export function toAccessNeedsText(raw: string): string | null {
 }
 
 /**
- * Necesidades de acceso de la forma anterior de `createRequest` (TI2-26,
- * TI2-181): texto recortado, no vacío y dentro de `ACCESS_NEEDS_MAX_LENGTH`.
+ * Texto de necesidades de acceso que edita el Profesional en un acompañamiento
+ * (TI2-26, TI2-181): recortado, no vacío y dentro de `ACCESS_NEEDS_MAX_LENGTH`.
  * Rechaza con los códigos `access_needs_*` y los mensajes de Sprint 1, que el
  * contrato documenta y los clientes ya reconocen.
  */
-export function toLegacyAccessNeeds(raw: string): ApiResult<string> {
+export function toBoundedAccessNeedsText(raw: string): ApiResult<string> {
   const accessNeeds = toAccessNeedsText(raw);
   if (accessNeeds === null) {
     return errResult({
@@ -242,22 +242,17 @@ export function invalidRequestFields<T>(message: string): ApiResult<T> {
 }
 
 /**
- * Envío tal como llega al borde: en la forma completa, `accessNeeds` es la
- * lista de necesidades; en la forma anterior, el texto unido sin ningún otro
- * campo. Convex exige un objeto, así que los campos de la forma completa
- * llegan opcionales.
+ * Envío tal como llega al borde. Los campos llegan opcionales para que
+ * Aplicación nombre en español el primero que falta, en vez del error genérico
+ * del validador de Convex.
  */
-export type RequestSubmissionDraft = {
-  readonly accessNeeds?: string | readonly AccessNeed[];
-} & Partial<Omit<RequestSubmission, "accessNeeds">>;
+export type RequestSubmissionDraft = Partial<RequestSubmission>;
 
 /**
- * Exige los campos obligatorios de la forma completa (TI2-141). `accessNeeds`
- * como texto se revisa primero: si llega aquí, vino con algún campo de la
- * forma completa, y la lista es lo que hay que corregir aunque falten otros.
- * Después, en el orden del formulario, el primer campo que falta se nombra
- * con el mismo texto que usa `toRequestSubmission` cuando llega vacío. No
- * valida contenido: eso es de `toRequestSubmission`.
+ * Exige los campos obligatorios de la forma completa (TI2-141). En el orden
+ * del formulario, el primer campo que falta se nombra con el mismo texto que
+ * usa `toRequestSubmission` cuando llega vacío. No valida contenido: eso es de
+ * `toRequestSubmission`.
  */
 export function toCompleteSubmission(draft: RequestSubmissionDraft): ApiResult<RequestSubmission> {
   const {
@@ -269,7 +264,6 @@ export function toCompleteSubmission(draft: RequestSubmissionDraft): ApiResult<R
     generalAvailability,
     preferredAccessibleInformationChannel,
   } = draft;
-  if (typeof accessNeeds === "string") return invalidRequestFields(ACCESS_NEEDS_LIST_REQUIRED);
   if (needSummary === undefined) return invalidRequestFields(NEED_SUMMARY_REQUIRED);
   if (expectedOutcome === undefined) return invalidRequestFields(EXPECTED_OUTCOME_REQUIRED);
   if (accessNeeds === undefined) return invalidRequestFields(ACCESS_NEEDS_LIST_REQUIRED);

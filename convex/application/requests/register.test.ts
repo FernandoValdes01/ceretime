@@ -26,13 +26,9 @@ function memoryDeps() {
     },
     requests: {
       getRequest: async (requestId) => rows.find((row) => row._id === requestId) ?? null,
-      registerLegacy: async (studentId, accessNeeds) => {
-        writes.push(`legacy ${studentId}`);
-        return insert(studentId, accessNeeds);
-      },
       registerComplete: async (studentId, submission, receivedAt) => {
         writes.push(`complete ${studentId} ${receivedAt}`);
-        return insert(studentId, submission.accessNeeds.map((need) => need.label).join("\n"));
+        return insert(studentId, submission.otherAccessNeed ?? "");
       },
     },
     notifications: {
@@ -53,15 +49,28 @@ function register(
   return registerRequest(deps, { tokenIdentifier, submission });
 }
 
+/** Envío completo y ficticio con ese texto como única necesidad de acceso. */
+function submissionWith(otherAccessNeed: string) {
+  return {
+    needSummary: "Necesidad ficticia",
+    expectedOutcome: "Resultado ficticio",
+    accessNeeds: [],
+    otherAccessNeed,
+    modalityPreference: "online",
+    generalAvailability: { preferredWeekdays: [1] },
+    preferredAccessibleInformationChannel: "Correo",
+  };
+}
+
 const UNAUTHORIZED = {
   status: "error",
   error: { code: "unauthorized", message: "No autorizado" },
 };
 
 describe("registerRequest con puertos (TI2-181)", () => {
-  test("la forma anterior guarda el texto recortado y lo devuelve leído de vuelta", async () => {
+  test("la forma completa guarda la solicitud y la devuelve leída de vuelta", async () => {
     const { deps, writes } = memoryDeps();
-    expect(await register(deps, { accessNeeds: "  Texto ficticio  " })).toEqual({
+    expect(await register(deps, submissionWith("Texto ficticio"))).toEqual({
       status: "ok",
       data: {
         _id: "sol-1",
@@ -71,7 +80,7 @@ describe("registerRequest con puertos (TI2-181)", () => {
         createdAt: 1,
       },
     });
-    expect(writes).toEqual([`legacy ${STUDENT}`, `notice request_received ${STUDENT}`]);
+    expect(writes).toEqual([`complete ${STUDENT} ${NOW}`, `notice request_received ${STUDENT}`]);
   });
 
   test.each([
@@ -79,26 +88,20 @@ describe("registerRequest con puertos (TI2-181)", () => {
     ["sin rol Estudiante vigente", "pro-1"],
   ])("%s responde unauthorized aunque el texto falle, sin escribir", async (_, token) => {
     const { deps, writes } = memoryDeps();
-    expect(await register(deps, { accessNeeds: " " }, token)).toEqual(UNAUTHORIZED);
+    expect(await register(deps, submissionWith(" "), token)).toEqual(UNAUTHORIZED);
     expect(await register(deps, { needSummary: "" }, token)).toEqual(UNAUTHORIZED);
     expect(writes).toEqual([]);
   });
 
-  test("la forma anterior rechaza el texto con los códigos access_needs_*", async () => {
+  test("las necesidades vacías o sobre el tope responden con los códigos access_needs_*", async () => {
     const { deps, writes } = memoryDeps();
-    expect(await register(deps, { accessNeeds: " " })).toEqual({
+    expect(await register(deps, submissionWith(" "))).toMatchObject({
       status: "error",
-      error: {
-        code: "access_needs_empty",
-        message: "Se requiere describir la necesidad de acceso",
-      },
+      error: { code: "access_needs_empty" },
     });
-    expect(await register(deps, { accessNeeds: "a".repeat(2001) })).toEqual({
+    expect(await register(deps, submissionWith("a".repeat(2001)))).toMatchObject({
       status: "error",
-      error: {
-        code: "access_needs_too_long",
-        message: "La necesidad de acceso supera el máximo permitido (2000 caracteres)",
-      },
+      error: { code: "access_needs_too_long" },
     });
     expect(writes).toEqual([]);
   });

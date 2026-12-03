@@ -16,7 +16,7 @@ import { availabilityReader, availabilityWriter } from "../infrastructure/availa
 import { notificationEventRecorder } from "../infrastructure/notifications/repository";
 import { compatibilitySpaceSource } from "../infrastructure/spaces/repository";
 import { availabilityExceptionKindUnion, modalityUnion } from "../infrastructure/validators";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Operaciones internas de eliminación de disponibilidad (TI2-176).

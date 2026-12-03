@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -131,9 +132,10 @@ const REQUEST_OPERATIONS: Array<RequestOperation> = [
     name: "registrar una solicitud",
     allowed: "student",
     call: (caller) =>
-      caller.action(api.presentation.requests.createRequest, {
-        accessNeeds: "Necesidad de acceso ficticia",
-      }),
+      caller.action(
+        api.presentation.requests.createRequest,
+        fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+      ),
   },
   {
     name: "listar sus solicitudes propias",

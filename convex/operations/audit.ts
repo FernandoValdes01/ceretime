@@ -33,7 +33,7 @@ import {
   auditResourceTypeUnion,
   auditResultUnion,
 } from "../infrastructure/validators";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Operaciones internas de la bitácora de auditoría (TI2-176).
