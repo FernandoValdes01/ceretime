@@ -5,43 +5,40 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/presentation/components/app-header";
 import { AccessDeniedNotice } from "@/presentation/components/role-home";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { useNavigationSession } from "@/presentation/navigation/session";
 
 export function AdministratorHomeScreen() {
   const { accessDeniedRole, dismissAccessDenied } = useNavigationSession();
 
   return (
-    <RoleGuard requiredRole="administrador">
-      <StudentFonts>
-        <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-          <AppHeader />
-          <ScrollView contentContainerStyle={styles.content}>
-            {accessDeniedRole ? (
-              <AccessDeniedNotice role={accessDeniedRole} onDismiss={dismissAccessDenied} />
-            ) : null}
-            <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-              Inicio de Administrador
+    <StudentFonts>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+        <AppHeader />
+        <ScrollView contentContainerStyle={styles.content}>
+          {accessDeniedRole ? (
+            <AccessDeniedNotice role={accessDeniedRole} onDismiss={dismissAccessDenied} />
+          ) : null}
+          <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
+            Inicio de Administrador
+          </StudentText>
+          <StudentText style={styles.description}>
+            Habilita o revoca las cuentas de Profesionales y Administradores.
+          </StudentText>
+          <Pressable
+            cssInterop={false}
+            accessibilityHint="Abre la lista de cuentas de personal"
+            accessibilityRole="button"
+            accessibilityLabel="Abrir cuentas de personal"
+            onPress={() => router.push("/administrador/usuarios")}
+            style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+          >
+            <StudentText weight="semibold" style={styles.actionText}>
+              Cuentas de personal
             </StudentText>
-            <StudentText style={styles.description}>
-              Habilita o revoca las cuentas de Profesionales y Administradores.
-            </StudentText>
-            <Pressable
-              cssInterop={false}
-              accessibilityHint="Abre la lista de cuentas de personal"
-              accessibilityRole="button"
-              accessibilityLabel="Abrir cuentas de personal"
-              onPress={() => router.push("/administrador/usuarios")}
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-            >
-              <StudentText weight="semibold" style={styles.actionText}>
-                Cuentas de personal
-              </StudentText>
-            </Pressable>
-          </ScrollView>
-        </SafeAreaView>
-      </StudentFonts>
-    </RoleGuard>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    </StudentFonts>
   );
 }
 

@@ -7,7 +7,6 @@ import type { ProfessionalAccompaniment } from "@/domain/professional-accompanim
 import { mobileDependencies } from "@/composition/mobile-dependencies";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
 import { useProfessionalAccompaniments } from "@/presentation/hooks/use-professional-accompaniments";
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { AppHeader } from "@/presentation/components/app-header";
 import {
   ProfessionalAccompanimentStatusBadge,
@@ -151,33 +150,31 @@ export function ProfessionalAccompanimentsScreen() {
   useFocusEffect(state.reload);
 
   return (
-    <RoleGuard requiredRole="profesional">
-      <StudentFonts>
-        <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-          <AppHeader />
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            contentInsetAdjustmentBehavior="automatic"
-          >
-            <View style={styles.introduction}>
-              <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-                Acompañamientos
-              </StudentText>
-            </View>
-            <ProfessionalAccompanimentsContent
-              {...state}
-              onOpen={(accompanimentId) =>
-                router.push({
-                  pathname: "/profesional/acompanamientos/[accompanimentId]",
-                  params: { accompanimentId },
-                })
-              }
-            />
-          </ScrollView>
-        </SafeAreaView>
-      </StudentFonts>
-    </RoleGuard>
+    <StudentFonts>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+        <AppHeader />
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <View style={styles.introduction}>
+            <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
+              Acompañamientos
+            </StudentText>
+          </View>
+          <ProfessionalAccompanimentsContent
+            {...state}
+            onOpen={(accompanimentId) =>
+              router.push({
+                pathname: "/profesional/acompanamientos/[accompanimentId]",
+                params: { accompanimentId },
+              })
+            }
+          />
+        </ScrollView>
+      </SafeAreaView>
+    </StudentFonts>
   );
 }
 

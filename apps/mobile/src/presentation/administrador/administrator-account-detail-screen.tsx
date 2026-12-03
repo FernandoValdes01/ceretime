@@ -19,7 +19,6 @@ import {
   useAdministratorAccount,
   type AccountActionState,
 } from "@/presentation/hooks/use-administrator-accounts";
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { toMobileOperationError } from "@/presentation/to-mobile-operation-error";
 import { AccountStatusBadge } from "./administrator-account-status-badge";
 import { useAdministratorAccountsContext } from "./administrator-accounts-provider";
@@ -199,90 +198,88 @@ export function AdministratorAccountDetailScreen() {
   );
 
   return (
-    <RoleGuard requiredRole="administrador">
-      <StudentFonts>
-        <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-          <AppHeader onBack={() => router.back()} />
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <ActionFeedback action={action} />
+    <StudentFonts>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+        <AppHeader onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ActionFeedback action={action} />
 
-            {status === "loading" ? (
-              <View style={styles.stateCard}>
-                <ActivityIndicator accessible={false} color="#087D70" />
-                <StudentText weight="semibold" style={styles.stateTitle}>
-                  Cargando cuenta…
+          {status === "loading" ? (
+            <View style={styles.stateCard}>
+              <ActivityIndicator accessible={false} color="#087D70" />
+              <StudentText weight="semibold" style={styles.stateTitle}>
+                Cargando cuenta…
+              </StudentText>
+            </View>
+          ) : null}
+          {status === "error" && isMobileAccessDenied(error) ? (
+            <View style={styles.stateCard}>
+              <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
+                Acceso denegado
+              </StudentText>
+              <StudentText style={styles.stateMessage}>
+                Tu cuenta no tiene permiso para ver esta cuenta.
+              </StudentText>
+            </View>
+          ) : null}
+          {status === "error" && !isMobileAccessDenied(error) ? (
+            <View style={styles.stateCard}>
+              <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
+                No pudimos cargar la cuenta
+              </StudentText>
+              <StudentText style={styles.stateMessage}>
+                {toMobileOperationError(error, "Intenta nuevamente.").message}
+              </StudentText>
+              <Button label="Reintentar" onPress={reload} />
+            </View>
+          ) : null}
+          {status === "success" ? (
+            <>
+              <View style={styles.identity}>
+                <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
+                  {data.account.displayName}
                 </StudentText>
+                <StudentText style={styles.email}>{data.account.email}</StudentText>
+                <AccountStatusBadge status={data.account.status} />
               </View>
-            ) : null}
-            {status === "error" && isMobileAccessDenied(error) ? (
-              <View style={styles.stateCard}>
-                <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
-                  Acceso denegado
+
+              <AccountActions
+                key={data.account.status}
+                account={data.account}
+                action={action}
+                onEnable={() => void enable()}
+                onRevoke={(reason) => void revoke(reason)}
+              />
+
+              <View style={styles.history}>
+                <StudentText
+                  accessibilityRole="header"
+                  weight="semibold"
+                  style={styles.sectionTitle}
+                >
+                  Historial
                 </StudentText>
-                <StudentText style={styles.stateMessage}>
-                  Tu cuenta no tiene permiso para ver esta cuenta.
-                </StudentText>
-              </View>
-            ) : null}
-            {status === "error" && !isMobileAccessDenied(error) ? (
-              <View style={styles.stateCard}>
-                <StudentText accessibilityRole="header" weight="semibold" style={styles.stateTitle}>
-                  No pudimos cargar la cuenta
-                </StudentText>
-                <StudentText style={styles.stateMessage}>
-                  {toMobileOperationError(error, "Intenta nuevamente.").message}
-                </StudentText>
-                <Button label="Reintentar" onPress={reload} />
-              </View>
-            ) : null}
-            {status === "success" ? (
-              <>
-                <View style={styles.identity}>
-                  <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-                    {data.account.displayName}
+                {data.history.length === 0 ? (
+                  <StudentText style={styles.stateMessage}>
+                    Esta cuenta aún no tiene habilitaciones registradas.
                   </StudentText>
-                  <StudentText style={styles.email}>{data.account.email}</StudentText>
-                  <AccountStatusBadge status={data.account.status} />
-                </View>
-
-                <AccountActions
-                  key={data.account.status}
-                  account={data.account}
-                  action={action}
-                  onEnable={() => void enable()}
-                  onRevoke={(reason) => void revoke(reason)}
-                />
-
-                <View style={styles.history}>
-                  <StudentText
-                    accessibilityRole="header"
-                    weight="semibold"
-                    style={styles.sectionTitle}
-                  >
-                    Historial
-                  </StudentText>
-                  {data.history.length === 0 ? (
-                    <StudentText style={styles.stateMessage}>
-                      Esta cuenta aún no tiene habilitaciones registradas.
-                    </StudentText>
-                  ) : (
-                    data.history.map((event) => (
-                      <View key={event.id} accessible style={styles.event}>
-                        {historyLines(event).map((line) => (
-                          <StudentText key={line} style={styles.eventLine}>
-                            {line}
-                          </StudentText>
-                        ))}
-                      </View>
-                    ))
-                  )}
-                </View>
-              </>
-            ) : null}
-          </ScrollView>
-        </SafeAreaView>
-      </StudentFonts>
-    </RoleGuard>
+                ) : (
+                  data.history.map((event) => (
+                    <View key={event.id} accessible style={styles.event}>
+                      {historyLines(event).map((line) => (
+                        <StudentText key={line} style={styles.eventLine}>
+                          {line}
+                        </StudentText>
+                      ))}
+                    </View>
+                  ))
+                )}
+              </View>
+            </>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
+    </StudentFonts>
   );
 }
 

@@ -6,7 +6,6 @@ import {
   StudentAreaProvider,
   useStudentAreaContext,
 } from "../../../../src/presentation/estudiante/student-area-provider";
-import { RoleGuard } from "../../../../src/presentation/navigation/role-guard";
 import { useNavigationSession } from "../../../../src/presentation/navigation/session";
 
 // El profesional cambia las solicitudes fuera de la app: cada pantalla que recupera el foco vuelve a leer.
@@ -33,13 +32,11 @@ export default function StudentRequestsLayout() {
   );
 
   return (
-    <RoleGuard requiredRole="estudiante">
-      <StudentAreaProvider
-        reader={reader}
-        actions={mobileDependencies.studentRequestSubmitter.requestActions}
-      >
-        <StudentRequestsStack />
-      </StudentAreaProvider>
-    </RoleGuard>
+    <StudentAreaProvider
+      reader={reader}
+      actions={mobileDependencies.studentRequestSubmitter.requestActions}
+    >
+      <StudentRequestsStack />
+    </StudentAreaProvider>
   );
 }

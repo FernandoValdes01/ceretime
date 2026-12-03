@@ -78,7 +78,7 @@ describe("lector estudiantil sobre Convex", () => {
     expect(snapshot.requests).toHaveLength(1);
     expect(snapshot.requests[0]).toMatchObject({
       id: "requests:1",
-      status: "awaitingInformationOrAcceptance",
+      status: "awaiting_information_or_acceptance",
       informationRequest: "¿Qué horario te sirve?",
     });
     expect(calls.filter(({ name }) => name.endsWith("listOwnRequests"))).toHaveLength(2);
@@ -253,7 +253,7 @@ describe("envío y acciones estudiantiles sobre Convex", () => {
     // Solo se informa lo que el servidor devolvió; el texto enviado no se presenta como persistido.
     expect(cancelled).toMatchObject({ status: "cancelled" });
     expect(cancelled.closureReason).toBeUndefined();
-    expect(responded).toMatchObject({ status: "underReview" });
+    expect(responded).toMatchObject({ status: "under_review" });
     expect(responded.informationResponse).toBeUndefined();
     expect(calls[0]?.args).toEqual({ requestId: "requests:1", reason: "Ya no la necesito" });
   });

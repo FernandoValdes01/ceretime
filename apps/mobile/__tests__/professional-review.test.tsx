@@ -6,7 +6,10 @@ import path from "node:path";
 import { AccessibilityInfo } from "react-native";
 
 import { mobileDependencies } from "../src/composition/mobile-dependencies";
-import type { ProfessionalRequest } from "../src/domain/professional-review-models";
+import {
+  professionalRequestActionsFor,
+  type ProfessionalRequest,
+} from "../src/domain/professional-review-models";
 import type { ProfessionalReviewPort } from "../src/application/professional-review-port";
 import { useProfessionalReview } from "../src/presentation/hooks/use-professional-review";
 import { formatAvailability } from "../src/presentation/profesional/professional-request-detail-screen";
@@ -34,6 +37,19 @@ describe("revisión profesional", () => {
         preferredTimeRange: { from: "10:00", to: "13:00" },
       }),
     ).toBe("Martes, Jueves · 10:00 a 13:00");
+  });
+
+  test.each([
+    ["received", ["startReview"], []],
+    ["under_review", [], ["requestInformation", "accept"]],
+    ["awaiting_information_or_acceptance", [], ["accept"]],
+    ["accepted", [], []],
+    ["referred", [], []],
+    ["closed_without_accompaniment", [], []],
+    ["cancelled", [], []],
+  ] as const)("en %s ofrece las acciones que el dominio permite", (status, open, authorized) => {
+    expect(professionalRequestActionsFor("open", status)).toEqual(open);
+    expect(professionalRequestActionsFor("authorized", status)).toEqual(authorized);
   });
 
   test("expone carga, vacío y feedback de acción", async () => {
@@ -74,7 +90,7 @@ describe("revisión profesional", () => {
     const previous: ProfessionalRequest = {
       id: "SOL-PRO-010",
       studentId: "students:1",
-      status: "awaitingInformationOrAcceptance",
+      status: "awaiting_information_or_acceptance",
       createdAt: "2026-11-02T10:00:00.000Z",
       accessNeeds: "Intérprete de lengua de señas",
       availableActions: ["accept"],
@@ -147,7 +163,7 @@ describe("revisión profesional", () => {
         message: "Se solicitó información.",
         request: {
           ...receivedRequest,
-          status: "awaitingInformationOrAcceptance",
+          status: "awaiting_information_or_acceptance",
           availableActions: ["accept"],
         },
       })
@@ -158,7 +174,13 @@ describe("revisión profesional", () => {
           ...receivedRequest,
           status: "accepted",
           availableActions: [],
-          accompaniment: { id: "ACO-SOL-PRO-001", requestId: receivedRequest.id, status: "active" },
+          accompaniment: {
+            id: "ACO-SOL-PRO-001",
+            requestId: receivedRequest.id,
+            status: "active",
+            objective: "Participar en clases",
+            accessNeeds: "Material digital accesible",
+          },
         },
       });
     const navigation = renderRouter(appDirectory);
@@ -231,7 +253,7 @@ describe("revisión profesional", () => {
   test.each([
     ["accepted", "Solicitud aceptada; el acompañamiento puede continuar."],
     ["referred", "Solicitud derivada; queda pendiente del contacto y aceptación del estudiante."],
-    ["closedWithoutAccompaniment", "Solicitud cerrada sin acompañamiento."],
+    ["closed_without_accompaniment", "Solicitud cerrada sin acompañamiento."],
     ["cancelled", "Solicitud cancelada."],
   ] as const)("describe correctamente el estado %s sin acciones", (status, message) => {
     expect(getNoActionMessage(status)).toBe(message);

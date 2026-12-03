@@ -61,7 +61,7 @@ describe("bandeja del Profesional", () => {
       { id: "requests:3", status: "received", availableActions: ["startReview"] },
       {
         id: "requests:2",
-        status: "underReview",
+        status: "under_review",
         availableActions: ["requestInformation", "accept"],
       },
     ]);
@@ -76,7 +76,7 @@ describe("bandeja del Profesional", () => {
     expect(action).toHaveBeenCalledWith(api.presentation.requests.takeRequest, {
       requestId: "requests:1",
     });
-    expect(receipt.request.status).toBe("underReview");
+    expect(receipt.request.status).toBe("under_review");
   });
 
   test("pedir información envía el motivo recortado", async () => {

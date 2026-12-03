@@ -1,10 +1,1 @@
-import { RoleGuard } from "../../../../src/presentation/navigation/role-guard";
-import { ProfessionalRequestDetailScreen } from "../../../../src/presentation/profesional/professional-request-detail-screen";
-
-export default function ProfessionalRequestDetailRoute() {
-  return (
-    <RoleGuard requiredRole="profesional">
-      <ProfessionalRequestDetailScreen />
-    </RoleGuard>
-  );
-}
+export { ProfessionalRequestDetailScreen as default } from "../../../../src/presentation/profesional/professional-request-detail-screen";
