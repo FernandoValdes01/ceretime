@@ -2,9 +2,9 @@
 
 Guía operativa para configurar, mantener y verificar el despacho de avisos por correo institucional mediante la API de Gmail (TI2-159). Los secretos y tokens de actualización viven únicamente en las variables de entorno del deployment de Convex correspondiente y nunca se guardan en el repositorio.
 
-## Despliegue en Vercel y Convex
+## Despliegue
 
-La publicación de la aplicación web en Vercel y el despliegue del backend de Convex son pasos separados. El envío de avisos por correo ocurre íntegramente en Convex (`convex/operations/notifications.ts` y `convex/crons.ts`), por lo que requiere tener las variables cargadas en el deployment de Convex y las funciones desplegadas (`bunx convex dev --once` en desarrollo o `bunx convex deploy` en producción); publicar en Vercel no actualiza las variables ni los cron jobs de Convex.
+El envío de avisos por correo ocurre íntegramente en Convex (`convex/operations/notifications.ts` y `convex/crons.ts`), por lo que requiere tener las variables cargadas en el deployment de Convex y las funciones desplegadas: `bunx convex dev --once` en desarrollo y, en producción, el [job de producción](despliegue-produccion.md) en cada push a `main`. Desplegar las funciones no carga las variables; se configuran aparte, como se indica abajo.
 
 ## Variables de entorno por deployment
 

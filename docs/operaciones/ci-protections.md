@@ -1,6 +1,6 @@
 # Protecciones de CI para `main`
 
-El workflow `.github/workflows/ci.yml` ejecuta las validaciones y los despliegues. La integración en `main` requiere los checks de CI y la aprobación humana.
+El workflow `.github/workflows/ci.yml` ejecuta las validaciones y el despliegue a producción. La integración en `main` requiere los checks de CI y la aprobación humana.
 
 ## Checks obligatorios
 
@@ -19,6 +19,6 @@ R2D2 se retira del repositorio por consumo excesivo de tokens y revisiones incom
 
 ## Validación y despliegues
 
-CI valida PR normales y apiladas, incluyendo cambios de base. Los jobs conservan sus nombres y validan el merge commit del evento. Preview se publica únicamente cuando el head y la base siguen vigentes. Production comprueba que el commit corresponde al main actual antes de desplegar.
+CI valida PR normales y apiladas, incluyendo cambios de base. Los jobs conservan sus nombres y validan el merge commit del evento. Las PR no se despliegan. En un push a `main`, el job de producción espera los cuatro checks de ese commit y comprueba que corresponde al `main` actual antes de desplegar Convex y la Web en Kubero.
 
-La validación manual de builds está documentada en [validación de builds](ci-build-validation.md). Los despliegues están documentados en [despliegues Vercel](vercel-deployment.md).
+La validación manual de builds está documentada en [validación de builds](ci-build-validation.md). El despliegue está documentado en [despliegue a producción](despliegue-produccion.md).
