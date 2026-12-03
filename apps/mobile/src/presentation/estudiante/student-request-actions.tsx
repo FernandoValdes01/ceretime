@@ -54,8 +54,8 @@ export function StudentRequestActionsPanel({
     setFieldError(null);
   }
   if (!request || !actions) return null;
-  const canRespond = request.status === "awaitingInformationOrAcceptance";
-  const canCancel = ["received", "underReview", "awaitingInformationOrAcceptance"].includes(
+  const canRespond = request.status === "awaiting_information_or_acceptance";
+  const canCancel = ["received", "under_review", "awaiting_information_or_acceptance"].includes(
     request.status,
   );
   const pending = result.status === "pending";

@@ -74,7 +74,7 @@ describe("revisión profesional", () => {
     const previous: ProfessionalRequest = {
       id: "SOL-PRO-010",
       studentId: "students:1",
-      status: "awaitingInformationOrAcceptance",
+      status: "awaiting_information_or_acceptance",
       createdAt: "2026-11-02T10:00:00.000Z",
       accessNeeds: "Intérprete de lengua de señas",
       availableActions: ["accept"],
@@ -147,7 +147,7 @@ describe("revisión profesional", () => {
         message: "Se solicitó información.",
         request: {
           ...receivedRequest,
-          status: "awaitingInformationOrAcceptance",
+          status: "awaiting_information_or_acceptance",
           availableActions: ["accept"],
         },
       })
@@ -158,7 +158,13 @@ describe("revisión profesional", () => {
           ...receivedRequest,
           status: "accepted",
           availableActions: [],
-          accompaniment: { id: "ACO-SOL-PRO-001", requestId: receivedRequest.id, status: "active" },
+          accompaniment: {
+            id: "ACO-SOL-PRO-001",
+            requestId: receivedRequest.id,
+            status: "active",
+            objective: "Participar en clases",
+            accessNeeds: "Material digital accesible",
+          },
         },
       });
     const navigation = renderRouter(appDirectory);
@@ -231,7 +237,7 @@ describe("revisión profesional", () => {
   test.each([
     ["accepted", "Solicitud aceptada; el acompañamiento puede continuar."],
     ["referred", "Solicitud derivada; queda pendiente del contacto y aceptación del estudiante."],
-    ["closedWithoutAccompaniment", "Solicitud cerrada sin acompañamiento."],
+    ["closed_without_accompaniment", "Solicitud cerrada sin acompañamiento."],
     ["cancelled", "Solicitud cancelada."],
   ] as const)("describe correctamente el estado %s sin acciones", (status, message) => {
     expect(getNoActionMessage(status)).toBe(message);

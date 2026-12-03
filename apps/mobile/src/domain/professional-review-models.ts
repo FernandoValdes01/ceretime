@@ -1,10 +1,4 @@
-import type {
-  Accompaniment,
-  GeneralAvailability,
-  IsoDateTime,
-  ModalityPreference,
-  RequestStatus,
-} from "./request-models";
+import type { Accompaniment, IsoDateTime, RequestContent, RequestState } from "./request-models";
 
 export type ProfessionalRequestAction = "startReview" | "requestInformation" | "accept";
 
@@ -13,19 +7,13 @@ export interface ProfessionalActionDetails {
   readonly objective?: string;
 }
 
-export interface ProfessionalRequest {
+/** Solicitud en la bandeja o en revisión; `accessNeeds` falta en la bandeja de triage. */
+export interface ProfessionalRequest extends RequestContent {
   readonly id: string;
-  readonly studentId?: string;
-  readonly studentName?: string;
-  readonly status: RequestStatus;
+  readonly studentId: string;
+  readonly status: RequestState;
   readonly createdAt: IsoDateTime;
-  readonly updatedAt?: IsoDateTime;
-  readonly needSummary?: string;
-  readonly expectedOutcome?: string;
   readonly accessNeeds?: string;
-  readonly generalAvailability?: GeneralAvailability;
-  readonly modalityPreference?: ModalityPreference;
-  readonly preferredAccessibleInformationChannel?: string;
   readonly availableActions: readonly ProfessionalRequestAction[];
   readonly accompaniment?: Accompaniment;
 }

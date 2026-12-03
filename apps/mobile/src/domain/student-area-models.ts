@@ -1,41 +1,19 @@
 import type { AccompanimentRequestContent } from "../../../../convex/domain/index";
-import type {
-  Accompaniment,
-  GeneralAvailability,
-  IsoDateTime,
-  ModalityPreference,
-  RequestStatus,
-} from "./request-models";
-
-// Proyecciones móviles; el contenido de la solicitud procede del dominio compartido.
+import type { Accompaniment, IsoDateTime, RequestContent, RequestState } from "./request-models";
 
 export interface StudentIdentity {
-  // Identidad de sesión; no la entregan los cinco endpoints de solicitudes y acompañamientos.
+  // Identidad de sesión; los endpoints de solicitudes y acompañamientos no la entregan.
   readonly id: string;
   readonly displayName: string;
   readonly email: string;
 }
 
-export interface StudentRequest {
-  // createRequest, listOwnRequests y getRequest: _id -> id, createdAt -> ISO.
+/** Solicitud propia del Estudiante: el listado trae lo básico y el detalle suma el contenido. */
+export interface StudentRequest extends RequestContent {
   readonly id: string;
-  // Estados canónicos del contrato público de solicitudes.
-  readonly status: RequestStatus;
-  // Detalles opcionales del intercambio; el listado público puede omitirlos.
-  readonly closureReason?: string;
-  readonly informationRequest?: string;
-  readonly informationResponse?: string;
+  readonly status: RequestState;
   readonly createdAt: IsoDateTime;
-  // Campos locales del formulario. No llegan en listOwnRequests ni getRequest;
-  // TI2-141 publicará el contenido completo y sus reglas de envío.
-  readonly updatedAt?: IsoDateTime;
-  readonly needSummary?: string;
-  readonly expectedOutcome?: string;
-  // TI2 hoy expone las necesidades guardadas como un único texto.
   readonly accessNeeds: string;
-  readonly generalAvailability?: GeneralAvailability;
-  readonly modalityPreference?: ModalityPreference;
-  readonly preferredAccessibleInformationChannel?: string;
 }
 
 export interface StudentAreaSnapshot {
@@ -44,10 +22,10 @@ export interface StudentAreaSnapshot {
   readonly accompaniments: readonly Accompaniment[];
 }
 
-/** Contenido del formulario. createRequest solo acepta accessNeeds como texto; el mapper enumera los campos aún no enviados. */
+/** Contenido del formulario, con la forma completa que recibe `createRequest`. */
 export type SubmitStudentRequestCommand = Readonly<AccompanimentRequestContent>;
 
-// createRequest: _id -> requestId y createdAt -> receivedAt, sin inventar otros datos.
+// createRequest: `_id` pasa a `requestId` y `createdAt` a `receivedAt`.
 export interface StudentRequestSubmissionReceipt {
   readonly requestId: string;
   readonly receivedAt: IsoDateTime;

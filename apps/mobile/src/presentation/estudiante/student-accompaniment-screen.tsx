@@ -8,7 +8,6 @@ import { View } from "react-native";
 import { StudentAction, StudentScreen } from "./student-screen";
 import { StudentRefreshNotice } from "./student-refresh-notice";
 import { StudentText } from "./student-text";
-import { formatRequestDate } from "./student-request-formatters";
 import { useStudentAreaContext } from "./student-area-provider";
 
 const accompanimentStatusLabel = {
@@ -144,12 +143,6 @@ export default function StudentAccompanimentScreen() {
           ) : null}
           {accompaniment.accessNeeds ? (
             <DetailField label="Necesidades de acceso" value={accompaniment.accessNeeds} />
-          ) : null}
-          {accompaniment.createdAt ? (
-            <DetailField
-              label="Fecha de apertura"
-              value={formatRequestDate(accompaniment.createdAt)}
-            />
           ) : null}
           {accompaniment.status === "active" && (
             <StudentAction

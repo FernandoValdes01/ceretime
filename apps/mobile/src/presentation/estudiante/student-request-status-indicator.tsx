@@ -1,6 +1,7 @@
 import { View } from "react-native";
 
-import type { RequestStatus } from "@/domain/request-models";
+import { REQUEST_STATE_LABELS } from "@/domain/request-models";
+import type { RequestState } from "@/domain/request-models";
 import { AppIcon, type AppIconName } from "../components/app-icon";
 import { StudentText } from "./student-text";
 
@@ -9,26 +10,24 @@ interface StudentRequestStatusPresentation {
   readonly icon: AppIconName;
 }
 
-const STATUS_PRESENTATIONS = {
-  received: { label: "Recibida", icon: "arrowDown" },
-  underReview: { label: "En revisión", icon: "clock" },
-  awaitingInformationOrAcceptance: {
-    label: "Esperando información o aceptación",
-    icon: "alert",
-  },
-  accepted: { label: "Aceptada", icon: "circleCheck" },
-  referred: { label: "Derivada", icon: "arrowRight" },
-  closedWithoutAccompaniment: { label: "Cerrada sin acompañamiento", icon: "circleX" },
-  cancelled: { label: "Cancelada", icon: "minus" },
-} satisfies Record<RequestStatus, StudentRequestStatusPresentation>;
+// La etiqueta es la del dominio compartido con Web; el icono es propio de Mobile.
+const STATUS_ICONS = {
+  received: "arrowDown",
+  under_review: "clock",
+  awaiting_information_or_acceptance: "alert",
+  accepted: "circleCheck",
+  referred: "arrowRight",
+  closed_without_accompaniment: "circleX",
+  cancelled: "minus",
+} satisfies Record<RequestState, AppIconName>;
 
 export function getStudentRequestStatusPresentation(
-  status: RequestStatus,
+  status: RequestState,
 ): StudentRequestStatusPresentation {
-  return STATUS_PRESENTATIONS[status];
+  return { label: REQUEST_STATE_LABELS[status], icon: STATUS_ICONS[status] };
 }
 
-export function StudentRequestStatusIndicator({ status }: { status: RequestStatus }) {
+export function StudentRequestStatusIndicator({ status }: { status: RequestState }) {
   const presentation = getStudentRequestStatusPresentation(status);
 
   return (

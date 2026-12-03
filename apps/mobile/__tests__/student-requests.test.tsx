@@ -218,7 +218,7 @@ describe("Solicitudes del estudiante", () => {
     // El profesional pide información mientras la lista ya está cargada: abrir el detalle la trae.
     current = withRequest({
       ...received,
-      status: "awaitingInformationOrAcceptance",
+      status: "awaiting_information_or_acceptance",
       informationRequest: "¿Qué horario te acomoda?",
     });
     fireEvent.press(card);
@@ -227,7 +227,7 @@ describe("Solicitudes del estudiante", () => {
     // Vuelve a cambiar mientras está en otra pestaña: al regresar se ve el estado vigente.
     fireEvent.press(screen.getByLabelText("Inicio, pestaña, 1 de 4"));
     await screen.findByRole("button", { name: "Mis solicitudes" });
-    current = withRequest({ ...received, status: "underReview" });
+    current = withRequest({ ...received, status: "under_review" });
     fireEvent.press(screen.getByLabelText("Solicitudes, pestaña, 2 de 4"));
     expect(await screen.findByLabelText("Estado de la solicitud: En revisión")).toBeOnTheScreen();
   });
@@ -352,7 +352,7 @@ describe("Solicitudes del estudiante", () => {
     expect(screen.getByText("accompaniments:primero")).toBeOnTheScreen();
     expect(screen.getByText("SOL-PRUEBA-001")).toBeOnTheScreen();
     expect(screen.getByText("Activo")).toBeOnTheScreen();
-    expect(screen.getByText("12 de agosto de 2026")).toBeOnTheScreen();
+    expect(screen.getByText("Participar en clases")).toBeOnTheScreen();
     expect(navigation.getPathname()).toBe("/estudiante/solicitudes/SOL-PRUEBA-001/acompanamiento");
 
     fireEvent.press(screen.getByRole("button", { name: "Volver a la solicitud" }));
