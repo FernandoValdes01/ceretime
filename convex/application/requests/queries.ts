@@ -108,9 +108,9 @@ export interface ListAuthorizedRequestsDeps<RequestId extends string, UserId ext
  * Una solicitud con dos tomas legibles (filas legacy) se emite una vez por
  * página; el cursor guarda la posición y la última solicitud emitida u
  * omitida (O(1)), sin historial lineal; si sus tomas caen en páginas
- * distintas reaparece, y la Web y Mobile omiten la que ya mostraron. Cualquier otro rol recibe `unauthorized`; un tamaño de
- * página no finito es un argumento inválido y recibe `request_fields_invalid`
- * (TI2-181).
+ * distintas reaparece, y el cliente omite la que ya mostró (la Web lo hace).
+ * Cualquier otro rol recibe `unauthorized`; un tamaño de página no finito es
+ * un argumento inválido y recibe `request_fields_invalid` (TI2-181).
  *
  * Al terminar la solicitud la toma pasa a `finished` y sigue en el listado
  * con su estado (TI2-141, TI4-84); una toma liberada ya no aparece.

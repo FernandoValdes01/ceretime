@@ -10,8 +10,10 @@ import {
   mapBackendStudentRequest,
   mapCreatedRequestToReceipt,
   mapProfessionalActionToContract,
+  mapStudentSubmissionToCreateRequest,
 } from "../src/infrastructure/backend-contract-mappers";
 import { toMobileOperationError } from "../src/presentation/to-mobile-operation-error";
+import type { SubmitStudentRequestCommand } from "../src/domain/student-area-models";
 
 const requestId = "SOL-DEMO-001" as Id<"requests">;
 const studentId = "users:student-demo-1" as Id<"users">;
@@ -52,6 +54,46 @@ describe("adaptadores de contratos TI2 para Mobile", () => {
       accessNeeds: "Comunicación escrita",
       view: "full",
     });
+  });
+
+  it("mapea el formulario al único dato aceptado por createRequest y enumera lo omitido", () => {
+    const command: SubmitStudentRequestCommand = {
+      needSummary: "Participar en las evaluaciones",
+      expectedOutcome: "Planificar apoyos accesibles",
+      accessNeeds: [{ id: "written", label: "Comunicación escrita" }],
+      otherAccessNeed: "Material digital",
+      generalAvailability: { preferredWeekdays: [2] },
+      modalityPreference: "online",
+      preferredAccessibleInformationChannel: "Correo accesible",
+    };
+
+    expect(mapStudentSubmissionToCreateRequest(command)).toEqual({
+      args: { accessNeeds: "Comunicación escrita\nMaterial digital" },
+      omittedFields: [
+        "needSummary",
+        "expectedOutcome",
+        "generalAvailability",
+        "modalityPreference",
+        "preferredAccessibleInformationChannel",
+      ],
+    });
+  });
+
+  it("rechaza necesidades vacías o sobre el máximo del contrato antes del envío", () => {
+    const command: SubmitStudentRequestCommand = {
+      needSummary: "Participar en clases",
+      expectedOutcome: "Acordar apoyos",
+      accessNeeds: [],
+      generalAvailability: { preferredWeekdays: [1] },
+      modalityPreference: "online",
+      preferredAccessibleInformationChannel: "Correo accesible",
+    };
+    expect(() => mapStudentSubmissionToCreateRequest(command)).toThrow(
+      "Se requiere describir la necesidad de acceso",
+    );
+    expect(() =>
+      mapStudentSubmissionToCreateRequest({ ...command, otherAccessNeed: "a".repeat(2001) }),
+    ).toThrow("La necesidad de acceso supera el máximo permitido (2000 caracteres)");
   });
 
   it("convierte la respuesta pública de creación al recibo que espera el formulario", () => {

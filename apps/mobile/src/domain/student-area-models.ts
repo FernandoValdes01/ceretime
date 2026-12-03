@@ -44,7 +44,7 @@ export interface StudentAreaSnapshot {
   readonly accompaniments: readonly Accompaniment[];
 }
 
-/** Contenido del formulario, que createRequest recibe completo. */
+/** Contenido del formulario. createRequest solo acepta accessNeeds como texto; el mapper enumera los campos aún no enviados. */
 export type SubmitStudentRequestCommand = Readonly<AccompanimentRequestContent>;
 
 // createRequest: _id -> requestId y createdAt -> receivedAt, sin inventar otros datos.

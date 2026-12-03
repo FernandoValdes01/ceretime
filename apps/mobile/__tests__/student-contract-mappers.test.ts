@@ -6,8 +6,10 @@ import {
   type StudentPublicOperation,
 } from "../src/application/student-area-port";
 import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/index";
+import type { SubmitStudentRequestCommand } from "../src/domain/student-area-models";
 import {
   mapCreatedRequestToReceipt,
+  mapStudentSubmissionToCreateRequest,
   mapStudentRequestsPage,
   mapStudentRequestDetail,
   mapStudentAccompanimentsPage,
@@ -17,6 +19,16 @@ import {
 } from "../src/infrastructure/student-contract-mappers";
 import { isMobileAccessDenied } from "../src/application/access-denied";
 import { toMobileOperationError } from "../src/presentation/to-mobile-operation-error";
+
+const command: SubmitStudentRequestCommand = {
+  needSummary: "Participar en clases",
+  expectedOutcome: "Acordar apoyos",
+  accessNeeds: [{ id: "written", label: "  Comunicación escrita  " }],
+  otherAccessNeed: "  Material digital  ",
+  generalAvailability: { preferredWeekdays: [1, 3] },
+  modalityPreference: "online",
+  preferredAccessibleInformationChannel: "Correo accesible",
+};
 
 const operations: readonly StudentPublicOperation[] = [
   "createRequest",
@@ -152,12 +164,47 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
     );
   });
 
-  it("convierte la solicitud creada al recibo del formulario", () => {
+  it("envía solo lo publicado y hace explícito el contenido aún local sin alterar el formulario", () => {
+    const original = structuredClone(command);
+    const mapped = mapStudentSubmissionToCreateRequest(command);
+    expect(mapped).toEqual({
+      args: { accessNeeds: "Comunicación escrita\nMaterial digital" },
+      omittedFields: [
+        "needSummary",
+        "expectedOutcome",
+        "generalAvailability",
+        "modalityPreference",
+        "preferredAccessibleInformationChannel",
+      ],
+    });
+    expect(command).toEqual(original);
     const created = { ...requestDetail, status: "received" as const };
     expect(mapCreatedRequestToReceipt(created)).toEqual({
       requestId: created._id,
       receivedAt: new Date(created.createdAt).toISOString(),
     });
+  });
+
+  it("acepta el límite exacto y rechaza vacío y exceso sin truncar lo declarado", () => {
+    const input = {
+      ...command,
+      accessNeeds: [],
+      otherAccessNeed: "a".repeat(ACCESS_NEEDS_MAX_LENGTH),
+    };
+    expect(mapStudentSubmissionToCreateRequest(input).args.accessNeeds).toHaveLength(
+      ACCESS_NEEDS_MAX_LENGTH,
+    );
+    expect(() =>
+      mapStudentSubmissionToCreateRequest({ ...input, otherAccessNeed: " \n " }),
+    ).toThrow("Se requiere describir la necesidad de acceso");
+    expect(() =>
+      mapStudentSubmissionToCreateRequest({
+        ...input,
+        otherAccessNeed: `${input.otherAccessNeed}a`,
+      }),
+    ).toThrow(
+      `La necesidad de acceso supera el máximo permitido (${ACCESS_NEEDS_MAX_LENGTH} caracteres)`,
+    );
   });
 
   it.each(operations)(

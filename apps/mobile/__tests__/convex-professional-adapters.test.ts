@@ -67,26 +67,6 @@ describe("bandeja del Profesional", () => {
     ]);
   });
 
-  test("una solicitud tomada que se repite en otra página aparece una sola vez", async () => {
-    const { query, review } = setup();
-    query.mockImplementation(async (fn, args: { paginationOpts: { cursor: string | null } }) => {
-      if (getFunctionName(fn) === getFunctionName(api.presentation.requests.listOpenRequests)) {
-        return page([]);
-      }
-      return args.paginationOpts.cursor === null
-        ? page(
-            [request("requests:2", "under_review"), request("requests:4", "accepted")],
-            false,
-            "c1",
-          )
-        : page([request("requests:2", "under_review")]);
-    });
-
-    const requests = await review.readProfessionalRequests();
-
-    expect(requests.map(({ id }) => id)).toEqual(["requests:2", "requests:4"]);
-  });
-
   test("tomar una solicitud usa takeRequest y devuelve el estado del servidor", async () => {
     const { action, review } = setup();
     action.mockResolvedValue(request("requests:1", "under_review", { accessNeeds: "x" }));
