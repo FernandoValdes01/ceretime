@@ -59,7 +59,7 @@ describe("cuentas de personal del Administrador", () => {
       .mockResolvedValue({ account, history: [event] });
     const revoke = jest.spyOn(port, "revokeStaffAccount").mockImplementation(async () => {
       readAccount.mockResolvedValue({
-        account: { ...account, status: "revoked" },
+        account: { ...account, status: "disabled" },
         history: [
           { ...event, revokedAt: Date.UTC(2026, 10, 6), revocationReason: "Término del convenio" },
         ],

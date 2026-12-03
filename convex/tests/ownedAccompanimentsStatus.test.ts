@@ -56,11 +56,12 @@ test("TI4-84: con más de 50 cerrados y uno activo, el filtro entrega el activo 
   expect(active.page.map((item) => item._id)).toEqual([activeId]);
   expect(active.isDone).toBe(true);
 
-  // Sin `status` no cambia: la primera página son 50 del total, sin filtrar.
+  // Sin `status` la primera página son 50 del total, sin filtrar, del más
+  // reciente al más antiguo: el activo, creado al final, va primero.
   const all = await asStudent.query(api.presentation.accompaniments.listOwnedAccompaniments, {
     paginationOpts: { numItems: 50, cursor: null },
   });
   expect(all.page).toHaveLength(50);
   expect(all.isDone).toBe(false);
-  expect(all.page.map((item) => item._id)).not.toContain(activeId);
+  expect(all.page[0]?._id).toBe(activeId);
 });

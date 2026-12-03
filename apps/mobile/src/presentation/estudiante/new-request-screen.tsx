@@ -6,7 +6,6 @@ import type { StudentRequestSubmitter } from "@/application/student-area-port";
 import { mobileDependencies } from "@/composition/mobile-dependencies";
 import { StudentScreen } from "./student-screen";
 import { RequestForm } from "./request-form";
-import { RoleGuard } from "../navigation/role-guard";
 
 export interface NewRequestScreenProps {
   readonly submitter?: StudentRequestSubmitter;
@@ -52,34 +51,32 @@ export default function NewRequestScreen({ submitter }: NewRequestScreenProps = 
   }, []);
 
   return (
-    <RoleGuard requiredRole="estudiante">
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
-        onLayout={revealFocusedInput}
+    <KeyboardAvoidingView
+      className="flex-1"
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
+      onLayout={revealFocusedInput}
+    >
+      <StudentScreen
+        scrollRef={scrollRef}
+        onBack={() => {
+          Keyboard.dismiss();
+          router.back();
+        }}
+        title="Solicitud de acompañamiento"
+        description="Describe la necesidad que quieres abordar con CERETI. Esta solicitud no es un canal de urgencias."
       >
-        <StudentScreen
-          scrollRef={scrollRef}
-          onBack={() => {
-            Keyboard.dismiss();
-            router.back();
+        <RequestForm
+          key={formSession}
+          onSubmitted={markCompleted}
+          submitter={activeSubmitter}
+          onRevealGroup={(y) => scrollRef.current?.scrollTo({ y, animated: false })}
+          onFieldFocus={(inputHandle) => {
+            focusedInputHandleRef.current = inputHandle;
+            revealFocusedInput();
           }}
-          title="Solicitud de acompañamiento"
-          description="Describe la necesidad que quieres abordar con CERETI. Esta solicitud no es un canal de urgencias."
-        >
-          <RequestForm
-            key={formSession}
-            onSubmitted={markCompleted}
-            submitter={activeSubmitter}
-            onRevealGroup={(y) => scrollRef.current?.scrollTo({ y, animated: false })}
-            onFieldFocus={(inputHandle) => {
-              focusedInputHandleRef.current = inputHandle;
-              revealFocusedInput();
-            }}
-          />
-        </StudentScreen>
-      </KeyboardAvoidingView>
-    </RoleGuard>
+        />
+      </StudentScreen>
+    </KeyboardAvoidingView>
   );
 }

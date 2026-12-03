@@ -2,9 +2,9 @@
 
 Guía operativa para configurar, verificar y mantener el canal Web Push opcional fuera de sesión (TI2-160). Las claves privadas VAPID viven únicamente en las variables de entorno del deployment de Convex correspondiente y nunca se guardan en el repositorio.
 
-## Despliegue en Vercel y Convex
+## Despliegue
 
-La publicación de la aplicación web en Vercel y el despliegue de Convex son pasos separados. El service worker vive en `apps/web/public/push-sw.js` (publicado junto con la Web), mientras que el firmado VAPID, el cifrado `aes128gcm`, el despacho y el barrido de reintentos corren en Convex (`convex/operations/notifications.ts` y `convex/crons.ts`).
+El [job de producción](despliegue-produccion.md) despliega Convex y la Web en cada push a `main`, pero las variables de Convex se configuran aparte. El service worker vive en `apps/web/public/push-sw.js` (publicado junto con la Web), mientras que el firmado VAPID, el cifrado `aes128gcm`, el despacho y el barrido de reintentos corren en Convex (`convex/operations/notifications.ts` y `convex/crons.ts`).
 
 ## Variables de entorno por deployment
 

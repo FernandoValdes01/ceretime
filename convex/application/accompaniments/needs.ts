@@ -1,4 +1,4 @@
-import { toLegacyAccessNeeds } from "../../domain/requests/request";
+import { toBoundedAccessNeedsText } from "../../domain/requests/request";
 import { conflictError, errResult, okResult, type ApiResult } from "../../domain/errors/api_error";
 import {
   authorizeAccompanimentNeedsUpdate,
@@ -76,7 +76,7 @@ export async function updateAccompanimentNeeds(
     privacyCategory: "accompaniments",
   });
   if (grant.status === "error") return grant;
-  const validated = toLegacyAccessNeeds(input.accessNeeds);
+  const validated = toBoundedAccessNeedsText(input.accessNeeds);
   if (validated.status === "error") {
     return errResult(validated.error);
   }

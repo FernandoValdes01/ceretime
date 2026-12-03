@@ -121,9 +121,9 @@ export async function findActiveAssignmentsForUser(
 }
 
 /**
- * Página de acompañamientos propios del estudiante. Con `status`, el índice
- * filtra antes de paginar (TI4-84), así un acompañamiento activo no queda
- * detrás de muchos cerrados.
+ * Página de acompañamientos propios del estudiante, del más reciente al más
+ * antiguo. Con `status`, el índice filtra antes de paginar (TI4-84), así un
+ * acompañamiento activo no queda detrás de muchos cerrados.
  */
 export async function paginateOwnedAccompaniments(
   ctx: DbReader,
@@ -135,11 +135,13 @@ export async function paginateOwnedAccompaniments(
     return await ctx.db
       .query("accompaniments")
       .withIndex("by_student_and_status", (q) => q.eq("studentId", studentId).eq("status", status))
+      .order("desc")
       .paginate(paginationOpts);
   }
   return await ctx.db
     .query("accompaniments")
     .withIndex("by_student", (q) => q.eq("studentId", studentId))
+    .order("desc")
     .paginate(paginationOpts);
 }
 
@@ -889,6 +891,8 @@ export function accompanimentReadStore(ctx: DbReader) {
       accompanimentId: Id<"accompaniments">,
       paginationOpts: PaginationOptions,
     ) => paginateInternalNotes(ctx, accompanimentId, paginationOpts),
+    findRequestGeneralAvailability: async (requestId: Id<"requests">) =>
+      (await ctx.db.get(requestId))?.generalAvailability ?? null,
   };
 }
 

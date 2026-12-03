@@ -16,7 +16,7 @@ import {
 } from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
-import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Borde de Presentación: registro de seguimiento de una atención (TI2-146).

@@ -72,15 +72,15 @@ test("quien hará la demostración elige un rol de prueba o sigue con su cuenta"
       id: "operador@alu.uct.cl",
       displayName: "Operador",
       email: "operador@alu.uct.cl",
-      role: "estudiante",
+      role: "student",
       assignedAccompaniments: [],
     },
   };
   renderNavigator(
     async () => null,
     [
-      { role: "estudiante", email: "demo.estudiante@alu.uct.cl" },
-      { role: "administrador", email: "demo.administrador@uct.cl" },
+      { role: "student", email: "demo.estudiante@alu.uct.cl" },
+      { role: "admin", email: "demo.administrador@uct.cl" },
     ],
     async () => ownSession,
   );

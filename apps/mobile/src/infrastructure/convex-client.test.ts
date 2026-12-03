@@ -1,4 +1,4 @@
-import { API_ERROR_MESSAGES, type ApiErrorCode } from "../../../../convex/domain/errors/api_error";
+import { API_ERROR_MESSAGES, type ApiErrorCode } from "../../../../convex/domain/index";
 import { makeFunctionReference } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import { UserFacingError } from "../application/user-facing-error";

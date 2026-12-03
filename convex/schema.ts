@@ -284,11 +284,10 @@ export default defineSchema({
   })
     .index("by_request_and_user_and_status", ["requestId", "userId", "status"])
     .index("by_user_and_status", ["userId", "status"])
-    // Barrido de «mis tomadas» con duplicadas adyacentes: ordena por
-    // solicitud para que las filas de la misma solicitud queden contiguas y
-    // el cursor solo recuerde la última emitida (O(1)). Sin estado en el
-    // índice, porque el listado trae las activas y las terminadas (TI4-84).
-    .index("by_user_and_request", ["userId", "requestId"]),
+    // Barrido de «mis tomadas», de la toma más reciente a la más antigua. Sin
+    // estado en el índice, porque el listado trae las activas y las
+    // terminadas (TI4-84).
+    .index("by_user_and_grantedAt", ["userId", "grantedAt"]),
 
   // Tabla 'spaces': catálogo de espacios presenciales (TI2-83). Cada fila
   // identifica una sala por campus, edificio, piso y sala, con sus

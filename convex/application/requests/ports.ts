@@ -172,18 +172,13 @@ export interface AccompanimentOpener<
   }): Promise<AccompanimentRow<AccompanimentId, UserId, RequestId>>;
 }
 
-/**
- * Guarda una solicitud recibida del Estudiante. `registerComplete` guarda el
- * envío completo ya validado y `registerLegacy` la forma anterior, solo con el
- * texto de necesidades de acceso.
- */
+/** Guarda el envío completo, ya validado, de una solicitud del Estudiante. */
 export interface RequestRegistrar<RequestId extends string, UserId extends string> {
   registerComplete(
     studentId: UserId,
     submission: RequestSubmission,
     receivedAt: number,
   ): Promise<RequestId>;
-  registerLegacy(studentId: UserId, accessNeeds: string): Promise<RequestId>;
 }
 
 /** Estudiante con cuenta habilitada y vigente que tiene ese correo; si no, `null`. */
@@ -246,16 +241,18 @@ export type RecentRequestTransition = {
 
 /** Lecturas paginadas y del detalle que necesitan las consultas. */
 export interface RequestListReader<RequestId extends string, UserId extends string> {
+  /** Solicitudes propias, de la más reciente a la más antigua. */
   listOwnedRequests(
     studentId: UserId,
     options: PaginationOptions,
   ): Promise<PaginationResult<StoredRequestRow<RequestId, UserId>>>;
+  /** Bandeja de triage, de la solicitud más reciente a la más antigua. */
   listReceivedRequests(
     options: PaginationOptions,
   ): Promise<PaginationResult<StoredRequestRow<RequestId, UserId>>>;
   /**
-   * Tomas activas y terminadas del usuario, sin las liberadas, ordenadas por
-   * solicitud: así las duplicadas quedan juntas.
+   * Tomas activas y terminadas del usuario, sin las liberadas, de la tomada
+   * más recientemente a la más antigua.
    */
   listReviewTakes(
     userId: UserId,

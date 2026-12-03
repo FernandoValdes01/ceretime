@@ -35,7 +35,7 @@ export async function loginAs(label: string) {
   const session = sessions[label];
   if (!session) throw new Error(`No hay una sesión de prueba para el rol ${label}.`);
   nextSession = session;
-  const account = session.user.role === "estudiante" ? "@alu.uct.cl" : "@uct.cl";
+  const account = session.user.role === "student" ? "@alu.uct.cl" : "@uct.cl";
   const button = await screen.findByRole("button", { name: `Continuar con cuenta ${account}` });
   await act(async () => fireEvent.press(button));
 }
@@ -59,13 +59,13 @@ export const studentArea: StudentAreaSnapshot = {
     {
       ...acceptedRequest,
       id: "SOL-PRUEBA-002",
-      status: "underReview",
+      status: "under_review",
       createdAt: "2026-09-01T12:00:00.000Z",
     },
     {
       ...acceptedRequest,
       id: "SOL-PRUEBA-004",
-      status: "awaitingInformationOrAcceptance",
+      status: "awaiting_information_or_acceptance",
       createdAt: "2026-09-08T12:00:00.000Z",
     },
     { ...acceptedRequest, id: "SOL-PRUEBA-005", createdAt: "2026-08-25T14:10:00.000Z" },
@@ -75,9 +75,16 @@ export const studentArea: StudentAreaSnapshot = {
       id: "accompaniments:primero",
       requestId: acceptedRequest.id,
       status: "active",
-      createdAt: "2026-08-12T15:00:00.000Z",
+      objective: "Participar en clases",
+      accessNeeds: "Material digital accesible",
     },
-    { id: "accompaniments:segundo", requestId: "SOL-PRUEBA-005", status: "paused" },
+    {
+      id: "accompaniments:segundo",
+      requestId: "SOL-PRUEBA-005",
+      status: "paused",
+      objective: "Preparar evaluaciones",
+      accessNeeds: "Tiempo adicional",
+    },
   ],
 };
 
@@ -125,7 +132,7 @@ export const receivedRequest: ProfessionalRequest = {
 export const reviewStarted = {
   action: "startReview",
   message: "La solicitud quedó en revisión.",
-  request: { ...receivedRequest, status: "underReview", availableActions: ["requestInformation"] },
+  request: { ...receivedRequest, status: "under_review", availableActions: ["requestInformation"] },
 } satisfies Awaited<ReturnType<ProfessionalReviewPort["performProfessionalRequestAction"]>>;
 
 export const pendingAccount: StaffAccount = {

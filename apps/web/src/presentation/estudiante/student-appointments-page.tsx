@@ -35,6 +35,9 @@ import {
   SECTION_TITLE_CLASS,
 } from "./student-page-classes.ts";
 import { useNow } from "../shared/use-now.ts";
+import { ReferenceCode } from "../shared/reference-code.tsx";
+import { orderAppointmentsByRelevance } from "../shared/upcoming-appointments.ts";
+import { deriveAppointmentReferenceCode } from "../../../../../convex/domain/index.ts";
 import { formatCivilDateWithYear } from "../shared/date-format.ts";
 
 /**
@@ -177,6 +180,7 @@ function AppointmentsBody({
 }) {
   const result = useStudentAppointments(attempt, range);
   const spaceLabels = useSpaceLabels();
+  const now = useNow();
 
   if (result === undefined) {
     return <LoadingState label="Cargando tus atenciones…" />;
@@ -204,7 +208,7 @@ function AppointmentsBody({
         <SpaceNotice spaceLabels={spaceLabels} onFocusTitle={onFocusTitle} />
       ) : null}
       <ul className="mt-4 grid list-none gap-3 p-0">
-        {result.appointments.map((appointment) => (
+        {orderAppointmentsByRelevance(result.appointments, now).map((appointment) => (
           <li key={appointment.id} className={ATENCION_ITEM}>
             <Link
               to="/estudiante/atenciones/$appointmentId"
@@ -288,6 +292,10 @@ function AppointmentRowContent({
         <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(appointment.status)}</span>
       </span>
       <span className="flex flex-col text-base text-on-surface-variant sm:flex-row sm:flex-wrap sm:gap-x-2">
+        <ReferenceCode code={deriveAppointmentReferenceCode(appointment.id)} />
+        <span aria-hidden="true" className="hidden sm:inline">
+          ·
+        </span>
         <span>{modalityLabel(appointment.modality)}</span>
         {spaceLabel === undefined ? null : (
           <>
@@ -432,6 +440,9 @@ function AppointmentDetailBody({
           <span className="text-lg font-semibold">
             {formatAppointmentDateTime(shown.startAt, shown.endAt)}
           </span>
+        </DetailRow>
+        <DetailRow label="Código">
+          <ReferenceCode code={deriveAppointmentReferenceCode(shown.id)} />
         </DetailRow>
         <DetailRow label="Estado">
           <span className={STATUS_CHIP_CLASS}>{appointmentStatusLabel(shown.status)}</span>

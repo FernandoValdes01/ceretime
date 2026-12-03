@@ -5,7 +5,7 @@ import { RoleGuard } from "../../../src/presentation/navigation/role-guard";
 
 export default function AdministratorLayout() {
   return (
-    <RoleGuard requiredRole="administrador">
+    <RoleGuard requiredRole="admin">
       <AdministratorAccountsProvider port={mobileDependencies.administratorAccountsPort}>
         <RoleLayout />
       </AdministratorAccountsProvider>

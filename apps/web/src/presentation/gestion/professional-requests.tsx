@@ -11,11 +11,13 @@ import {
   REFERRAL_UNIT_MAX_LENGTH,
   referralAllowsAccompaniment,
   REQUEST_STATES,
+  deriveRequestReferenceCode,
   type RequestState,
 } from "../../../../../convex/domain/index.ts";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
 import { AuditedAccessGate } from "../shared/audited-access-gate.tsx";
 import { formatAgendaShortDate } from "../shared/date-format.ts";
+import { ReferenceCode } from "../shared/reference-code.tsx";
 import { DeniedState, EmptyState, ErrorState, LoadingState } from "../shared/view-states.tsx";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 // Reutiliza el lenguaje visual del panel (listas, fichas, botones): una sola
@@ -213,6 +215,7 @@ function RequestRow({
   const context = triageContextOf(request);
   const content = (
     <>
+      <ReferenceCode code={deriveRequestReferenceCode(request._id)} />
       <span className="student-portal__chip">{requestStatusLabel(request.status)}</span>
       <span className="student-portal__item-meta">
         Registrada el {formatAgendaShortDate(request.createdAt)}
@@ -763,6 +766,9 @@ function RequestDetailView({ request }: { request: RequestDetail }) {
   return (
     <div className="text-left">
       <dl className="m-0 divide-y divide-(--ct-line)">
+        <DetailRow label="Código">
+          <ReferenceCode code={deriveRequestReferenceCode(request._id)} />
+        </DetailRow>
         <DetailRow label="Estado" valueRef={statusRef}>
           {requestStatusLabel(request.status)}
         </DetailRow>

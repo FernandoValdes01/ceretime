@@ -1,21 +1,24 @@
-import { router, useNavigation } from "expo-router";
+import { Redirect, router, useNavigation } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
-import { NOTIFICATION_EVENT_KIND_LABELS } from "../../../../../convex/domain/notifications/notification";
+import { NOTIFICATION_EVENT_KIND_LABELS } from "../../../../../convex/domain/index";
 import type {
   NotificationReadStatus,
   NotificationsPort,
   OwnNotification,
 } from "../../application/notifications-port";
-import type { AuthRole } from "../../domain/auth-models";
+import { mobileDependencies } from "../../composition/mobile-dependencies";
+import type { Role } from "../../domain/auth-models";
 import { useAccessibilityColors } from "../accessibility/accessibility-preferences-provider";
 import { Action, Screen } from "../components/screen";
 import { StudentText } from "../estudiante/student-text";
+import { getRoleHome } from "../navigation/roles";
+import { useNavigationSession } from "../navigation/session";
 import { useAsyncResource } from "../hooks/use-async-resource";
 import { mobileOperationErrorCode, toMobileOperationError } from "../to-mobile-operation-error";
 
-type NoticesRole = Exclude<AuthRole, "administrador">;
+type NoticesRole = Exclude<Role, "admin">;
 
 const filters = [
   { value: undefined, label: "Todos", empty: "Todavía no tienes avisos." },
@@ -30,17 +33,17 @@ const dateTime = new Intl.DateTimeFormat("es-CL", {
 });
 
 function openDetail(role: NoticesRole, notice: OwnNotification) {
-  if ("appointmentId" in notice && role === "profesional") {
+  if ("appointmentId" in notice && role === "professional") {
     router.push({
       pathname: "/profesional/(agenda)/[appointmentId]",
       params: { appointmentId: notice.appointmentId },
     });
     return;
   }
-  if ("requestId" in notice && role !== "practicante") {
+  if ("requestId" in notice && role !== "intern") {
     router.push({
       pathname:
-        role === "estudiante"
+        role === "student"
           ? "/estudiante/solicitudes/[requestId]"
           : "/profesional/estudiantes/[requestId]",
       params: { requestId: notice.requestId },
@@ -53,7 +56,21 @@ function openDetail(role: NoticesRole, notice: OwnNotification) {
       : "privacyRequestId" in notice
         ? `privacidad/${encodeURIComponent(notice.privacyRequestId)}`
         : "avisos";
-  return Linking.openURL(`https://ceretime.vercel.app/${role}/${path}`);
+  return Linking.openURL(`https://ceretime.vercel.app${getRoleHome(role)}/${path}`);
+}
+
+export default function NotificationsRoute() {
+  const { session } = useNavigationSession();
+  const role = session?.user.role;
+  if (!role || role === "admin") return <Redirect href="/" />;
+
+  return (
+    <NotificationsScreen
+      key={session.user.id}
+      role={role}
+      port={mobileDependencies.notificationsPort}
+    />
+  );
 }
 
 export function NotificationsScreen({

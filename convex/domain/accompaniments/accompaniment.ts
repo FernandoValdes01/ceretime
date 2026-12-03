@@ -22,6 +22,13 @@ export const ACCOMPANIMENT_STATUS_VALUES = ["active", "paused", "closed"] as con
 
 export type AccompanimentStatus = (typeof ACCOMPANIMENT_STATUS_VALUES)[number];
 
+/** Nombre visible de cada estado, el mismo en Web y Mobile. */
+export const ACCOMPANIMENT_STATUS_LABELS = {
+  active: "Activo",
+  paused: "Pausado",
+  closed: "Cerrado",
+} as const satisfies Record<AccompanimentStatus, string>;
+
 /**
  * Objetivo con que se abre el acompañamiento (TI2-24).
  *

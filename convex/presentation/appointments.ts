@@ -56,7 +56,7 @@ import {
 } from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
-import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Borde de Presentación: reserva, cambios y consulta de atenciones

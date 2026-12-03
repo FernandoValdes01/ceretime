@@ -10,6 +10,7 @@ import { FOLLOW_UP_CONTRACT_VERSION } from "../domain/follow_up/follow_up";
 import { PRIVACY_REQUEST_CONTRACT_VERSION } from "../domain/privacy/privacy_request";
 import { SPACE_CATALOG_CONTRACT_VERSION } from "../domain/spaces/space";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -596,9 +597,10 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     const asStudent = t.withIdentity(STUDENT_IDENTITY);
 
     // 1. Flujo de solicitud -> acompañamiento -> seguimiento -> cambio de estado
-    const createdReq = await asStudent.action(api.presentation.requests.createRequest, {
-      accessNeeds: "necesidad-confidencial-176",
-    });
+    const createdReq = await asStudent.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("necesidad-confidencial-176"),
+    );
     await asPro.action(api.presentation.requests.takeRequest, { requestId: createdReq._id });
     await asPro.action(api.presentation.requests.requestAdditionalInformation, {
       requestId: createdReq._id,
@@ -1043,9 +1045,10 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     const asIntern = t.withIdentity(INTERN_IDENTITY);
 
     // Fixtures reales: solicitud aceptada (acompañamiento), espacio con bloque y atención vigente.
-    const created = await asStudent.action(api.presentation.requests.createRequest, {
-      accessNeeds: "necesidad neutra de auditoría",
-    });
+    const created = await asStudent.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("necesidad neutra de auditoría"),
+    );
     await asPro.action(api.presentation.requests.takeRequest, { requestId: created._id });
     const accepted = await asPro.action(api.presentation.requests.acceptRequest, {
       requestId: created._id,
@@ -1109,7 +1112,7 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     await denied(
       asStudent.action(api.presentation.requests.registerOfficialRequest, {
         studentEmail: STUDENT_IDENTITY.email,
-        accessNeeds: "necesidad neutra de auditoría",
+        ...fictitiousRequestSubmission("necesidad neutra de auditoría"),
       }),
     );
     await denied(
@@ -1269,9 +1272,10 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
     const asPro = t.withIdentity(PROFESSIONAL_IDENTITY);
     const asStudent = t.withIdentity(STUDENT_IDENTITY);
 
-    const openRequest = await asStudent.action(api.presentation.requests.createRequest, {
-      accessNeeds: "necesidad neutra de auditoría",
-    });
+    const openRequest = await asStudent.action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission("necesidad neutra de auditoría"),
+    );
 
     const denied = async (attempt: Promise<unknown>) => {
       await expect(attempt).rejects.toThrow("No autorizado");
@@ -1292,9 +1296,10 @@ describe("auditoría extendida y consulta por rol (TI2-176)", () => {
 
     // Solicitudes del Estudiante: el Profesional no registra por esta vía, ni cancela ni responde.
     await denied(
-      asPro.action(api.presentation.requests.createRequest, {
-        accessNeeds: "necesidad-confidencial-176",
-      }),
+      asPro.action(
+        api.presentation.requests.createRequest,
+        fictitiousRequestSubmission("necesidad-confidencial-176"),
+      ),
     );
     await denied(
       asPro.action(api.presentation.requests.cancelRequest, {

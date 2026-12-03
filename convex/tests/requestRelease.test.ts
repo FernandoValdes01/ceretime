@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 /*
  * TI4-84: la toma de una solicitud se libera. Antes, si un Administrador
@@ -65,9 +66,10 @@ async function takenRequest(t: TestConvex<typeof schema>, prefix: string) {
   const asProA = t.withIdentity(identityOf(`${prefix}-pro-a`));
   const asProB = t.withIdentity(identityOf(`${prefix}-pro-b`));
   const asAdmin = t.withIdentity(identityOf(`${prefix}-adm`));
-  const created = await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds: "Necesidad de acceso ficticia",
-  });
+  const created = await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission("Necesidad de acceso ficticia"),
+  );
   await asProA.action(api.presentation.requests.takeRequest, { requestId: created._id });
   return {
     requestId: created._id,

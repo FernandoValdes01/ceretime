@@ -55,6 +55,7 @@ import { notificationEventRecorder } from "../infrastructure/notifications/repos
 import { availabilityReader } from "../infrastructure/availability/repository";
 import { applyAppointmentTransition } from "../application/appointments/commands";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -132,9 +133,10 @@ async function registerOwnRequest(
   accessNeeds = "Necesidad de acceso ficticia",
 ) {
   const asStudent = t.withIdentity(identityFor(studentSubject, `${studentSubject}@alu.uct.cl`));
-  return await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds,
-  });
+  return await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission(accessNeeds),
+  );
 }
 
 /**
@@ -3804,9 +3806,10 @@ test("TI2-179: el proceso completo funciona junto con los cuatro roles", async (
     // Solicitud → revisión → acompañamiento. El Practicante no revisa.
     const profile = await as("student").mutation(api.presentation.session.ensureMyProfile, {});
     expect(profile.role).toBe("student");
-    const request = await as("student").action(api.presentation.requests.createRequest, {
-      accessNeeds: TI179_NEED,
-    });
+    const request = await as("student").action(
+      api.presentation.requests.createRequest,
+      fictitiousRequestSubmission(TI179_NEED),
+    );
     const requestId = request._id as Id<"requests">;
     expect(
       await ti179ErrorCode(

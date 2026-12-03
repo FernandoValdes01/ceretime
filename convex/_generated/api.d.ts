@@ -105,6 +105,7 @@ import type * as domain_notifications_push from "../domain/notifications/push.js
 import type * as domain_privacy_privacy_controls from "../domain/privacy/privacy_controls.js";
 import type * as domain_privacy_privacy_deadlines from "../domain/privacy/privacy_deadlines.js";
 import type * as domain_privacy_privacy_request from "../domain/privacy/privacy_request.js";
+import type * as domain_reference_codes_reference_code from "../domain/reference_codes/reference_code.js";
 import type * as domain_reports_report from "../domain/reports/report.js";
 import type * as domain_requests_referral from "../domain/requests/referral.js";
 import type * as domain_requests_request from "../domain/requests/request.js";
@@ -129,6 +130,7 @@ import type * as infrastructure_follow_up_repository from "../infrastructure/fol
 import type * as infrastructure_notifications_gmail_sender from "../infrastructure/notifications/gmail_sender.js";
 import type * as infrastructure_notifications_repository from "../infrastructure/notifications/repository.js";
 import type * as infrastructure_notifications_web_push_sender from "../infrastructure/notifications/web_push_sender.js";
+import type * as infrastructure_privacy_authorization_reader from "../infrastructure/privacy/authorization_reader.js";
 import type * as infrastructure_privacy_repository from "../infrastructure/privacy/repository.js";
 import type * as infrastructure_reports_repository from "../infrastructure/reports/repository.js";
 import type * as infrastructure_requests_repository from "../infrastructure/requests/repository.js";
@@ -144,6 +146,7 @@ import type * as operations_calendar from "../operations/calendar.js";
 import type * as operations_demoAccess from "../operations/demoAccess.js";
 import type * as operations_demoShowcase from "../operations/demoShowcase.js";
 import type * as operations_fictitiousData from "../operations/fictitiousData.js";
+import type * as operations_fictitiousSubmission from "../operations/fictitiousSubmission.js";
 import type * as operations_follow_up from "../operations/follow_up.js";
 import type * as operations_migrations from "../operations/migrations.js";
 import type * as operations_notifications from "../operations/notifications.js";
@@ -162,7 +165,6 @@ import type * as presentation_calendar from "../presentation/calendar.js";
 import type * as presentation_follow_up from "../presentation/follow_up.js";
 import type * as presentation_notifications from "../presentation/notifications.js";
 import type * as presentation_privacy from "../presentation/privacy.js";
-import type * as presentation_privacyAuthorization from "../presentation/privacyAuthorization.js";
 import type * as presentation_reports from "../presentation/reports.js";
 import type * as presentation_requests from "../presentation/requests.js";
 import type * as presentation_session from "../presentation/session.js";
@@ -272,6 +274,7 @@ declare const fullApi: ApiFromModules<{
   "domain/privacy/privacy_controls": typeof domain_privacy_privacy_controls;
   "domain/privacy/privacy_deadlines": typeof domain_privacy_privacy_deadlines;
   "domain/privacy/privacy_request": typeof domain_privacy_privacy_request;
+  "domain/reference_codes/reference_code": typeof domain_reference_codes_reference_code;
   "domain/reports/report": typeof domain_reports_report;
   "domain/requests/referral": typeof domain_requests_referral;
   "domain/requests/request": typeof domain_requests_request;
@@ -296,6 +299,7 @@ declare const fullApi: ApiFromModules<{
   "infrastructure/notifications/gmail_sender": typeof infrastructure_notifications_gmail_sender;
   "infrastructure/notifications/repository": typeof infrastructure_notifications_repository;
   "infrastructure/notifications/web_push_sender": typeof infrastructure_notifications_web_push_sender;
+  "infrastructure/privacy/authorization_reader": typeof infrastructure_privacy_authorization_reader;
   "infrastructure/privacy/repository": typeof infrastructure_privacy_repository;
   "infrastructure/reports/repository": typeof infrastructure_reports_repository;
   "infrastructure/requests/repository": typeof infrastructure_requests_repository;
@@ -311,6 +315,7 @@ declare const fullApi: ApiFromModules<{
   "operations/demoAccess": typeof operations_demoAccess;
   "operations/demoShowcase": typeof operations_demoShowcase;
   "operations/fictitiousData": typeof operations_fictitiousData;
+  "operations/fictitiousSubmission": typeof operations_fictitiousSubmission;
   "operations/follow_up": typeof operations_follow_up;
   "operations/migrations": typeof operations_migrations;
   "operations/notifications": typeof operations_notifications;
@@ -329,7 +334,6 @@ declare const fullApi: ApiFromModules<{
   "presentation/follow_up": typeof presentation_follow_up;
   "presentation/notifications": typeof presentation_notifications;
   "presentation/privacy": typeof presentation_privacy;
-  "presentation/privacyAuthorization": typeof presentation_privacyAuthorization;
   "presentation/reports": typeof presentation_reports;
   "presentation/requests": typeof presentation_requests;
   "presentation/session": typeof presentation_session;

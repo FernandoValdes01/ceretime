@@ -27,7 +27,7 @@ import {
   notificationEventRecorder,
 } from "../infrastructure/notifications/repository";
 import { justificationDecisionUnion } from "../infrastructure/validators";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Despacho del cierre automático de justificaciones vencidas (TI2-147).

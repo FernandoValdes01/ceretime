@@ -190,7 +190,7 @@ Operar sobre las atenciones es reservar, cancelar, cambiar el horario, registrar
 
 Los cambios válidos son `active → paused`, `paused → active`, `active → closed` y `paused → closed`. Un acompañamiento cerrado no se reabre: una necesidad posterior comienza con una solicitud nueva. Los clientes deben tratar `status` como un conjunto cerrado de estos tres valores.
 
-Desde TI4-84, `listOwnedAccompaniments` acepta `status` opcional con uno de esos tres valores. Con él, el índice `accompaniments.by_student_and_status` filtra antes de paginar, así un Estudiante con muchos acompañamientos cerrados recibe el activo en la primera página; Horarios lo usa con `status: "active"`. Sin `status` el listado no cambia, así que Mobile no se ve afectado.
+Desde TI4-84, `listOwnedAccompaniments` acepta `status` opcional con uno de esos tres valores. Con él, el índice `accompaniments.by_student_and_status` filtra antes de paginar, así un Estudiante con muchos acompañamientos cerrados recibe el activo en la primera página; Horarios lo usa con `status: "active"`. Sin `status` el listado trae todos los estados. Con o sin `status`, la página va del acompañamiento más reciente al más antiguo.
 
 ### Decisión sobre las reservas futuras (08/11/2026, pausa actualizada el 19/11/2026)
 

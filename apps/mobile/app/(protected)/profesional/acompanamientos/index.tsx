@@ -1,5 +1,1 @@
-import { ProfessionalAccompanimentsScreen } from "../../../../src/presentation/profesional/professional-accompaniments-screen";
-
-export default function ProfessionalAccompanimentsRoute() {
-  return <ProfessionalAccompanimentsScreen />;
-}
+export { ProfessionalAccompanimentsScreen as default } from "../../../../src/presentation/profesional/professional-accompaniments-screen";

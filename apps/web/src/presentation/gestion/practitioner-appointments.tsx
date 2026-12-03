@@ -3,6 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { isAuthorizationDenial } from "../shared/authorization-denial.ts";
 import { AGENDA_TIME_ZONE_LABEL } from "../shared/date-format.ts";
 import { PanelErrorBoundary } from "../shared/panel-error-boundary.tsx";
+import { ReferenceCode } from "../shared/reference-code.tsx";
+import { orderAppointmentsByRelevance } from "../shared/upcoming-appointments.ts";
+import { useNow } from "../shared/use-now.ts";
+import { deriveAppointmentReferenceCode } from "../../../../../convex/domain/index.ts";
 import { DeniedState, EmptyState, LoadingState } from "../shared/view-states.tsx";
 import { ACCOMPANIMENT_BACK_LINK, ACCOMPANIMENT_TITLE } from "./assigned-accompaniments-list.tsx";
 import { GESTION_FOCUS_VISIBLE } from "./gestion-form-classes.ts";
@@ -35,6 +39,7 @@ const APPOINTMENT_DENIED_HINT =
 export function AssignedAppointmentsSection({ accompanimentId }: { accompanimentId: string }) {
   const [range] = useState(() => assignedAppointmentsRange(Date.now()));
   const page = useAssignedAppointments(accompanimentId, range);
+  const now = useNow();
   const headingId = "practitioner-appointments-title";
 
   return (
@@ -51,7 +56,7 @@ export function AssignedAppointmentsSection({ accompanimentId }: { accompaniment
       ) : (
         <>
           <ul role="list" className="m-0 grid list-none gap-3 p-0">
-            {page.items.map((appointment) => (
+            {orderAppointmentsByRelevance(page.items, now).map((appointment) => (
               <li key={appointment.id}>
                 <Link
                   to="/practicante/atenciones/$appointmentId"
@@ -63,6 +68,7 @@ export function AssignedAppointmentsSection({ accompanimentId }: { accompaniment
                   </span>
                   <span>{formatAppointmentTimeRange(appointment.startAt, appointment.endAt)}</span>
                   <span className="text-sm text-on-surface-variant">
+                    <ReferenceCode code={deriveAppointmentReferenceCode(appointment.id)} /> ·{" "}
                     {appointmentStatusLabel(appointment.status)} ·{" "}
                     {availabilityModalityLabel(appointment.modality)}
                   </span>
@@ -141,6 +147,9 @@ function AssignedAppointmentDetailBody({ appointmentId }: { appointmentId: strin
         atención.
       </p>
       <dl className="m-0 divide-y divide-(--ct-line)">
+        <DetailRow label="Código">
+          <ReferenceCode code={deriveAppointmentReferenceCode(appointment.id)} />
+        </DetailRow>
         <DetailRow label="Estado">{appointmentStatusLabel(appointment.status)}</DetailRow>
         <DetailRow label="Fecha">
           <span className="block">{formatAppointmentDate(appointment.startAt)}</span>

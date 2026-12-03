@@ -24,7 +24,7 @@ import {
 } from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult } from "./session";
-import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Borde de Presentación: bandeja de avisos (TI2-154).

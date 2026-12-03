@@ -22,7 +22,7 @@ Fuente: `CONTEXT.md` (solicitud de acompañamiento y sus estados), sección «So
 
 | Operación | Argumentos | Devuelve | Quién | Denegación |
 | --- | --- | --- | --- | --- |
-| `presentation/requests.createRequest` | Forma completa o forma anterior (ver «Envío») | Solicitud en `received` | Estudiante vigente | `unauthorized` sin motivo, en las dos formas |
+| `presentation/requests.createRequest` | Forma completa (ver «Envío») | Solicitud en `received` | Estudiante vigente | `unauthorized` sin motivo |
 | `presentation/requests.respondToInformationRequest` | `requestId`, `response` | Solicitud en `under_review` | Estudiante vigente, dueño de la solicitud | `unauthorized`; ajena o inexistente responde igual |
 | `presentation/requests.cancelRequest` | `requestId`, `reason` | Solicitud en `cancelled` | Estudiante vigente, dueño de la solicitud | `unauthorized`; ajena o inexistente responde igual |
 | `presentation/requests.closeRequestWithoutAccompaniment` | `requestId`, `reason` | Solicitud en `closed_without_accompaniment` | Profesional vigente con toma activa | `unauthorized`; sin toma o inexistente responde igual |
@@ -91,9 +91,7 @@ Las fechas son milisegundos de época. Todos estos campos son opcionales en el t
 
 ## Envío
 
-`createRequest` acepta dos formas, nunca las dos a la vez. La forma anterior trae solo `accessNeeds` como texto; cualquier otra entrada sigue la forma completa, donde `accessNeeds` es una lista.
-
-**Forma completa (TI2-141).** Es la que deben usar Web y Mobile:
+`createRequest` solo acepta la forma completa de TI2-141, donde `accessNeeds` es una lista. Web y Mobile la usan:
 
 | Campo | Tipo | Regla |
 | --- | --- | --- |
@@ -109,7 +107,7 @@ Debe haber al menos una necesidad seleccionada o un `otherAccessNeed` con texto.
 
 **Sin clave de idempotencia.** Desde TI2-165 el envío no lleva `idempotencyKey`, porque SOLICITUDES del MER no la tiene: Convex rechaza la llamada que la envía y cada envío válido crea una solicitud. Un reintento después de perder la respuesta puede dejar una segunda solicitud del mismo Estudiante.
 
-**Forma anterior (Sprint 1).** Solo `accessNeeds: string`, de 1 a 2000 caracteres, sin ningún otro campo. Se conserva mientras Web y Mobile migran y no guarda los campos nuevos. Si el texto llega con cualquier campo de la forma completa, incluido `otherAccessNeed`, el envío sigue la forma completa: autoriza antes de validar y rechaza con `request_fields_invalid` y «Envía las necesidades de acceso como lista junto con los demás datos de la solicitud.», aunque falten otros campos.
+**Sin forma anterior.** Hasta la revisión de TI2 de diciembre de 2026, `createRequest` también aceptaba solo `accessNeeds` como texto. Ningún cliente la usaba y se retiró: ahora el validador de Convex rechaza `accessNeeds` como texto. Las solicitudes guardadas con esa forma se siguen leyendo igual.
 
 ## Respuesta, cancelación y cierre
 
@@ -135,6 +133,12 @@ Si la solicitud esperaba información del Estudiante, lo pedido queda en el hist
 Al aceptar, cerrar, derivar o cancelar, las tomas activas pasan a `finished` con `finishedAt`. Quien la revisó la sigue leyendo con `getRequest` y viéndola en `listAuthorizedRequests`; repetir una operación sobre ella responde `conflict`, como antes. `requestAssignments` usa desde TI4-84 su propia unión `active | revoked | finished`, y las filas existentes siguen siendo válidas. Las tomas activas de solicitudes que terminaron antes de TI4-84 no se migran: siguen dando lectura y la política rechaza cualquier paso.
 
 Un cursor de `listAuthorizedRequests` emitido antes de TI4-84 corresponde a otro índice y deja de servir después del despliegue: el cliente vuelve a pedir la primera página.
+
+**Orden de los listados.** `listOwnRequests` y `listOpenRequests` entregan de la solicitud más reciente a la más antigua, y `listAuthorizedRequests`, de la toma más reciente a la más antigua, sobre el índice `requestAssignments.by_user_and_grantedAt`, que reemplaza a `by_user_and_request`. Antes la bandeja y las propias iban de la más antigua a la más reciente y las tomadas seguían el orden del identificador de la solicitud. Los argumentos y las filas no cambian. El cursor de `listAuthorizedRequests` lleva una versión: uno emitido antes del despliegue no la trae, el Backend lo descarta y responde la primera página, sin error.
+
+**Código visible.** Web y Mobile pueden mostrar un código por registro para distinguir filas con el mismo estado y fecha: `deriveRequestReferenceCode` (`SOL-XXXX-XXXX`) y `deriveAppointmentReferenceCode` (`ATE-XXXX-XXXX`) del barrel de dominio, y para el acompañamiento el `referenceCode` (`CER-XXXX-XXXX`) que ya entrega su vista completa. Se derivan del identificador, no se guardan y no cambian el contrato.
+
+**Disponibilidad del estudiante al coordinar.** `presentation/accompaniments.getAccompanimentStudentAvailability({ accompanimentId })` entrega la `generalAvailability` de la solicitud que abrió el acompañamiento, con la forma de `createRequest`, o `null` si el acompañamiento no nació de una solicitud o ella no trae el dato. Se autoriza como `getAccompaniment` y solo con la vista completa: el Practicante y quien no está asignado reciben `unauthorized`. No entrega el resto de la solicitud, así no reemplaza `getRequest` ni su registro de acceso sensible. La Web la usa en «Coordinar una atención» para mostrar esa disponibilidad y ofrecer primero los horarios que coinciden; no filtra ni cambia la reserva, que sigue validando el Backend.
 
 ## Canal oficial y derivaciones
 
@@ -228,15 +232,15 @@ Hasta TI4-84 estas cuatro operaciones denegaban con `ConvexError("No autorizado"
 
 ## Errores
 
-Todas las operaciones de `api.presentation.requests.*`, acciones y consultas, rechazan con el contrato común de TI2-88, `ConvexError({ code, message })`, también al denegar: los clientes distinguen por `error.data.code` y muestran `error.data.message`, que ya está en español. Desde TI2-181 incluye las operaciones de Sprint 1 y la forma anterior de `createRequest`.
+Todas las operaciones de `api.presentation.requests.*`, acciones y consultas, rechazan con el contrato común de TI2-88, `ConvexError({ code, message })`, también al denegar: los clientes distinguen por `error.data.code` y muestran `error.data.message`, que ya está en español. Desde TI2-181 incluye las operaciones de Sprint 1.
 
 | Código | Cuándo | Mensajes |
 | --- | --- | --- |
 | `unauthorized` | Identidad ausente, perfil ausente o no vigente, rol ajeno, solicitud ajena o inexistente, o toma ausente | «No autorizado» |
-| `request_fields_invalid` | Falta un dato o no cumple su regla. Un campo que no llega se nombra con el mismo texto que cuando llega vacío | Por ejemplo: «Describe la barrera o necesidad.», «Indica si prefieres la modalidad presencial o en línea.», «Selecciona al menos un día disponible.», «Se requiere el motivo para cancelar la solicitud.», «Se requiere la respuesta a la información pedida.», «Envía las necesidades de acceso como lista junto con los demás datos de la solicitud.», «Se requiere el motivo para pedir información adicional», «Se requiere el objetivo para abrir el acompañamiento», «El tamaño de página debe ser un número finito.» (`listAuthorizedRequests`), «La fecha de recepción no puede ser futura.», «Indica la unidad a la que se deriva al estudiante.», «Se requiere la razón de la derivación.» |
+| `request_fields_invalid` | Falta un dato o no cumple su regla. Un campo que no llega se nombra con el mismo texto que cuando llega vacío | Por ejemplo: «Describe la barrera o necesidad.», «Indica si prefieres la modalidad presencial o en línea.», «Selecciona al menos un día disponible.», «Se requiere el motivo para cancelar la solicitud.», «Se requiere la respuesta a la información pedida.», «Envía las necesidades de acceso como lista junto con los demás datos de la solicitud.» (cuando no llega la lista), «Se requiere el motivo para pedir información adicional», «Se requiere el objetivo para abrir el acompañamiento», «El tamaño de página debe ser un número finito.» (`listAuthorizedRequests`), «La fecha de recepción no puede ser futura.», «Indica la unidad a la que se deriva al estudiante.», «Se requiere la razón de la derivación.» |
 | `request_student_not_found` | Desde TI2-158, el correo de `registerOfficialRequest` no es de una cuenta de Estudiante vigente. Tiene código propio para que la Web marque ese campo sin leer el mensaje | «No hay una cuenta de Estudiante vigente con ese correo.» |
-| `access_needs_empty` | No hay ninguna necesidad seleccionada ni `otherAccessNeed` con texto; en la forma anterior, `accessNeeds` llega vacío | «Se requiere describir la necesidad de acceso.»; en la forma anterior, «Se requiere describir la necesidad de acceso» |
-| `access_needs_too_long` | Los nombres seleccionados y `otherAccessNeed`, unidos, superan 2000 caracteres; en la forma anterior, `accessNeeds` los supera | «Las necesidades de acceso y el texto adicional superan juntos el máximo permitido (2000 caracteres).»; en la forma anterior, «La necesidad de acceso supera el máximo permitido (2000 caracteres)» |
+| `access_needs_empty` | No hay ninguna necesidad seleccionada ni `otherAccessNeed` con texto | «Se requiere describir la necesidad de acceso.» |
+| `access_needs_too_long` | Los nombres seleccionados y `otherAccessNeed`, unidos, superan 2000 caracteres | «Las necesidades de acceso y el texto adicional superan juntos el máximo permitido (2000 caracteres).» |
 | `conflict` | El estado actual no admite el paso, o quien llama ya tomó la solicitud | «La solicitud no admite la cancelación en su estado actual.», «La solicitud no admite el cierre sin acompañamiento en su estado actual.», «La solicitud no admite una respuesta en su estado actual.», «Solo se pueden tomar solicitudes recibidas», «Ya tomaste esta solicitud», «La solicitud no admite pedir información adicional en su estado actual», «La solicitud ya fue aceptada», «La solicitud no admite la aceptación en su estado actual», «La derivación necesita el contacto con el estudiante y su aceptación antes de abrir el acompañamiento», «Registra primero el contacto con el estudiante.», «El contacto con el estudiante ya está registrado.», «La aceptación del estudiante ya está registrada.», «La solicitud no viene de una derivación.», «La solicitud ya no admite este registro en su estado actual.», «La solicitud no admite la derivación en su estado actual.» |
 
 ```json
@@ -305,7 +309,7 @@ await cancel({ requestId, reason: "Ya recibí el apoyo por otra vía" });
 
 ## Impacto en los clientes
 
-- **Mobile:** TI2-141 agregó los tres estados nuevos al `switch` de `mapBackendRequestStatus` (`apps/mobile/src/infrastructure/backend-contract-mappers.ts`), que el modelo de Mobile ya tenía. Mobile sigue enviando la forma anterior y no cambia de comportamiento. Pasar a la forma completa y mostrar el detalle es trabajo de TI4.
+- **Mobile:** TI2-141 agregó los tres estados nuevos al `switch` de `mapBackendRequestStatus` (`apps/mobile/src/infrastructure/backend-contract-mappers.ts`), que el modelo de Mobile ya tenía. Mobile ya envía la forma completa desde `convex-student-request-submitter.ts`; su mapper antiguo hacia la forma anterior se retiró junto con ella.
 - **Web:** compila sin cambios. Sus listados y su detalle ahora pueden recibir solicitudes canceladas o cerradas, y ya tienen etiqueta para los siete estados (`apps/web/src/presentation/routes/student-panel-labels.ts` y `apps/web/src/presentation/gestion/gestion-labels.ts`). El formulario completo es TI2-149. Desde TI2-157 la revisión del Profesional (`apps/web/src/presentation/gestion/professional-requests.tsx`) muestra los siete estados en «Mis tomadas» con un filtro por estado, ofrece solo las acciones que la tabla de transiciones admite desde el estado vigente (`isRequestTransitionDeclared` del Dominio), acepta con objetivo, cierra sin acompañamiento con razón y traduce los errores por `error.data.code`.
 
 - **TI2-143:** una solicitud puede traer `referred`, que significa que CERETI la derivó a otra unidad y ya no admite pasos. Una derivación de entrada pendiente de contacto o aceptación no es `referred`: sigue en `under_review` o en espera y se reconoce por `incomingReferral` en el detalle. Mobile muestra hoy para `referred` el texto «Solicitud derivada; queda pendiente del contacto y aceptación del estudiante.» (`apps/mobile/src/presentation/profesional/professional-requests-screen.tsx`), que describe la derivación de entrada y no la de salida. Desde TI2-158 la Web las usa: `/profesional/solicitudes/registrar` registra por canal oficial con procedencia, con los mismos campos del formulario del Estudiante (`apps/web/src/presentation/estudiante/request-content-fields.tsx`, con la voz del personal); el detalle del Profesional registra el contacto y la aceptación de la derivación de entrada, ofrece abrir el acompañamiento solo cuando `referralAllowsAccompaniment` lo admite, y deriva a otra unidad avisando que la comunicación con ella ocurre fuera de la aplicación. Como el registro no lleva clave de idempotencia, un fallo sin código pide revisar la bandeja de triage antes de registrarla de nuevo; una fecha de recepción futura se rechaza junto al campo con `RECEIVED_AT_FUTURE_MESSAGE`, y el correo sin Estudiante vigente (`request_student_not_found`) queda marcado en su campo. «Registrar otra solicitud» lleva el foco al título de la página.

@@ -1,6 +1,5 @@
-# Servidor de la Web en la imagen Docker. Reproduce `vercel.json`: entrega el
-# archivo pedido y, si no existe, `index.html`, para que el router resuelva la
-# ruta en el cliente.
+# Servidor de la Web en la imagen Docker: entrega el archivo pedido y, si no
+# existe, `index.html`, para que el router resuelva la ruta en el cliente.
 server {
     listen ${PORT};
     server_name _;
@@ -11,7 +10,7 @@ server {
     gzip_types text/css application/javascript application/json image/svg+xml;
 
     # `add_header` no se hereda en un `location` que declara los suyos, así
-    # que cada bloque incluye las cabeceras generadas desde `vercel.json`.
+    # que cada bloque incluye las cabeceras generadas desde `security-headers.json`.
 
     # Vite agrega un hash al nombre de cada asset: se cachean sin expirar.
     location /assets/ {

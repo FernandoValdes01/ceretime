@@ -21,7 +21,7 @@ export function AppHeader({
   const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const navigationSession = useOptionalNavigationSession();
   const role = navigationSession?.role;
-  const showNotices = role && role !== "administrador";
+  const showNotices = role && role !== "admin";
   const status = navigationSession?.status ?? "unauthenticated";
   const sessionError = navigationSession?.error;
   const isSigningOut = status === "loading";

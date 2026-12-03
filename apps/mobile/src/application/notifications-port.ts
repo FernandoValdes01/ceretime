@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../../convex/_generated/api";
-import type { NotificationReadStatus } from "../../../../convex/domain/notifications/notification";
+import type { NotificationReadStatus } from "../../../../convex/domain/index";
 
 export type { NotificationReadStatus };
 

@@ -1,32 +1,43 @@
-export type { AccompanimentStatus } from "../../../../convex/domain/accompaniments/accompaniment";
-import type { AccompanimentStatus } from "../../../../convex/domain/accompaniments/accompaniment";
+import type {
+  Accompaniment as SharedAccompaniment,
+  AccompanimentRequestContent,
+} from "../../../../convex/domain/index";
+export { ACCOMPANIMENT_STATUS_LABELS, REQUEST_STATE_LABELS } from "../../../../convex/domain/index";
 export type {
   AccessNeed,
+  AccompanimentStatus,
   GeneralAvailability,
   ModalityPreference,
-} from "../../../../convex/domain/requests/request";
+  RequestState,
+} from "../../../../convex/domain/index";
 
-// Tipos que comparten el Estudiante y el Profesional; cada rol define sus propias proyecciones encima.
+// Vistas de solicitudes y acompañamientos que comparten el Estudiante y el Profesional. Los conceptos
+// del negocio vienen del dominio de Convex; aquí solo cambia la forma: `id` en vez de `_id` y fechas ISO.
 
 export type IsoDateTime = string;
 
-export type RequestStatus =
-  | "received"
-  | "underReview"
-  | "awaitingInformationOrAcceptance"
-  | "accepted"
-  | "referred"
-  | "closedWithoutAccompaniment"
-  | "cancelled";
+/** Contenido opcional de una solicitud: cada operación pública entrega solo lo que su lector puede ver. */
+export type RequestContent = Readonly<
+  Partial<
+    Pick<
+      AccompanimentRequestContent,
+      | "needSummary"
+      | "expectedOutcome"
+      | "modalityPreference"
+      | "generalAvailability"
+      | "preferredAccessibleInformationChannel"
+    >
+  > & {
+    informationRequest?: string;
+    informationResponse?: string;
+    closureReason?: string;
+  }
+>;
 
-// Vista del acompañamiento que recibe la app, derivada del modelo canónico del dominio.
-export interface Accompaniment {
+/** Vista completa del acompañamiento; la minimizada del Practicante es otra proyección. */
+export type Accompaniment = Readonly<
+  Pick<SharedAccompaniment, "status" | "objective" | "accessNeeds">
+> & {
   readonly id: string;
-  readonly status: AccompanimentStatus;
-  readonly objective?: string;
-  readonly accessNeeds?: string;
-  readonly view?: "full" | "minimized";
-  // No viene en la proyección actual de acompañamientos de TI2.
   readonly requestId?: string;
-  readonly createdAt?: IsoDateTime;
-}
+};

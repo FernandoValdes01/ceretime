@@ -6,6 +6,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { unauthorizedError } from "../domain/errors/api_error";
 import schema from "../schema";
+import { fictitiousRequestSubmission } from "../operations/fictitiousSubmission";
 
 const modules = import.meta.glob("../**/*.ts");
 
@@ -71,9 +72,10 @@ async function registerOwnRequest(
   accessNeeds = "Necesidad de acceso ficticia",
 ) {
   const asStudent = t.withIdentity(identityFor(studentSubject, `${studentSubject}@alu.uct.cl`));
-  return await asStudent.action(api.presentation.requests.createRequest, {
-    accessNeeds,
-  });
+  return await asStudent.action(
+    api.presentation.requests.createRequest,
+    fictitiousRequestSubmission(accessNeeds),
+  );
 }
 
 /**

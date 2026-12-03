@@ -18,7 +18,10 @@ export type {
 } from "./identity/roles";
 
 // Inicio institucional con Google: proveedor de cada población (TI2-131).
-export { GOOGLE_PROVIDER_ID_BY_POPULATION } from "./auth/institutional_domain";
+export {
+  GOOGLE_PROVIDER_ID_BY_POPULATION,
+  HOSTED_DOMAIN_BY_POPULATION,
+} from "./auth/institutional_domain";
 export type { InstitutionalPopulation } from "./auth/institutional_domain";
 
 // Motivo opcional al revocar una cuenta de personal (TI4-84).
@@ -28,9 +31,12 @@ export { ACCOUNT_REVOCATION_REASON_MAX_LENGTH } from "./accounts/enablement";
 export {
   ACCESS_NEED_OPTIONS,
   ACCESS_NEEDS_MAX_LENGTH,
+  INFORMATION_CHANNEL_MAX_LENGTH,
   isAccessNeedsWithinLimit,
   LEGACY_REQUEST_PROVENANCE_CHANNEL,
   REQUEST_PROVENANCE_CHANNEL_VALUES,
+  REQUEST_RESPONSE_MAX_LENGTH,
+  REQUEST_TEXT_MAX_LENGTH,
   requestProvenanceChannelOf,
   toAccessNeedsText,
   toAccompanimentRequest,
@@ -55,7 +61,11 @@ export {
   SPRINT_1_REQUEST_STATES,
 } from "./requests/state";
 export type { ReferralRequestState, RequestState, Sprint1RequestState } from "./requests/state";
-export { isOpenRequestState } from "./requests/transitions";
+export {
+  isOpenRequestState,
+  RESPONSE_REQUEST_TRANSITIONS,
+  SPRINT_1_REQUEST_TRANSITIONS,
+} from "./requests/transitions";
 // Estados de la toma de una solicitud (TI4-84).
 export { REQUEST_TAKE_STATUS_VALUES } from "./requests/take";
 export type { RequestTakeStatus } from "./requests/take";
@@ -71,6 +81,7 @@ export {
 // Acompañamiento y sus vistas de lectura.
 export {
   ACCOMPANIMENT_CLOSURE_REASON_MAX_LENGTH,
+  ACCOMPANIMENT_STATUS_LABELS,
   ACCOMPANIMENT_STATUS_VALUES,
   ACCOMPANIMENT_TRANSITIONS,
   ACCOMPANIMENT_VIEW_VALUES,
@@ -148,7 +159,12 @@ export {
   AVAILABILITY_EXCEPTION_KIND_VALUES,
 } from "./availability/availability";
 // Fecha civil de un instante en una zona horaria, para comparar con lo que escribe la persona.
-export { addCivilDays, civilDateOfInstant, midnightToEpochMs } from "./calendar/civil_days";
+export {
+  addCivilDays,
+  civilDateOfInstant,
+  civilWeekday,
+  midnightToEpochMs,
+} from "./calendar/civil_days";
 export type {
   AvailabilityBlock,
   AvailabilityContractVersion,
@@ -177,6 +193,13 @@ export type {
   OfficialChannelCoordination,
   PhoneOfficialChannel,
 } from "./availability/official_channel";
+
+// Códigos visibles para distinguir solicitudes, acompañamientos y atenciones.
+export { deriveCoordinationReferenceCode } from "./availability/official_channel";
+export {
+  deriveAppointmentReferenceCode,
+  deriveRequestReferenceCode,
+} from "./reference_codes/reference_code";
 
 // Espacios de atención: catálogo con acceso e instrucciones (TI2-87).
 export { SPACE_CATALOG_CONTRACT_VERSION, toSpaceFields, toSpaceLabel } from "./spaces/space";

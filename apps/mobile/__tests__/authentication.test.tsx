@@ -31,7 +31,7 @@ const fakeSession: AuthSession = {
     id: "fake-user",
     displayName: "Usuario ficticio",
     email: "usuario@cereti.test",
-    role: "estudiante",
+    role: "student",
     assignedAccompaniments: [],
   },
 };

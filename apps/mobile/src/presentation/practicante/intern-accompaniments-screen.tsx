@@ -8,11 +8,10 @@ import { AppIcon } from "../components/app-icon";
 import { RoleHome } from "../components/role-home";
 import { StudentText } from "../estudiante/student-text";
 import { useInternAccompaniments } from "../hooks/use-intern-accompaniments";
-import { InternAssignmentGuard } from "../navigation/intern-assignment-guard";
 import { useNavigationSession } from "../navigation/session";
 import { InternAccessDeniedNotice } from "./intern-access-denied-notice";
 import { InternAccompanimentStatusBadge } from "./intern-accompaniment-status-badge";
-import { internAccompanimentStatusLabels } from "./intern-accompaniment-formatters";
+import { ACCOMPANIMENT_STATUS_LABELS } from "../../domain/request-models";
 
 function StateMessage({
   title,
@@ -45,7 +44,7 @@ function AccompanimentCard({ accompaniment }: { readonly accompaniment: InternAc
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Acompañamiento: ${objective}. Estado: ${internAccompanimentStatusLabels[accompaniment.status]}.`}
+      accessibilityLabel={`Acompañamiento: ${objective}. Estado: ${ACCOMPANIMENT_STATUS_LABELS[accompaniment.status]}.`}
       accessibilityHint="Abre el detalle del acompañamiento"
       onPress={() =>
         router.push({
@@ -128,7 +127,7 @@ export function InternAccompanimentsContent({
   );
 }
 
-function AssignedInternAccompaniments() {
+export default function InternAccompanimentsScreen() {
   const { session } = useNavigationSession();
   const state = useInternAccompaniments(
     mobileDependencies.internAccompanimentReader,
@@ -139,14 +138,6 @@ function AssignedInternAccompaniments() {
     <RoleHome title="Acompañamientos asignados">
       <InternAccompanimentsContent {...state} />
     </RoleHome>
-  );
-}
-
-export default function InternAccompanimentsScreen() {
-  return (
-    <InternAssignmentGuard state="assigned">
-      <AssignedInternAccompaniments />
-    </InternAssignmentGuard>
   );
 }
 

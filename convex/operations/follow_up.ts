@@ -6,7 +6,7 @@ import { appointmentAgendaReader } from "../infrastructure/appointments/reposito
 import { auditActorReader, auditEventRecorder } from "../infrastructure/audit/repository";
 import { followUpRecorder } from "../infrastructure/follow_up/repository";
 import { followUpResponsibleUnion, followUpTaskStatusUnion } from "../infrastructure/validators";
-import { privacyAwareAuthorizationReader } from "../presentation/privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Operaciones internas de guardado de seguimiento (TI2-146, TI2-176).

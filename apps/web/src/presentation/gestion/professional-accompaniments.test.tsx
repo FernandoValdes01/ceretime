@@ -42,6 +42,7 @@ const store = vi.hoisted(() => {
     details: new Map<string, unknown>(),
     preview: { status: "loading" } as unknown,
     team: undefined as unknown,
+    origin: undefined as unknown,
     history: new Map<string, unknown>(),
     historyCalls: [] as Array<string | null>,
     subscribe: (listener: () => void) => {
@@ -60,6 +61,7 @@ const store = vi.hoisted(() => {
       this.details.clear();
       this.preview = { status: "loading" };
       this.team = EQUIPO;
+      this.origin = undefined;
       this.history.clear();
       this.historyCalls.length = 0;
       listeners.clear();
@@ -145,6 +147,10 @@ vi.mock("./professional-accompaniments-data.ts", async (importOriginal) => {
       useSyncExternalStore(store.subscribe, store.getVersion);
       if (store.team instanceof Error) throw store.team;
       return store.team;
+    },
+    useAccompanimentStudentAvailability: () => {
+      if (store.origin instanceof Error) throw store.origin;
+      return store.origin;
     },
     useClosurePreview: () => {
       useSyncExternalStore(store.subscribe, store.getVersion);
@@ -791,6 +797,49 @@ describe("coordinar una atención con varios profesionales (TI2-164)", () => {
       "Ese horario ya no está disponible para todos los participantes. Elige otro.",
     );
     expect(within(section).queryByText(/Atención coordinada/)).toBeNull();
+  });
+
+  test("muestra la disponibilidad del estudiante y ofrece primero los horarios que coinciden", async () => {
+    // El 2099-01-05 es lunes y el 2099-01-06, martes; el estudiante indicó martes.
+    const martes: AgendaSlot = {
+      ...CUPO,
+      id: "cupo-martes",
+      date: "2099-01-06",
+      startAt: Date.UTC(2099, 0, 6, 13),
+      endAt: Date.UTC(2099, 0, 6, 14),
+    };
+    setAgendaPortForTests(
+      puertoAgenda({ searchSlots: () => Promise.resolve({ status: "ok", slots: [CUPO, martes] }) }),
+    );
+    store.origin = { preferredWeekdays: [2] };
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Coordinar una atención" });
+    const horario = await within(section).findByLabelText("Horario");
+    expect(within(section).getByText(/El estudiante indicó que puede asistir/)).toBeDefined();
+    const groups = [...horario.querySelectorAll("optgroup")].map((group) => ({
+      label: group.label,
+      slots: [...group.querySelectorAll("option")].map((option) => option.value),
+    }));
+    expect(groups).toEqual([
+      { label: "Coinciden con la disponibilidad del estudiante", slots: ["cupo-martes"] },
+      { label: "Fuera de la disponibilidad del estudiante", slots: [CUPO.id] },
+    ]);
+  });
+
+  test("sin la disponibilidad del estudiante lista los horarios sin agrupar", async () => {
+    setAgendaPortForTests(
+      puertoAgenda({ searchSlots: () => Promise.resolve({ status: "ok", slots: [CUPO] }) }),
+    );
+    store.origin = new Error("lectura fallida");
+    store.details.set("acc-1", completo("acc-1", OBJETIVO_1));
+    renderAt("/profesional/acompanamientos/acc-1");
+
+    const section = await screen.findByRole("region", { name: "Coordinar una atención" });
+    const horario = await within(section).findByLabelText("Horario");
+    expect(horario.querySelector("optgroup")).toBeNull();
+    expect(within(section).queryByText(/El estudiante indicó/)).toBeNull();
   });
 
   test("sin cupos publicados lo explica y no ofrece coordinar", async () => {

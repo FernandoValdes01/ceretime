@@ -1,10 +1,11 @@
-import { useFocusEffect } from "expo-router";
-import { MAX_APPOINTMENT_PROFESSIONALS } from "../../../../../convex/domain/appointments/participants";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { MAX_APPOINTMENT_PROFESSIONALS } from "../../../../../convex/domain/index";
 import type { ProfessionalAccompaniment } from "@/domain/professional-accompaniment-models";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";
 
 import { isMobileAccessDenied } from "@/application/access-denied";
+import { mobileDependencies } from "@/composition/mobile-dependencies";
 import type {
   AvailableSlot,
   StudentAppointment,
@@ -498,7 +499,7 @@ export function AccompanimentSlots({
 }
 
 /** Horarios del acompañamiento activo del Estudiante; sin uno, explica por qué no hay qué elegir. */
-export default function StudentAvailabilityScreen({
+export function StudentAvailability({
   port,
   accompanimentId,
   refreshWhenFocused,
@@ -548,5 +549,17 @@ export default function StudentAvailabilityScreen({
         />
       ) : null}
     </StudentScreen>
+  );
+}
+
+// Ruta de horarios: un `accompanimentId` en la URL elige el acompañamiento activo que se muestra.
+export default function StudentAvailabilityScreen() {
+  const { accompanimentId } = useLocalSearchParams<{ accompanimentId?: string }>();
+  return (
+    <StudentAvailability
+      port={mobileDependencies.studentAvailabilityPort}
+      accompanimentId={accompanimentId}
+      refreshWhenFocused
+    />
   );
 }

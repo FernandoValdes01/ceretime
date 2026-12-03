@@ -15,7 +15,7 @@ const professionalSession: AuthSession = {
     id: "sam@uct.cl",
     displayName: "Sam Profesional",
     email: "sam@uct.cl",
-    role: "profesional",
+    role: "professional",
     assignedAccompaniments: [],
   },
 };
@@ -25,14 +25,14 @@ const demoStudentSession: AuthSession = {
     id: "demo.estudiante@alu.uct.cl",
     displayName: "Estudiante de Prueba",
     email: "demo.estudiante@alu.uct.cl",
-    role: "estudiante",
+    role: "student",
     assignedAccompaniments: [],
   },
 };
 
 const demoAccounts: readonly DemoAccessAccount[] = [
-  { role: "estudiante", email: "demo.estudiante@alu.uct.cl" },
-  { role: "profesional", email: "demo.profesional@uct.cl" },
+  { role: "student", email: "demo.estudiante@alu.uct.cl" },
+  { role: "professional", email: "demo.profesional@uct.cl" },
 ];
 
 function createPort(overrides: Partial<InstitutionalAuthPort> = {}) {
@@ -64,7 +64,7 @@ describe("sesión institucional", () => {
 
     await waitFor(() => expect(result.current.isRestoring).toBe(false));
     expect(result.current.status).toBe("authenticated");
-    expect(result.current.role).toBe("profesional");
+    expect(result.current.role).toBe("professional");
   });
 
   test("restaura la cuenta propia sin volver a ofrecer el acceso de prueba", async () => {
@@ -219,10 +219,10 @@ describe("acceso de prueba", () => {
     expect(result.current.demoAccounts).toEqual(demoAccounts);
 
     await act(async () => {
-      await result.current.signInDemo("estudiante");
+      await result.current.signInDemo("student");
     });
-    expect(port.signInDemo).toHaveBeenCalledWith("estudiante");
-    expect(result.current.role).toBe("estudiante");
+    expect(port.signInDemo).toHaveBeenCalledWith("student");
+    expect(result.current.role).toBe("student");
     expect(result.current.session?.user.email).toBe("demo.estudiante@alu.uct.cl");
     expect(result.current.demoAccounts).toEqual([]);
   });
@@ -238,7 +238,7 @@ describe("acceso de prueba", () => {
     act(() => result.current.continueWithOwnAccount());
 
     expect(result.current.demoAccounts).toEqual([]);
-    expect(result.current.role).toBe("profesional");
+    expect(result.current.role).toBe("professional");
     expect(port.signInDemo).not.toHaveBeenCalled();
   });
 
@@ -256,11 +256,11 @@ describe("acceso de prueba", () => {
     });
 
     await act(async () => {
-      await result.current.signInDemo("profesional");
+      await result.current.signInDemo("professional");
     });
 
     expect(result.current.error).toBe("No se pudo entrar con la cuenta de prueba.");
-    expect(result.current.role).toBe("profesional");
+    expect(result.current.role).toBe("professional");
     expect(result.current.demoAccounts).toEqual(demoAccounts);
   });
 });

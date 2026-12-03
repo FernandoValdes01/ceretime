@@ -87,7 +87,7 @@ export const getRequestById = internalQuery({
 
 /** Misma forma de envío que `createRequest`, sin RUT ni datos sensibles extra. */
 const createRequestArgs = {
-  accessNeeds: v.optional(v.union(v.string(), v.array(accessNeedSelectionValidator))),
+  accessNeeds: v.optional(v.array(accessNeedSelectionValidator)),
   needSummary: v.optional(v.string()),
   expectedOutcome: v.optional(v.string()),
   otherAccessNeed: v.optional(v.string()),

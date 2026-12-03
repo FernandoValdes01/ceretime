@@ -30,7 +30,7 @@ import {
 } from "../infrastructure/validators";
 import { unwrapAuditedActionResult } from "./auditAction";
 import { unwrapApiResult as unwrap } from "./session";
-import { privacyAwareAuthorizationReader } from "./privacyAuthorization";
+import { privacyAwareAuthorizationReader } from "../infrastructure/privacy/authorization_reader";
 
 /**
  * Borde de Presentación: bloques y excepciones de disponibilidad (TI2-111).

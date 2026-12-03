@@ -4,11 +4,7 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { AdministratorAccountsPort } from "../application/administrator-accounts-port";
 import { UserFacingError } from "../application/user-facing-error";
-import type {
-  StaffAccount,
-  StaffAccountEnablement,
-  StaffAccountStatus,
-} from "../domain/administrator-account-models";
+import type { StaffAccount, StaffAccountEnablement } from "../domain/administrator-account-models";
 import type { MobileConvexClient } from "./convex-client";
 import { readAllPages } from "./read-all-pages";
 
@@ -16,11 +12,6 @@ type BackendAccount = FunctionReturnType<typeof api.presentation.accounts.getAcc
 type BackendEnablement = FunctionReturnType<
   typeof api.presentation.accounts.listAccountEnablements
 >["page"][number];
-
-const statusByInstitutionalStatus: Record<
-  BackendAccount["institutionalStatus"],
-  StaffAccountStatus
-> = { pending: "pending", enabled: "enabled", disabled: "revoked" };
 
 function mapAccount(account: BackendAccount): StaffAccount {
   // El contrato de cuentas solo lista personal; `student` e `intern` no llegan por esta vía.
@@ -32,7 +23,7 @@ function mapAccount(account: BackendAccount): StaffAccount {
     displayName: account.fullName,
     email: account.email,
     role: account.role,
-    status: statusByInstitutionalStatus[account.institutionalStatus],
+    status: account.institutionalStatus,
     enabledAt: account.enabledAt,
     revokedAt: account.revokedAt,
   };

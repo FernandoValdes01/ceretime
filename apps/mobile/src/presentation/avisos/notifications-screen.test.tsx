@@ -25,7 +25,7 @@ function renderInbox() {
     open: jest.fn(async () => notice),
     markRead: jest.fn(async () => {}),
   } satisfies NotificationsPort;
-  render(<NotificationsScreen role="estudiante" port={port} />);
+  render(<NotificationsScreen role="student" port={port} />);
   return port;
 }
 

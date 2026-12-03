@@ -4,26 +4,25 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { ProfessionalRequest } from "@/domain/professional-review-models";
-import type { RequestStatus } from "@/domain/request-models";
+import type { RequestState } from "@/domain/request-models";
 import { AppIcon } from "@/presentation/components/app-icon";
 import { StudentFonts, StudentText } from "@/presentation/estudiante/student-text";
 import { formatRequestDate } from "@/presentation/estudiante/student-request-formatters";
 import { getStudentRequestStatusPresentation } from "@/presentation/estudiante/student-request-status-indicator";
-import { RoleGuard } from "@/presentation/navigation/role-guard";
 import { useProfessionalReviewContext } from "./professional-review-provider";
 import { AppHeader } from "@/presentation/components/app-header";
 
 const noActionMessages = {
   received: "No hay acciones disponibles para esta solicitud.",
-  underReview: "No hay acciones disponibles para esta solicitud.",
-  awaitingInformationOrAcceptance: "Esperando información o aceptación del estudiante.",
+  under_review: "No hay acciones disponibles para esta solicitud.",
+  awaiting_information_or_acceptance: "Esperando información o aceptación del estudiante.",
   accepted: "Solicitud aceptada; el acompañamiento puede continuar.",
   referred: "Solicitud derivada; queda pendiente del contacto y aceptación del estudiante.",
-  closedWithoutAccompaniment: "Solicitud cerrada sin acompañamiento.",
+  closed_without_accompaniment: "Solicitud cerrada sin acompañamiento.",
   cancelled: "Solicitud cancelada.",
-} satisfies Record<RequestStatus, string>;
+} satisfies Record<RequestState, string>;
 
-export function getNoActionMessage(status: RequestStatus): string {
+export function getNoActionMessage(status: RequestState): string {
   return noActionMessages[status];
 }
 
@@ -93,7 +92,7 @@ function RequestCard({
   return (
     <Pressable
       accessibilityHint="Abre el detalle de la solicitud"
-      accessibilityLabel={`Solicitud ${request.id} de ${request.studentName ?? "Estudiante"}. Estado: ${presentation.label}.${request.needSummary ? ` ${request.needSummary}` : ""}`}
+      accessibilityLabel={`Solicitud ${request.id} de Estudiante. Estado: ${presentation.label}.${request.needSummary ? ` ${request.needSummary}` : ""}`}
       accessibilityRole="button"
       onPress={onOpen}
       onPressIn={() => setIsPressed(true)}
@@ -104,12 +103,12 @@ function RequestCard({
         <View style={styles.cardIdentity}>
           <View style={styles.studentAvatar}>
             <StudentText weight="semibold" style={styles.studentAvatarText}>
-              {(request.studentName ?? "E").slice(0, 1)}
+              E
             </StudentText>
           </View>
           <View style={styles.cardIdentityCopy}>
             <StudentText weight="semibold" style={styles.studentName}>
-              {request.studentName ?? "Estudiante"}
+              Estudiante
             </StudentText>
             <StudentText style={styles.dateText}>
               Recibida el {formatRequestDate(request.createdAt)}
@@ -134,59 +133,57 @@ export function ProfessionalRequestsScreen() {
   const { status, requests, error, reload } = useProfessionalReviewContext();
 
   return (
-    <RoleGuard requiredRole="profesional">
-      <StudentFonts>
-        <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-          <AppHeader />
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            contentInsetAdjustmentBehavior="automatic"
-          >
-            <View style={styles.introduction}>
-              <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
-                Solicitudes
-              </StudentText>
-            </View>
+    <StudentFonts>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+        <AppHeader />
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <View style={styles.introduction}>
+            <StudentText accessibilityRole="header" weight="bold" style={styles.title}>
+              Solicitudes
+            </StudentText>
+          </View>
 
-            {status === "loading" ? (
-              <ReviewState title="Cargando solicitudes…">
-                <ActivityIndicator accessible={false} color="#087D70" />
-              </ReviewState>
-            ) : null}
-            {status === "error" ? (
-              <ReviewState
-                title="No pudimos cargar las solicitudes"
-                message={error instanceof Error ? error.message : "Intenta nuevamente."}
-                action={{ label: "Reintentar", onPress: reload }}
-              />
-            ) : null}
-            {status === "empty" ? (
-              <ReviewState
-                title="No tienes solicitudes pendientes"
-                message="Cuando CERETI te asigne una solicitud, aparecerá aquí."
-              />
-            ) : null}
-            {status === "success" ? (
-              <View style={styles.requestList}>
-                {requests.map((request) => (
-                  <RequestCard
-                    key={request.id}
-                    request={request}
-                    onOpen={() =>
-                      router.push({
-                        pathname: "/profesional/estudiantes/[requestId]",
-                        params: { requestId: request.id },
-                      })
-                    }
-                  />
-                ))}
-              </View>
-            ) : null}
-          </ScrollView>
-        </SafeAreaView>
-      </StudentFonts>
-    </RoleGuard>
+          {status === "loading" ? (
+            <ReviewState title="Cargando solicitudes…">
+              <ActivityIndicator accessible={false} color="#087D70" />
+            </ReviewState>
+          ) : null}
+          {status === "error" ? (
+            <ReviewState
+              title="No pudimos cargar las solicitudes"
+              message={error instanceof Error ? error.message : "Intenta nuevamente."}
+              action={{ label: "Reintentar", onPress: reload }}
+            />
+          ) : null}
+          {status === "empty" ? (
+            <ReviewState
+              title="No tienes solicitudes pendientes"
+              message="Cuando CERETI te asigne una solicitud, aparecerá aquí."
+            />
+          ) : null}
+          {status === "success" ? (
+            <View style={styles.requestList}>
+              {requests.map((request) => (
+                <RequestCard
+                  key={request.id}
+                  request={request}
+                  onOpen={() =>
+                    router.push({
+                      pathname: "/profesional/estudiantes/[requestId]",
+                      params: { requestId: request.id },
+                    })
+                  }
+                />
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
+    </StudentFonts>
   );
 }
 

@@ -1,8 +1,8 @@
 import type {
-  AuthRole,
   AuthSession,
   DemoAccessAccount,
   InstitutionalPopulation,
+  Role,
 } from "../domain/auth-models";
 
 // Ingreso real con la cuenta institucional. El servidor decide el rol y la sesión sobrevive al cierre de la app.
@@ -15,7 +15,7 @@ export interface InstitutionalAuthPort {
   /** Cuentas de prueba que el servidor ofrece a la sesión actual; vacío si el acceso de prueba no está activo para ella. */
   readDemoAccess(): Promise<readonly DemoAccessAccount[]>;
   /** Reemplaza la sesión actual por la de la cuenta de prueba de ese rol. */
-  signInDemo(role: AuthRole): Promise<AuthSession | null>;
+  signInDemo(role: Role): Promise<AuthSession | null>;
 }
 
 export type AuthPort = InstitutionalAuthPort;

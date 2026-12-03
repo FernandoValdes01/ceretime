@@ -6,7 +6,7 @@ export const studentSession: AuthSession = {
     id: "student-1",
     displayName: "Valentina Rojas",
     email: "estudiante@cereti.test",
-    role: "estudiante",
+    role: "student",
     assignedAccompaniments: [],
   },
 };
@@ -16,7 +16,7 @@ export const professionalSession: AuthSession = {
     id: "professional-1",
     displayName: "Sam Profesional",
     email: "profesional@cereti.test",
-    role: "profesional",
+    role: "professional",
     assignedAccompaniments: [],
   },
 };
@@ -26,7 +26,7 @@ export const assignedInternSession: AuthSession = {
     id: "intern-assigned-1",
     displayName: "Rocío Practicante",
     email: "practicante@cereti.test",
-    role: "practicante",
+    role: "intern",
     assignedAccompaniments: [{ id: "assigned-1", title: "Apoyo académico" }],
   },
 };
@@ -36,7 +36,7 @@ export const unassignedInternSession: AuthSession = {
     id: "intern-unassigned-1",
     displayName: "Practicante sin asignación",
     email: "practicante-sin-asignacion@cereti.test",
-    role: "practicante",
+    role: "intern",
     assignedAccompaniments: [],
   },
 };
@@ -46,7 +46,7 @@ export const administratorSession: AuthSession = {
     id: "administrator-1",
     displayName: "Pat Administrador",
     email: "administrador@cereti.test",
-    role: "administrador",
+    role: "admin",
     assignedAccompaniments: [],
   },
 };

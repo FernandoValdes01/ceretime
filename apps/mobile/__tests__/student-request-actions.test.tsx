@@ -8,7 +8,7 @@ import { StudentRequestActionsPanel } from "@/presentation/estudiante/student-re
 
 const request: StudentRequest = {
   id: "SOL-DEMO-004",
-  status: "awaitingInformationOrAcceptance",
+  status: "awaiting_information_or_acceptance",
   accessNeeds: "Información anticipada",
   createdAt: "2026-09-08T09:50:00.000Z",
 };
@@ -19,8 +19,22 @@ function open(actions: StudentRequestActions, source = request) {
   );
 }
 
+test.each([
+  ["received", false, true],
+  ["under_review", false, true],
+  ["awaiting_information_or_acceptance", true, true],
+  ["accepted", false, false],
+  ["referred", false, false],
+  ["closed_without_accompaniment", false, false],
+  ["cancelled", false, false],
+] as const)("en %s ofrece solo las acciones que el dominio permite", (status, respond, cancel) => {
+  open({ execute: jest.fn() }, { ...request, status });
+  expect(screen.queryByRole("button", { name: "Responder información" }) !== null).toBe(respond);
+  expect(screen.queryByRole("button", { name: "Cancelar solicitud" }) !== null).toBe(cancel);
+});
+
 test("valida la respuesta y confirma cuando el servidor la recibe", async () => {
-  const execute = jest.fn().mockResolvedValue({ ...request, status: "underReview" });
+  const execute = jest.fn().mockResolvedValue({ ...request, status: "under_review" });
   open({ execute });
   fireEvent.press(screen.getByRole("button", { name: "Responder información" }));
   fireEvent.press(screen.getByRole("button", { name: "Enviar respuesta" }));
@@ -93,7 +107,7 @@ test("conserva la respuesta al fallar y bloquea los envíos simultáneos", async
     "editable",
     false,
   );
-  await act(async () => resolve({ ...request, status: "underReview" }));
+  await act(async () => resolve({ ...request, status: "under_review" }));
   expect(await screen.findByText(/Respuesta enviada/)).toBeOnTheScreen();
 });
 
@@ -138,15 +152,6 @@ test("rechaza respuestas largas sin llamar al puerto", async () => {
   expect(screen.getByText("Usa como máximo 2000 caracteres.")).toBeOnTheScreen();
   expect(execute).not.toHaveBeenCalled();
 });
-
-test.each(["accepted", "cancelled", "closedWithoutAccompaniment", "referred"] as const)(
-  "no ofrece acciones sobre una solicitud %s",
-  (status) => {
-    open({ execute: jest.fn() }, { ...request, status });
-    expect(screen.queryByRole("button", { name: "Responder información" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancelar solicitud" })).toBeNull();
-  },
-);
 
 test("descarta un resultado de un adaptador anterior", async () => {
   let resolve!: (value: StudentRequest) => void;
@@ -210,7 +215,7 @@ test("permite operar con el nuevo adaptador sin que el anterior libere su bloque
   expect(screen.getByRole("button", { name: "Procesando acción…" })).toBeDisabled();
   fireEvent.press(submitB);
   expect(executeB).toHaveBeenCalledTimes(1);
-  await act(async () => resolveB({ ...request, status: "underReview" }));
+  await act(async () => resolveB({ ...request, status: "under_review" }));
   expect(screen.getByText(/Respuesta enviada/)).toBeOnTheScreen();
 });
 

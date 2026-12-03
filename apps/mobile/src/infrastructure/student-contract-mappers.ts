@@ -1,7 +1,10 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { api } from "../../../../convex/_generated/api";
-import { ACCESS_NEEDS_MAX_LENGTH } from "../../../../convex/domain/requests/request";
-import { API_ERROR_MESSAGES, unauthorizedError } from "../../../../convex/domain/errors/api_error";
+import {
+  ACCESS_NEEDS_MAX_LENGTH,
+  API_ERROR_MESSAGES,
+  unauthorizedError,
+} from "../../../../convex/domain/index";
 import {
   StudentOperationError,
   type StudentPage,
@@ -14,11 +17,7 @@ import {
   mapBackendStudentRequest,
 } from "./backend-contract-mappers";
 
-// Se reutilizan las conversiones compartidas sin modificar el módulo que mantiene Fernando.
-export {
-  mapCreatedRequestToReceipt,
-  mapStudentSubmissionToCreateRequest,
-} from "./backend-contract-mappers";
+export { mapCreatedRequestToReceipt } from "./backend-contract-mappers";
 
 /** Tipos derivados de las cinco operaciones públicas, sin crear un cliente Convex. */
 export type StudentContractOperations = {
@@ -80,7 +79,7 @@ function mapStudentAccompaniment(
   if (response.view !== "full") {
     throw new StudentOperationError(operation, "unauthorized", unauthorizedError().message);
   }
-  // Conserva solo _id, status, objective, accessNeeds y view. No inventa requestId ni createdAt.
+  // La vista minimizada nunca llega a la pantalla del Estudiante; la completa conserva su solicitud de origen.
   return mapBackendStudentAccompaniment(response);
 }
 

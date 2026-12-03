@@ -5,11 +5,8 @@ import {
   StudentOperationError,
   type StudentPublicOperation,
 } from "../src/application/student-area-port";
-import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/requests/request";
-import type { SubmitStudentRequestCommand } from "../src/domain/student-area-models";
+import { ACCESS_NEEDS_MAX_LENGTH } from "../../../convex/domain/index";
 import {
-  mapCreatedRequestToReceipt,
-  mapStudentSubmissionToCreateRequest,
   mapStudentRequestsPage,
   mapStudentRequestDetail,
   mapStudentAccompanimentsPage,
@@ -19,16 +16,6 @@ import {
 } from "../src/infrastructure/student-contract-mappers";
 import { isMobileAccessDenied } from "../src/application/access-denied";
 import { toMobileOperationError } from "../src/presentation/to-mobile-operation-error";
-
-const command: SubmitStudentRequestCommand = {
-  needSummary: "Participar en clases",
-  expectedOutcome: "Acordar apoyos",
-  accessNeeds: [{ id: "written", label: "  Comunicación escrita  " }],
-  otherAccessNeed: "  Material digital  ",
-  generalAvailability: { preferredWeekdays: [1, 3] },
-  modalityPreference: "online",
-  preferredAccessibleInformationChannel: "Correo accesible",
-};
 
 const operations: readonly StudentPublicOperation[] = [
   "createRequest",
@@ -59,37 +46,43 @@ const accompaniment: Extract<StudentContractResponse<"getAccompaniment">, { view
 const firstPage = { isDone: true, continueCursor: "" };
 
 describe("contratos locales del módulo estudiantil TI4-76", () => {
-  it("convierte los estados públicos y no atribuye campos locales al servidor", () => {
-    const states = {
-      received: "received",
-      under_review: "underReview",
-      awaiting_information_or_acceptance: "awaitingInformationOrAcceptance",
-      accepted: "accepted",
-      referred: "referred",
-      closed_without_accompaniment: "closedWithoutAccompaniment",
-      cancelled: "cancelled",
-    } as const;
-    const response = {
-      ...firstPage,
-      page: Object.keys(states).map((status, index) => ({
-        ...requestDetail,
-        _id: `request-${index + 1}` as Id<"requests">,
-        status: status as keyof typeof states,
-      })),
-    };
-    const original = structuredClone(response);
-    const result = mapStudentRequestsPage(response);
+  it("entrega a la pantalla el contenido del detalle y omite lo que el servidor no envió", () => {
+    const detail = {
+      ...requestDetail,
+      status: "closed_without_accompaniment",
+      needSummary: "Participar en clases",
+      expectedOutcome: "Acordar apoyos",
+      modalityPreference: "online",
+      generalAvailability: { preferredWeekdays: [1, 3] },
+      preferredAccessibleInformationChannel: "Correo accesible",
+      informationRequest: "¿Qué ramos cursas?",
+      informationResponse: "Cálculo y Física",
+      closureReason: "Se resolvió por otra vía",
+    } satisfies StudentContractResponse<"getRequest">;
+    const original = structuredClone(detail);
 
-    expect(result.page).toHaveLength(response.page.length);
-    response.page.forEach((item, index) => {
-      expect(result.page[index]).toEqual({
-        id: item._id,
-        status: states[item.status],
-        accessNeeds: item.accessNeeds,
-        createdAt: new Date(item.createdAt).toISOString(),
-      });
+    expect(mapStudentRequestDetail(detail)).toStrictEqual({
+      id: detail._id,
+      status: "closed_without_accompaniment",
+      createdAt: new Date(detail.createdAt).toISOString(),
+      accessNeeds: detail.accessNeeds,
+      needSummary: "Participar en clases",
+      expectedOutcome: "Acordar apoyos",
+      modalityPreference: "online",
+      generalAvailability: { preferredWeekdays: [1, 3] },
+      preferredAccessibleInformationChannel: "Correo accesible",
+      informationRequest: "¿Qué ramos cursas?",
+      informationResponse: "Cálculo y Física",
+      closureReason: "Se resolvió por otra vía",
     });
-    expect(response).toEqual(original);
+    // Sin contenido opcional, la vista no inventa claves vacías.
+    expect(mapStudentRequestDetail(requestDetail)).toStrictEqual({
+      id: requestDetail._id,
+      status: requestDetail.status,
+      createdAt: new Date(requestDetail.createdAt).toISOString(),
+      accessNeeds: requestDetail.accessNeeds,
+    });
+    expect(detail).toEqual(original);
   });
 
   it("conserva la continuación y la división de una página vacía todavía incompleta", () => {
@@ -134,7 +127,6 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
         status,
         objective: response.objective,
         accessNeeds: response.accessNeeds,
-        view: "full",
       });
     }
     expect(mapStudentAccompanimentsPage({ ...firstPage, page: [accompaniment] }).page[0]).toEqual(
@@ -161,49 +153,6 @@ describe("contratos locales del módulo estudiantil TI4-76", () => {
       }),
     ).toThrow(
       new StudentOperationError("listOwnedAccompaniments", "unauthorized", "No autorizado"),
-    );
-  });
-
-  it("envía solo lo publicado y hace explícito el contenido aún local sin alterar el formulario", () => {
-    const original = structuredClone(command);
-    const mapped = mapStudentSubmissionToCreateRequest(command);
-    expect(mapped).toEqual({
-      args: { accessNeeds: "Comunicación escrita\nMaterial digital" },
-      omittedFields: [
-        "needSummary",
-        "expectedOutcome",
-        "generalAvailability",
-        "modalityPreference",
-        "preferredAccessibleInformationChannel",
-      ],
-    });
-    expect(command).toEqual(original);
-    const created = { ...requestDetail, status: "received" as const };
-    expect(mapCreatedRequestToReceipt(created)).toEqual({
-      requestId: created._id,
-      receivedAt: new Date(created.createdAt).toISOString(),
-    });
-  });
-
-  it("acepta el límite exacto y rechaza vacío y exceso sin truncar lo declarado", () => {
-    const input = {
-      ...command,
-      accessNeeds: [],
-      otherAccessNeed: "a".repeat(ACCESS_NEEDS_MAX_LENGTH),
-    };
-    expect(mapStudentSubmissionToCreateRequest(input).args.accessNeeds).toHaveLength(
-      ACCESS_NEEDS_MAX_LENGTH,
-    );
-    expect(() =>
-      mapStudentSubmissionToCreateRequest({ ...input, otherAccessNeed: " \n " }),
-    ).toThrow("Se requiere describir la necesidad de acceso");
-    expect(() =>
-      mapStudentSubmissionToCreateRequest({
-        ...input,
-        otherAccessNeed: `${input.otherAccessNeed}a`,
-      }),
-    ).toThrow(
-      `La necesidad de acceso supera el máximo permitido (${ACCESS_NEEDS_MAX_LENGTH} caracteres)`,
     );
   });
 

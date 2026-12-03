@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { API_ERROR_MESSAGES } from "../../../convex/domain/errors/api_error";
+import { API_ERROR_MESSAGES } from "../../../convex/domain/index";
 import { toMobileOperationError } from "@/presentation/to-mobile-operation-error";
 
 test.each(Object.entries(API_ERROR_MESSAGES))(

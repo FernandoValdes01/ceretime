@@ -16,11 +16,8 @@ jest.mock("../src/composition/mobile-dependencies", () => ({
 }));
 jest.mock("../src/presentation/navigation/session", () => ({
   useNavigationSession: () => ({
-    session: { user: { role: "practicante", assignedAccompaniments: mockAssignments } },
+    session: { user: { role: "intern", assignedAccompaniments: mockAssignments } },
   }),
-}));
-jest.mock("../src/presentation/navigation/role-guard", () => ({
-  RoleGuard: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("expo-router", () => {
   const { Text: MockText } = jest.requireActual("react-native");

@@ -1,3 +1,4 @@
+import { ACCOMPANIMENT_STATUS_LABELS } from "@/domain/request-models";
 import { useCallback } from "react";
 import { mobileDependencies } from "@/composition/mobile-dependencies";
 import { SharedFollowUpSection } from "@/presentation/components/shared-follow-up-section";
@@ -8,14 +9,7 @@ import { View } from "react-native";
 import { StudentAction, StudentScreen } from "./student-screen";
 import { StudentRefreshNotice } from "./student-refresh-notice";
 import { StudentText } from "./student-text";
-import { formatRequestDate } from "./student-request-formatters";
 import { useStudentAreaContext } from "./student-area-provider";
-
-const accompanimentStatusLabel = {
-  active: "Activo",
-  paused: "Pausado",
-  closed: "Cerrado",
-} as const;
 
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
@@ -138,18 +132,12 @@ export default function StudentAccompanimentScreen() {
           {accompaniment.requestId ? (
             <DetailField label="Solicitud de origen" value={accompaniment.requestId} />
           ) : null}
-          <DetailField label="Estado" value={accompanimentStatusLabel[accompaniment.status]} />
+          <DetailField label="Estado" value={ACCOMPANIMENT_STATUS_LABELS[accompaniment.status]} />
           {accompaniment.objective ? (
             <DetailField label="Objetivo" value={accompaniment.objective} />
           ) : null}
           {accompaniment.accessNeeds ? (
             <DetailField label="Necesidades de acceso" value={accompaniment.accessNeeds} />
-          ) : null}
-          {accompaniment.createdAt ? (
-            <DetailField
-              label="Fecha de apertura"
-              value={formatRequestDate(accompaniment.createdAt)}
-            />
           ) : null}
           {accompaniment.status === "active" && (
             <StudentAction

@@ -1,5 +1,1 @@
-import { AdministratorHomeScreen } from "../../../src/presentation/administrador/administrator-home-screen";
-
-export default function AdministratorHome() {
-  return <AdministratorHomeScreen />;
-}
+export { AdministratorHomeScreen as default } from "../../../src/presentation/administrador/administrator-home-screen";

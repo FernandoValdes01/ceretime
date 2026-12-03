@@ -53,16 +53,22 @@ app/
 │   ├── _layout.tsx
 │   └── login.tsx               Ingreso institucional
 └── (protected)/
-    ├── _layout.tsx             Protección por rol
-    ├── estudiante/             _layout.tsx + index.tsx
-    │   └── solicitudes/         index.tsx + [requestId].tsx
-    ├── profesional/            _layout.tsx + tabs de inicio, agenda, estudiantes y perfil
-    │   └── (agenda)/           index.tsx + [appointmentId].tsx
-    ├── practicante/            rutas de asignaciones del practicante
-    └── administrador/         _layout.tsx + index.tsx
+    ├── _layout.tsx             Stack de las rutas con sesión
+    ├── preferencias.tsx        Preferencias de accesibilidad, común a todos los roles
+    ├── avisos.tsx              Bandeja de Estudiante, Profesional y Practicante
+    ├── estudiante/             _layout.tsx (RoleGuard) + inicio y nueva solicitud
+    │   ├── solicitudes/        _layout.tsx (StudentAreaProvider) + listado y detalle
+    │   └── horarios/           _layout.tsx (StudentAreaProvider) + index.tsx
+    ├── profesional/            _layout.tsx (RoleGuard y providers) + inicio y estudiantes
+    │   ├── (agenda)/           index.tsx + [appointmentId].tsx
+    │   └── acompanamientos/    listado y detalle
+    ├── practicante/            _layout.tsx (RoleGuard) + index.tsx (redirección)
+    │   ├── asignaciones/       _layout.tsx (con asignaciones) + listado y detalle
+    │   └── sin-asignacion/     _layout.tsx (sin asignaciones) + index.tsx
+    └── administrador/          _layout.tsx (RoleGuard y provider) + inicio y usuarios
 ```
 
-Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege las rutas públicas y protegidas según exista una sesión. `RoleGuard` valida el rol dentro de cada sección y las guardas del practicante validan también sus asignaciones. Al eliminar la sesión, Expo Router retira las entradas protegidas del historial.
+Los grupos entre paréntesis no aparecen en la URL. `Stack.Protected` protege las rutas públicas y protegidas según exista una sesión. El `_layout` de cada rol aplica `RoleGuard` una sola vez, junto con los providers de todo el rol; los `_layout` anidados solo agregan lo que esa área necesita, como los datos del Estudiante o la validación de asignaciones del Practicante. Las demás rutas de `app/` solo reexportan su pantalla de `src/presentation`, que lee sus propios parámetros y no conoce las guardas. Al eliminar la sesión, Expo Router retira las entradas protegidas del historial.
 
 ## Continuar el desarrollo
 

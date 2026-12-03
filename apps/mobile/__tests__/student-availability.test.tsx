@@ -9,7 +9,7 @@ import type {
   StudentAvailabilityPort,
 } from "@/application/student-availability-port";
 import { StudentAreaProvider } from "@/presentation/estudiante/student-area-provider";
-import StudentAvailabilityScreen from "@/presentation/estudiante/student-availability-screen";
+import { StudentAvailability } from "@/presentation/estudiante/student-availability-screen";
 
 const appDirectory = path.resolve(__dirname, "../app");
 
@@ -46,7 +46,7 @@ const available = (items: AvailableSlot[], nextCursor: string | null = null): Sl
 function renderScreen(port: StudentAvailabilityPort) {
   return render(
     <StudentAreaProvider reader={{ readStudentArea: async () => studentArea }}>
-      <StudentAvailabilityScreen port={port} />
+      <StudentAvailability port={port} />
     </StudentAreaProvider>,
   );
 }
@@ -219,7 +219,7 @@ describe("vista de horarios del Estudiante", () => {
     };
     render(
       <StudentAreaProvider reader={reader}>
-        <StudentAvailabilityScreen port={{ searchSlots }} />
+        <StudentAvailability port={{ searchSlots }} />
       </StudentAreaProvider>,
     );
 
