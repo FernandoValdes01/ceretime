@@ -16,7 +16,6 @@ import { mobileDependencies } from "../../composition/mobile-dependencies";
 import { AppHeader } from "../components/app-header";
 import { StudentText } from "../estudiante/student-text";
 import { useInternAccompaniment } from "../hooks/use-intern-accompaniment";
-import { InternAssignmentGuard } from "../navigation/intern-assignment-guard";
 import { useNavigationSession } from "../navigation/session";
 import { InternAccessDeniedNotice } from "./intern-access-denied-notice";
 import { InternAccompanimentStatusBadge } from "./intern-accompaniment-status-badge";
@@ -112,7 +111,7 @@ export function InternAccompanimentDetailContent({
   );
 }
 
-function AssignedInternAccompanimentDetail() {
+export default function InternAccompanimentDetailScreen() {
   const { session } = useNavigationSession();
   const params = useLocalSearchParams<{ accompanimentId?: string | string[] }>();
   const accompanimentId = firstRouteParam(params.accompanimentId);
@@ -147,14 +146,6 @@ function AssignedInternAccompanimentDetail() {
         <InternAccompanimentDetailContent {...state} onBack={onBack} />
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-export default function InternAccompanimentDetailScreen() {
-  return (
-    <InternAssignmentGuard state="assigned">
-      <AssignedInternAccompanimentDetail />
-    </InternAssignmentGuard>
   );
 }
 
