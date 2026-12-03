@@ -1,7 +1,5 @@
 import type { AccompanimentStatus } from "../../../../convex/domain/index";
 
-export type ProfessionalAccompanimentStatus = AccompanimentStatus;
-
 export interface ProfessionalAccompaniment {
   readonly id: string;
   readonly studentName: string;
@@ -10,5 +8,5 @@ export interface ProfessionalAccompaniment {
     readonly professionalId: string;
     readonly colleagues: readonly { readonly id: string; readonly fullName: string }[];
   };
-  readonly status: ProfessionalAccompanimentStatus;
+  readonly status: AccompanimentStatus;
 }

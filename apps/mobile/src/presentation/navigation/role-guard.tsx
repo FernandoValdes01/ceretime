@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, type PropsWithChildren } from "react";
 
-import type { AuthRole } from "../../domain/auth-models";
+import type { Role } from "../../domain/auth-models";
 import { getRoleHome } from "./roles";
 import { useNavigationSession } from "./session";
 import { Screen } from "../components/screen";
@@ -10,7 +10,7 @@ import { Screen } from "../components/screen";
 export function RoleGuard({
   requiredRole,
   children,
-}: PropsWithChildren<{ readonly requiredRole: AuthRole }>) {
+}: PropsWithChildren<{ readonly requiredRole: Role }>) {
   const { role, recordAccessDenied } = useNavigationSession();
 
   useEffect(() => {

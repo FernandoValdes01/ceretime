@@ -55,27 +55,25 @@ function setup() {
 }
 
 describe("restaurar la sesión", () => {
-  test.each([
-    ["student", "estudiante"],
-    ["professional", "profesional"],
-    ["intern", "practicante"],
-    ["admin", "administrador"],
-  ])("traduce el rol %s del servidor a %s", async (serverRole, appRole) => {
-    const { adapter, authClient, query } = setup();
-    authClient.convex.token.mockResolvedValue({ data: { token: "jwt" }, error: null });
-    query.mockResolvedValue(authenticated(serverRole));
+  test.each(["student", "professional", "intern", "admin"] as const)(
+    "entrega a la sesión el rol %s tal como lo decide el servidor",
+    async (role) => {
+      const { adapter, authClient, query } = setup();
+      authClient.convex.token.mockResolvedValue({ data: { token: "jwt" }, error: null });
+      query.mockResolvedValue(authenticated(role));
 
-    await expect(adapter.restoreSession()).resolves.toEqual({
-      user: {
-        id: "valentina@alu.uct.cl",
-        displayName: "Valentina Rojas",
-        email: "valentina@alu.uct.cl",
-        role: appRole,
-        assignedAccompaniments: [],
-      },
-    });
-    expect(authClient.signOut).not.toHaveBeenCalled();
-  });
+      await expect(adapter.restoreSession()).resolves.toEqual({
+        user: {
+          id: "valentina@alu.uct.cl",
+          displayName: "Valentina Rojas",
+          email: "valentina@alu.uct.cl",
+          role,
+          assignedAccompaniments: [],
+        },
+      });
+      expect(authClient.signOut).not.toHaveBeenCalled();
+    },
+  );
 
   test("sin token no consulta el rol y deja el dispositivo sin datos de la cuenta", async () => {
     const { adapter, authClient, query } = setup();
@@ -102,7 +100,7 @@ describe("restaurar la sesión", () => {
     query.mockResolvedValueOnce(withoutRole()).mockResolvedValueOnce(authenticated("student"));
 
     await expect(adapter.restoreSession()).resolves.toMatchObject({
-      user: { role: "estudiante" },
+      user: { role: "student" },
     });
     expect(mutation).toHaveBeenCalledTimes(1);
     expect(authClient.signOut).not.toHaveBeenCalled();
@@ -195,7 +193,7 @@ describe("ingreso institucional", () => {
     query.mockResolvedValue(authenticated("professional"));
 
     await expect(adapter.signInInstitutional(population)).resolves.toMatchObject({
-      user: { role: "profesional" },
+      user: { role: "professional" },
     });
     expect(authClient.signIn.oauth2).toHaveBeenCalledWith({
       providerId: id,
@@ -303,8 +301,8 @@ describe("acceso de prueba", () => {
     });
 
     await expect(adapter.readDemoAccess()).resolves.toEqual([
-      { role: "estudiante", email: "demo.estudiante@alu.uct.cl" },
-      { role: "administrador", email: "demo.administrador@uct.cl" },
+      { role: "student", email: "demo.estudiante@alu.uct.cl" },
+      { role: "admin", email: "demo.administrador@uct.cl" },
     ]);
   });
 
@@ -322,20 +320,20 @@ describe("acceso de prueba", () => {
     authClient.convex.token.mockResolvedValue({ data: { token: "jwt" }, error: null });
     query.mockResolvedValueOnce(authenticated("professional"));
 
-    const session = await adapter.signInDemo("profesional");
+    const session = await adapter.signInDemo("professional");
 
     expect(authClient.$fetch).toHaveBeenCalledWith("/sign-in/demo", {
       method: "POST",
       body: { role: "professional" },
     });
-    expect(session?.user.role).toBe("profesional");
+    expect(session?.user.role).toBe("professional");
   });
 
   test("un rechazo del servidor llega como un mensaje para la persona", async () => {
     const { adapter, authClient } = setup();
     authClient.$fetch.mockResolvedValueOnce({ error: { status: 401 } });
 
-    await expect(adapter.signInDemo("estudiante")).rejects.toThrow(
+    await expect(adapter.signInDemo("student")).rejects.toThrow(
       new UserFacingError(demoSignInFailedMessage),
     );
   });

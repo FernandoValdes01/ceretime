@@ -1,7 +1,8 @@
 import { View, StyleSheet } from "react-native";
 import type { PropsWithChildren } from "react";
 
-import type { AuthRole } from "../../domain/auth-models";
+import type { Role } from "../../domain/auth-models";
+import { getRoleLabel } from "../navigation/roles";
 import { useNavigationSession } from "../navigation/session";
 import { useAccessibilityColors } from "../accessibility/accessibility-preferences-provider";
 import { Action, Screen } from "./screen";
@@ -12,7 +13,7 @@ export function AccessDeniedNotice({
   role,
   onDismiss,
 }: {
-  readonly role: AuthRole;
+  readonly role: Role;
   readonly onDismiss: () => void;
 }) {
   const colors = useAccessibilityColors();
@@ -25,7 +26,7 @@ export function AccessDeniedNotice({
         Acceso denegado
       </StudentText>
       <StudentText style={[styles.deniedDescription, { color: colors.secondary }]}>
-        No puedes abrir la sección de {role} con tu sesión actual.
+        No puedes abrir la sección de {getRoleLabel(role)} con tu sesión actual.
       </StudentText>
       <Action label="Entendido" onPress={onDismiss} />
     </View>

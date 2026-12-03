@@ -6,7 +6,7 @@ import { ProfessionalReviewProvider } from "../../../src/presentation/profesiona
 
 export default function ProfessionalRoleLayout() {
   return (
-    <RoleGuard requiredRole="profesional">
+    <RoleGuard requiredRole="professional">
       <ProfessionalReviewProvider port={mobileDependencies.professionalReviewPort}>
         <ProfessionalAgendaProvider reader={mobileDependencies.professionalAgendaReader}>
           <ProfessionalLayout />

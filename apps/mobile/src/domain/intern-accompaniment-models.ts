@@ -1,7 +1,5 @@
 import type { AccompanimentStatus } from "../../../../convex/domain/index";
 
-export type InternAccompanimentStatus = AccompanimentStatus;
-
 export interface SharedFollowUp {
   readonly appointmentId: string;
   readonly appointmentStartsAt: number;
@@ -14,7 +12,7 @@ export interface SharedFollowUp {
 export interface InternAccompaniment {
   readonly id: string;
   readonly objective: string;
-  readonly status: InternAccompanimentStatus;
+  readonly status: AccompanimentStatus;
   readonly followUp?: readonly SharedFollowUp[];
   readonly view: "minimized";
 }

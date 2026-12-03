@@ -1,17 +1,15 @@
 import { StyleSheet, View } from "react-native";
 
-import type {
-  ProfessionalAccompaniment,
-  ProfessionalAccompanimentStatus,
-} from "@/domain/professional-accompaniment-models";
+import type { ProfessionalAccompaniment } from "@/domain/professional-accompaniment-models";
+import { ACCOMPANIMENT_STATUS_LABELS, type AccompanimentStatus } from "@/domain/request-models";
 import { AppIcon, type AppIconName } from "@/presentation/components/app-icon";
 import { StudentText } from "@/presentation/estudiante/student-text";
 
 export const professionalAccompanimentStatusPresentations = {
-  active: { label: "Activo", icon: "circleCheck" },
-  paused: { label: "En pausa", icon: "clock" },
-  closed: { label: "Cerrado", icon: "circleX" },
-} satisfies Record<ProfessionalAccompanimentStatus, { label: string; icon: AppIconName }>;
+  active: { label: ACCOMPANIMENT_STATUS_LABELS.active, icon: "circleCheck" },
+  paused: { label: ACCOMPANIMENT_STATUS_LABELS.paused, icon: "clock" },
+  closed: { label: ACCOMPANIMENT_STATUS_LABELS.closed, icon: "circleX" },
+} satisfies Record<AccompanimentStatus, { label: string; icon: AppIconName }>;
 
 export function ProfessionalAccompanimentStatusBadge({
   status,

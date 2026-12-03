@@ -1,13 +1,21 @@
-import type { AuthRole } from "../../domain/auth-models";
+import type { Role } from "../../domain/auth-models";
 
-// Roles de la navegación móvil.
+// Cada rol del dominio común con su nombre visible y la sección donde vive; las rutas conservan el nombre en español.
 export const roles = [
-  { id: "estudiante", label: "Estudiante", href: "/estudiante" },
-  { id: "profesional", label: "Profesional", href: "/profesional" },
-  { id: "practicante", label: "Practicante", href: "/practicante" },
-  { id: "administrador", label: "Administrador", href: "/administrador" },
-] as const satisfies readonly { id: AuthRole; label: string; href: string }[];
+  { id: "student", label: "Estudiante", href: "/estudiante" },
+  { id: "professional", label: "Profesional", href: "/profesional" },
+  { id: "intern", label: "Practicante", href: "/practicante" },
+  { id: "admin", label: "Administrador", href: "/administrador" },
+] as const satisfies readonly { id: Role; label: string; href: string }[];
 
-export function getRoleHome(role: AuthRole) {
-  return roles.find((entry) => entry.id === role)!.href;
+function roleEntry(role: Role) {
+  return roles.find((entry) => entry.id === role)!;
+}
+
+export function getRoleHome(role: Role) {
+  return roleEntry(role).href;
+}
+
+export function getRoleLabel(role: Role) {
+  return roleEntry(role).label;
 }

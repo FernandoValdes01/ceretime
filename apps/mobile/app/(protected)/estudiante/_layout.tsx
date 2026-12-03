@@ -3,7 +3,7 @@ import StudentLayout from "../../../src/presentation/navigation/student-layout";
 
 export default function StudentRoleLayout() {
   return (
-    <RoleGuard requiredRole="estudiante">
+    <RoleGuard requiredRole="student">
       <StudentLayout />
     </RoleGuard>
   );
