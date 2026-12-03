@@ -257,7 +257,9 @@ function AssignedAccompanimentRow({
           {accompanimentStatusLabel(accompaniment.status)}
         </span>
       </span>
-      {/* El código es de la vista completa: el Practicante no lo recibe (TI2-116). */}
+      {/* Decisión de presentación, no de privacidad: la vista minimizada no trae
+          `referenceCode` (TI2-183), así que la Web no se lo muestra al Practicante,
+          aunque se puede derivar del `_id` que sí recibe. */}
       {area === "professional" ? (
         <ReferenceCode code={deriveCoordinationReferenceCode(accompaniment._id)} />
       ) : null}

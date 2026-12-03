@@ -157,3 +157,54 @@ test("el practicante asignado y un profesional sin asignación reciben la denega
     ).rejects.toMatchObject({ data: { code: "unauthorized" } });
   }
 });
+
+test("el estudiante dueño lee su propia disponibilidad, con la vista completa", async () => {
+  const t = convexTest(schema, modules);
+  const student = await seedUser(t, "disp-est-4", "student");
+  const accompanimentId = await seedAccompaniment(t, {
+    studentId: student,
+    generalAvailability: AVAILABILITY,
+    withRequest: true,
+  });
+
+  const availability = await t
+    .withIdentity(identityFor("disp-est-4"))
+    .query(api.presentation.accompaniments.getAccompanimentStudentAvailability, {
+      accompanimentId,
+    });
+
+  expect(availability).toEqual(AVAILABILITY);
+});
+
+test("sin sesión, el Administrador, una asignación revocada y una cuenta deshabilitada reciben la denegación genérica", async () => {
+  const t = convexTest(schema, modules);
+  const student = await seedUser(t, "disp-est-5", "student");
+  await seedUser(t, "disp-adm-5", "admin");
+  const revoked = await seedUser(t, "disp-pro-rev-5", "professional");
+  const disabled = await seedUser(t, "disp-pro-dis-5", "professional");
+  const accompanimentId = await seedAccompaniment(t, {
+    studentId: student,
+    generalAvailability: AVAILABILITY,
+    withRequest: true,
+  });
+  await t.run(async (ctx) => {
+    await ctx.db.insert("accompanimentAssignments", {
+      accompanimentId,
+      userId: revoked,
+      assignedRole: "professional",
+      status: "revoked",
+    });
+    await ctx.db.patch(disabled, { institutionalStatus: "disabled" });
+  });
+  await assign(t, accompanimentId, disabled, "professional");
+  const query = api.presentation.accompaniments.getAccompanimentStudentAvailability;
+
+  await expect(t.query(query, { accompanimentId })).rejects.toMatchObject({
+    data: { code: "unauthorized" },
+  });
+  for (const subject of ["disp-adm-5", "disp-pro-rev-5", "disp-pro-dis-5"]) {
+    await expect(
+      t.withIdentity(identityFor(subject)).query(query, { accompanimentId }),
+    ).rejects.toMatchObject({ data: { code: "unauthorized" } });
+  }
+});
