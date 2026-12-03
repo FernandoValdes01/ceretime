@@ -1,4 +1,8 @@
-import type { AccompanimentRequestContent } from "../../../../convex/domain/index";
+import {
+  findRequestTransition,
+  RESPONSE_REQUEST_TRANSITIONS,
+  type AccompanimentRequestContent,
+} from "../../../../convex/domain/index";
 import type { Accompaniment, IsoDateTime, RequestContent, RequestState } from "./request-models";
 
 export interface StudentIdentity {
@@ -14,6 +18,17 @@ export interface StudentRequest extends RequestContent {
   readonly status: RequestState;
   readonly createdAt: IsoDateTime;
   readonly accessNeeds: string;
+}
+
+/**
+ * Acciones que la pantalla ofrece al Estudiante, leídas de la tabla de transiciones del dominio
+ * común. Solo decide qué botones mostrar: el servidor sigue autorizando cada intento.
+ */
+export function studentRequestActionsFor(status: RequestState) {
+  return {
+    respondToInformationRequest: RESPONSE_REQUEST_TRANSITIONS.some(({ from }) => from === status),
+    cancelRequest: findRequestTransition(status, "cancelled") !== undefined,
+  } as const;
 }
 
 export interface StudentAreaSnapshot {

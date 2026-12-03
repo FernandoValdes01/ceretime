@@ -19,6 +19,20 @@ function open(actions: StudentRequestActions, source = request) {
   );
 }
 
+test.each([
+  ["received", false, true],
+  ["under_review", false, true],
+  ["awaiting_information_or_acceptance", true, true],
+  ["accepted", false, false],
+  ["referred", false, false],
+  ["closed_without_accompaniment", false, false],
+  ["cancelled", false, false],
+] as const)("en %s ofrece solo las acciones que el dominio permite", (status, respond, cancel) => {
+  open({ execute: jest.fn() }, { ...request, status });
+  expect(screen.queryByRole("button", { name: "Responder información" }) !== null).toBe(respond);
+  expect(screen.queryByRole("button", { name: "Cancelar solicitud" }) !== null).toBe(cancel);
+});
+
 test("valida la respuesta y confirma cuando el servidor la recibe", async () => {
   const execute = jest.fn().mockResolvedValue({ ...request, status: "under_review" });
   open({ execute });
@@ -138,15 +152,6 @@ test("rechaza respuestas largas sin llamar al puerto", async () => {
   expect(screen.getByText("Usa como máximo 2000 caracteres.")).toBeOnTheScreen();
   expect(execute).not.toHaveBeenCalled();
 });
-
-test.each(["accepted", "cancelled", "closed_without_accompaniment", "referred"] as const)(
-  "no ofrece acciones sobre una solicitud %s",
-  (status) => {
-    open({ execute: jest.fn() }, { ...request, status });
-    expect(screen.queryByRole("button", { name: "Responder información" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancelar solicitud" })).toBeNull();
-  },
-);
 
 test("descarta un resultado de un adaptador anterior", async () => {
   let resolve!: (value: StudentRequest) => void;

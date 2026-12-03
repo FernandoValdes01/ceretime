@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, TextInput, View } from "react-native";
 import { REQUEST_RESPONSE_MAX_LENGTH } from "../../../../../convex/domain/index";
-import type { StudentRequest } from "@/domain/student-area-models";
+import { studentRequestActionsFor, type StudentRequest } from "@/domain/student-area-models";
 import {
   StudentRequestActionError,
   type StudentRequestActions,
@@ -54,12 +54,10 @@ export function StudentRequestActionsPanel({
     setFieldError(null);
   }
   if (!request || !actions) return null;
-  const canRespond = request.status === "awaiting_information_or_acceptance";
-  const canCancel = ["received", "under_review", "awaiting_information_or_acceptance"].includes(
-    request.status,
-  );
+  const allowed = studentRequestActionsFor(request.status);
+  const canRespond = allowed.respondToInformationRequest;
+  const canCancel = allowed.cancelRequest;
   const pending = result.status === "pending";
-  const selectedAllowed = kind === "respondToInformationRequest" ? canRespond : canCancel;
   const label =
     kind === "respondToInformationRequest"
       ? "Respuesta a la información solicitada"
@@ -158,7 +156,7 @@ export function StudentRequestActionsPanel({
           Procesando acción…
         </StudentText>
       )}
-      {kind && selectedAllowed ? (
+      {kind && allowed[kind] ? (
         <View className="gap-3">
           <StudentText weight="semibold" className="text-student-text text-lg leading-[26px]">
             {label}
